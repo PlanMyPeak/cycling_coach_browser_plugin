@@ -71,8 +71,8 @@
     "@types/chrome": "^0.1.36",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@typescript-eslint/eslint-plugin": "^8.56.0",
-    "@typescript-eslint/parser": "^8.56.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/coverage-v8": "^4.1.8",
     "@vitest/ui": "^4.1.8",
@@ -87,7 +87,7 @@
     "playwright": "^1.58.2",
     "postcss": "^8.5.26",
     "prettier": "^3.8.1",
-    "typescript-eslint": "^8.56.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^4.1.11"
   }
 }
