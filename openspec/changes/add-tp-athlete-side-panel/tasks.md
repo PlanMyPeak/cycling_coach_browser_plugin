@@ -1,0 +1,60 @@
+# Tasks
+
+## 1. Spike: prove the two assumptions
+
+- [ ] 1.1 Compare one linked athlete's TrainingPeaks identity, as listed in PlanMyPeak's athlete roster response, with the id in that athlete's TrainingPeaks calendar URL; verify they are equal and record the result in design.md (no endpoint or code needed; if they differ, stop and revisit the design)
+- [ ] 1.2 In a throwaway branch, add the `sidePanel` permission and a blank panel page, send a message from a content-script click on TrainingPeaks and call `sidePanel.open({ tabId })` synchronously in the `onMessage` listener; verify in a built extension that the panel opens, and record the result in design.md (Risks)
+- [ ] 1.3 In the same branch verify and record three behaviours: a fragment change on TrainingPeaks reaches `tabs.onUpdated` with the new URL; a `?tabId=` query on the panel path set through `sidePanel.setOptions` is readable by the panel page; a message sent from the panel page arrives with no `sender.tab`
+- [ ] 1.4 Load the built extension as an update over the current release and note whether Chrome shows a permission prompt for `sidePanel`; record it in design.md
+
+## 2. Athlete route helper
+
+- [ ] 2.1 Write failing tests in `tests/unit/utils/trainingPeaksAthleteRoute.test.ts` for every scenario of "Athlete is recognised from the TrainingPeaks URL" (calendar URL, trailing segments, no athlete, non-numeric id, foreign origin, sandbox origin)
+- [ ] 2.2 Implement `src/utils/trainingPeaksAthleteRoute.ts` returning `{ tpAthleteId, tpEnvironment } | null`; verify the tests pass
+
+## 3. PlanMyPeak reads in the background
+
+- [ ] 3.1 Add Zod schemas for the lookup, training-load and weekly-summary responses in `src/schemas/planMyPeakAthlete.schema.ts` with tests covering valid, `available: false`, extra fields ignored and missing athlete id rejected; verify with `make test-unit`
+- [ ] 3.2 Write failing tests in `tests/unit/background/api/` for three API functions: lookup success, lookup 404 → "not linked", lookup error → "unavailable", training load picks the last non-projected day, training load `no_seed`, week totals from `weeks=1`
+- [ ] 3.3 Implement the three functions in `src/background/api/planMyPeak.ts` through `apiRequest`; verify the tests pass
+- [ ] 3.4 Write failing tests in `tests/unit/background/messageHandler.athletePanel.test.ts`: each of the three messages is refused from a sender with a `tab`, served from an extension page, and the lookup is refused for sandbox × production without a fetch
+- [ ] 3.5 Add the three message types to `src/types/index.ts` and their handlers to `src/background/messageHandler.ts`; verify the tests pass
+- [ ] 3.6 Add tests that a panel read with no usable credential returns `NO_TOKEN` without opening a tab, and that a 401 removes only the rejected token; verify they pass
+- [ ] 3.7 Document the lookup request and response shape in `PLANMYPEAK_INTEGRATION.md` without naming backend internals; verify it matches the schema from 3.1
+- [ ] 3.8 Extend `tests/unit/background/messageHandler.siteControl.test.ts` to assert none of the new message names is in `PING.supports` or served by the site-control router; verify it passes
+
+## 4. Side panel page
+
+- [ ] 4.1 Add `src/sidepanel/index.html` and `main.tsx`, the Rollup input in `vite.config.ts`, and the `sidePanel` permission and `minimum_chrome_version` in `public/manifest.json`; verify `make build` emits the page and the manifest validates
+- [ ] 4.2 Write failing hook tests for `useTabAthlete(tabId)`: initial URL, fragment change via `tabs.onUpdated`, navigation to no athlete
+- [ ] 4.3 Implement `src/hooks/useTabAthlete.ts`; verify the tests pass
+- [ ] 4.4 Write failing hook tests for `useAthletePanel`: every state of the design's state machine, including a late answer for a previous athlete not being exposed
+- [ ] 4.5 Implement `src/hooks/useAthletePanel.ts` on a non-persisted `QueryClient`, reusing `usePlanMyPeakAccountMatch` and `useMyPeakAuth`; verify the tests pass
+- [ ] 4.6 Write component tests for the panel: resolved athlete, not linked, unavailable with retry, sign-in, mismatch, no athlete, one section failing while the other renders, warm-up note, training load unavailable
+- [ ] 4.7 Implement `src/sidepanel/` components with display-only rounding and the "Open in PlanMyPeak" link built from `getPlanMyPeakAppUrl()`; verify the component tests pass
+- [ ] 4.8 Add a test that no athlete name, id or data is written to `chrome.storage` during a panel session; verify it passes
+- [ ] 4.9 Add an "Athlete Side Panel" section to `CLAUDE.md` with the key files and the rules to preserve (extension pages only, no persistence, no data in the TrainingPeaks page, fail closed on resolution), and update the project structure listing; verify every named file exists
+
+## 5. Availability and opening
+
+- [ ] 5.1 Write failing tests for a background `athletePanelService`: enables the panel with a per-tab path on TrainingPeaks origins, disables it elsewhere, sweeps open tabs on startup, and is a no-op when `chrome.sidePanel` is undefined
+- [ ] 5.2 Implement the service and register it in `src/background/index.ts`; verify the tests pass
+- [ ] 5.3 Write failing tests for `OPEN_ATHLETE_PANEL`: accepted only from a tab on a TrainingPeaks app origin, `sidePanel.open` is called in the same tick as the listener (before `handleMessage` is entered), ignored otherwise
+- [ ] 5.4 Handle the message in the `onMessage` listener of `src/background/index.ts` ahead of the async router; verify the tests pass
+- [ ] 5.5 Add `src/content/athletePanelChip.ts` (no imports) and its manifest entry for TrainingPeaks origins only, with tests: shown on an athlete route, hidden otherwise, hidden when dismissed, contains no athlete id or name, its route test agrees with the shared helper on the task 2.1 cases; extend `tests/unit/content/contentScriptRegistration.test.ts`
+- [ ] 5.6 Add the "Open athlete panel" popup entry and the Settings toggle for the chip, with component tests for visible-on-TrainingPeaks-tab, hidden-otherwise and hidden-without-`sidePanel`; verify they pass
+- [ ] 5.7 Add the `commands` entry and its listener; verify by test that it opens the panel for the active TrainingPeaks tab and does nothing on other tabs
+- [ ] 5.8 Add tests that `badgeService.refreshBadge()` output is unchanged and that `openPanelOnActionClick` is never set; verify they pass
+- [ ] 5.9 Add an "Athlete side panel" section to `README.md` covering what it shows, how to open it and the "not linked" state; verify the described steps against the built extension
+
+## 6. Integration checks
+
+- [ ] 6.1 Run `make check` and `make test-unit`; verify both pass
+- [ ] 6.2 Run `make build`, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, data matches the athlete's PlanMyPeak page, switching athletes updates the panel, an unlinked athlete shows "not linked", the toolbar icon still opens the popup
+- [ ] 6.3 Verify on a PlanMyPeak page that the import overlay and site-control `PING` behave as before
+- [ ] 6.4 Run `openspec validate add-tp-athlete-side-panel --strict`; verify it passes
+
+## Workflow follow-up
+
+- Release only after the PlanMyPeak lookup endpoint is deployed to production.
+- Archive the change once released.

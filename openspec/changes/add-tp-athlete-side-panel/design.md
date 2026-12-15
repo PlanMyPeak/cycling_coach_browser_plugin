@@ -1,0 +1,223 @@
+# Design
+
+## Context
+
+- The extension has no side panel and does not watch TrainingPeaks navigation. The manifest
+  (`public/manifest.json`) grants `storage` and `tabs` plus host permissions for the
+  TrainingPeaks and PlanMyPeak origins, and `action.default_popup` opens the popup.
+- TrainingPeaks routes are fragment-based: `https://app.trainingpeaks.com/#calendar/athletes/{id}`.
+  Only this one shape has been observed.
+- PlanMyPeak calls go through the background (`src/background/api/planMyPeak.ts`,
+  `apiRequest` / `makeApiRequest`), which resolves the stored credential and runs the
+  credential recovery introduced by the auth-recovery changes.
+- The only athlete-related PlanMyPeak call today is a write (the athlete-groups ingest).
+  There is no read by TrainingPeaks athlete id; a PlanMyPeak change adds one (see Impact in
+  the proposal).
+- The account-match rule lives UI-free in `src/utils/accountMatch.ts` and is consumed
+  through `usePlanMyPeakAccountMatch`.
+- `src/services/badgeService.ts` is the single owner of the action badge.
+- Chrome constraint, from the `chrome.sidePanel` reference: `sidePanel.open()` "may only be
+  called in response to a user action". Tab-specific panels are configured with
+  `sidePanel.setOptions({ tabId, path, enabled })`; `open()` needs Chrome 116.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Show a resolved athlete's PlanMyPeak summary beside TrainingPeaks, read-only.
+- Never show the wrong athlete: unresolved means no data, and a late answer never lands
+  under another athlete.
+- Add the panel without changing any existing surface.
+- Keep PlanMyPeak data out of the TrainingPeaks page.
+
+**Non-Goals:**
+
+- Any write to PlanMyPeak or TrainingPeaks.
+- Notes, weekly review, power profile, wellness, charts.
+- Athlete names in the New Workouts tab (a natural follow-up once the lookup exists).
+- Changing the badge, the popup's tabs, the overlay or the site-control channel.
+- Supporting browsers without `chrome.sidePanel` beyond hiding the entry points.
+
+## Decisions
+
+### 1. Native side panel, configured per tab
+
+The panel is a new extension page, `src/sidepanel/index.html`, added as a second Rollup
+input in `vite.config.ts` next to the popup. The manifest gains the `sidePanel` permission
+but **no** `side_panel.default_path`: with a default path the panel would be offered on
+every site. Instead the background enables it per tab:
+
+```
+tabs.onUpdated / tabs.onActivated / startup sweep
+        │
+        ▼
+  TrainingPeaks app origin?
+     yes → sidePanel.setOptions({ tabId, path: 'src/sidepanel/index.html?tabId=…', enabled: true })
+     no  → sidePanel.setOptions({ tabId, enabled: false })
+```
+
+`openPanelOnActionClick` is never set, so the toolbar icon keeps opening the popup.
+
+_Alternative considered:_ an in-page panel on TrainingPeaks reusing the overlay pattern.
+Rejected: it would be the first place PlanMyPeak athlete data sits in a third-party page's
+DOM, and it would have to fight TrainingPeaks' layout.
+
+### 2. The panel reads its own tab; the background keeps no per-tab state
+
+The panel learns its tab id from the `tabId` query parameter set in decision 1, reads the
+tab's URL with `chrome.tabs.get`, and listens to `chrome.tabs.onUpdated` for that tab.
+Fragment navigation reports a new `url` through `tabs.onUpdated`, and the `tabs` permission
+plus the existing host permissions make the URL readable. Nothing about "the current
+athlete" is held in service-worker memory, so a worker restart loses nothing.
+
+The athlete is parsed by one pure helper, `src/utils/trainingPeaksAthleteRoute.ts`,
+exact-match like `src/content/workoutCaptureDetection.ts`: origin must satisfy
+`trainingPeaksEnvironmentForAppOrigin`, the fragment must be `{view}/athletes/{digits}`
+with optional further segments. The panel, the chip script and the popup entry all use it.
+
+_Alternative considered:_ a `hashchange` listener in the content script that reports to the
+background. Rejected for the panel: it adds a page-to-background message and stored state
+for something the extension page can read directly. The chip script does read
+`location.hash` locally, because it runs in the page and needs no message for it.
+
+### 3. Three background messages, extension pages only
+
+New `RuntimeMessage` types in `src/types/index.ts`, routed in
+`src/background/messageHandler.ts`:
+
+| Message                                                     | Calls                                                        | Returns                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
+| `RESOLVE_PLANMYPEAK_ATHLETE { tpAthleteId, tpEnvironment }` | `GET /backend/athletes/lookup/training-peaks/{id}`           | `{ athleteId, displayName }` or a typed "not linked" |
+| `GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD { athleteId }`        | `GET /backend/athletes/{id}/training-load?startDate&endDate` | the latest non-projected day, or "unavailable"       |
+| `GET_PLANMYPEAK_ATHLETE_WEEK { athleteId }`                 | `GET /backend/athletes/{id}/weekly-summary?weeks=1`          | the current week's totals                            |
+
+- Each handler rejects a sender that has a `tab`, the same rule the captured-workout
+  handlers use, so a content script (including one on an allowlisted PlanMyPeak page)
+  cannot call them. None is added to the site-control request list, and the existing
+  site-control test that pins `PING.supports` gains an assertion for these names.
+- All three go through `apiRequest` with **no auth run**, exactly like the popup's existing
+  passive reads (libraries, coach profile). Read from `makeApiRequest`:
+  - no usable stored credential (missing, stale, or captured on another environment) →
+    it throws `NO_TOKEN`, which `credentialFailure` turns into the `NO_TOKEN` failure. No
+    recovery tab opens, because recovery runs only for a caller that passes a run. The
+    panel shows "sign in".
+  - a 401 → `reportCredentialRejected(token)` removes **that** token if it is still the
+    stored one and leaves a newer one in place, then the 401 is returned. This is the
+    existing clearing path every passive read already takes, not a new one. An export or
+    captured-workout import running at the same time holds its own run and recovers
+    through it, as it would after any other reader's 401.
+  - The panel adds no retry loop on `NO_TOKEN` or 401, so it cannot hammer a rejected
+    session while the coach navigates between athletes.
+- The lookup maps a failure with `status === 404` (the status `responseFailure` puts on
+  the error) to "not linked". Every other failure maps to "unavailable".
+- `tpEnvironment` is derived by the panel from the tab's origin; the handler refuses
+  `sandbox` when the PlanMyPeak environment is `production`.
+- Responses are validated with Zod. The training-load schema is strict about the fields
+  used (`date`, `ctl`, `atl`, `tsb`, `warmUp`, `projected`, `available`, `reason`). The
+  weekly-summary schema reads only `weeks[].isoWeek`, `totals`, `plannedTss` and
+  `plannedTotals`, and ignores everything else, because that response is a large,
+  additive shape.
+
+"Current" training load: the handler asks for yesterday through tomorrow in UTC (three
+days cover every athlete time zone) and returns the last day with `projected === false`.
+Values are kept at full precision and rounded only in the component.
+
+### 4. Panel state machine
+
+```
+            ┌──────────────── no PlanMyPeak session / connection off ──▶ SIGN_IN
+            │
+ tab URL ───┼── confirmed account mismatch ───────────────────────────▶ MISMATCH
+            │
+            ├── no athlete in URL ───────────────────────────────────▶ NO_ATHLETE
+            │
+            └── athlete id ── lookup ─┬─ 404 ───────────────────────▶ NOT_LINKED
+                                       ├─ error ────────────────────▶ UNAVAILABLE (retry)
+                                       ├─ sandbox × production ─────▶ UNSUPPORTED
+                                       └─ resolved ─▶ ATHLETE: name + [load] + [week] + link
+```
+
+- The panel has its own `QueryClient` (the popup's config from `src/config/queryClient.ts`)
+  with no persistence. Query keys are `['athletePanel', environment, tpAthleteId]` for the
+  lookup and `[..., athleteId, 'load' | 'week']` for the sections, so data is addressed by
+  athlete and a late answer for a previous athlete cannot render under the current one.
+- The gate reuses `usePlanMyPeakAccountMatch` and blocks on the same statuses as
+  `accountMatchBlocksImport` (a confirmed mismatch). `not-linked` and `unknown` do not
+  block: PlanMyPeak scopes the lookup to the token's coach, so a coach on the wrong
+  account gets "not linked" for athletes that are not theirs, not someone else's data.
+- "Open in PlanMyPeak" builds `{getPlanMyPeakAppUrl()}/athletes/{athleteId}` and opens a
+  new tab. No host is hardcoded.
+- `PlanMyPeakEnvironmentIndicator` is shown in the panel on non-production environments.
+
+### 5. Opening the panel
+
+- **Chip.** A new content script on TrainingPeaks origins only,
+  `src/content/athletePanelChip.ts`, with no imports (the URL test is small enough to
+  inline and is covered by a test that checks it agrees with the shared helper). It shows
+  a fixed-label button in a shadow root when the fragment names an athlete, and on click
+  sends `OPEN_ATHLETE_PANEL`. The `onMessage` listener in `src/background/index.ts`
+  handles this one message itself, before it hands anything to the async `handleMessage`
+  router: it checks `sender.tab` and the sender origin synchronously and calls
+  `sidePanel.open({ tabId: sender.tab.id })` in the same tick, so the user gesture is
+  still in effect. It is accepted only from a tab on a TrainingPeaks app origin and
+  carries no payload.
+- **Popup entry.** The popup resolves the active tab when it renders and shows "Open
+  athlete panel" only if that tab is a TrainingPeaks tab. The click handler calls
+  `sidePanel.open` with the already-known tab id, with no `await` before it.
+- **Command.** A `commands` entry calls the same open function for the active tab.
+- The chip hides while the panel is open (`sidePanel.onOpened` / `onClosed` where the
+  browser has them; otherwise the chip stays, and clicking it is harmless).
+- Dismissal is stored as a boolean in `chrome.storage.local` and surfaced as a toggle in
+  the Settings page.
+- All three entry points are hidden when `chrome.sidePanel` is undefined.
+
+### 6. What does not change
+
+| Surface                                       | Effect of this change                            |
+| --------------------------------------------- | ------------------------------------------------ |
+| Toolbar icon / `action.default_popup`         | none; `openPanelOnActionClick` stays unset       |
+| `badgeService.refreshBadge()`                 | none; no new badge state                         |
+| Site-control channel, `PING.supports`         | none; a test asserts the new messages are absent |
+| `mainWorldInterceptor`, `isolatedWorldBridge` | not edited; the chip is a separate script        |
+| Capture flow, New Workouts tab                | none                                             |
+| Credential recovery                           | panel reads use the passive credential only      |
+| `captured_workouts` and other storage keys    | one new boolean key for chip dismissal           |
+
+## Risks / Trade-offs
+
+- **Relayed click may not count as a user gesture** → Task group 1 is a spike that proves
+  chip → message → `sidePanel.open` works in a built extension. If it does not, the chip
+  becomes a hint that points at the popup entry and the command, which open the panel from
+  an extension page directly.
+- **Three browser behaviours are assumed, not yet observed** → the same spike checks that
+  a fragment change reaches `tabs.onUpdated` with the new URL, that a `?tabId=` query on
+  the panel path survives `setOptions`, and that a message sent from the side-panel page
+  arrives with no `sender.tab`. The "extension pages only" rule in decision 3 depends on
+  the last one; if it does not hold, the handlers gate on the sender URL being the
+  extension's own panel page instead.
+- **The URL id may not be the id PlanMyPeak stores** → checked first, and without waiting
+  for the lookup endpoint: PlanMyPeak's athlete roster response already lists each
+  athlete's TrainingPeaks identity, so one linked athlete's stored id is compared with the
+  id in their TrainingPeaks calendar URL. If they differ, every athlete would read "not
+  linked", which is safe but useless, and the design stops here.
+- **Only one TrainingPeaks route shape is known** → an unrecognised route shows "open an
+  athlete's calendar". That costs a missing panel, not wrong data, so it fails soft; new
+  shapes are added to the one helper.
+- **`sidePanel` permission may prompt on update** → checked before release; the release
+  note says what the permission is for.
+- **Panel data is a snapshot** → sections refetch on panel focus and when the tab's athlete
+  changes; there is no live push. A manual refresh control is included.
+- **Chip sits in TrainingPeaks' page** → it is one fixed-position element in a shadow root
+  with no data; if TrainingPeaks' layout makes it obstructive, the coach can dismiss it
+  for good.
+- **Ships after the PlanMyPeak endpoint** → released earlier, every athlete reads "not
+  linked". The extension treats a 404 from a missing route the same as an unlinked
+  athlete, so the order is a usefulness concern, not a safety one.
+
+## Open Questions
+
+- Which other TrainingPeaks routes carry an athlete id (dashboard, home with an athlete
+  selected)? Only the calendar route is specified until others are observed.
+- Should the chip be on by default, or opt-in from Settings? The design assumes on by
+  default with permanent dismissal.
+- Default key binding for the command, or leave it unbound for the coach to set?
