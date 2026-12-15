@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { ErrorReportActions } from '@/components/ErrorReportActions';
 import { ERROR_BOUNDARY_STRINGS } from '@/utils/uiStrings';
+import type { ReportUiErrorMessage } from '@/types';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -45,6 +46,19 @@ export class ErrorBoundary extends Component<
     // Log error to console in development
     if (import.meta.env.DEV) {
       console.error('ErrorBoundary caught an error:', error, errorInfo);
+    }
+
+    // Tell the background a crash happened, with no detail attached.
+    try {
+      const report: ReportUiErrorMessage = {
+        type: 'REPORT_UI_ERROR',
+        surface: 'popup',
+      };
+      void Promise.resolve(chrome.runtime.sendMessage(report)).catch(
+        () => undefined
+      );
+    } catch {
+      // Reporting must never make a crash worse.
     }
 
     // Call optional error handler

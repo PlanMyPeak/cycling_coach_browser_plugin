@@ -540,6 +540,15 @@ export const STORAGE_KEYS = {
    * Written only by the background worker through planImportOperationService.
    */
   PLAN_IMPORT_OPERATIONS: 'planmypeak_plan_import_operations',
+  /**
+   * Health telemetry opt-out. Absent means enabled; only `false` disables.
+   * Read by the background before every capture (telemetryService).
+   */
+  TELEMETRY_ENABLED: 'telemetry_enabled',
+  /** Random per-install id for health telemetry; linked to no account. */
+  TELEMETRY_INSTALL_ID: 'telemetry_install_id',
+  /** When each once-a-day health signal was last delivered. */
+  TELEMETRY_THROTTLE: 'telemetry_throttle',
 } as const;
 
 /**

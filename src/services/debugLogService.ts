@@ -9,6 +9,11 @@ import { STORAGE_KEYS } from '@/utils/constants';
 import { logger } from '@/utils/logger';
 import { ApiLogEntriesSchema } from '@/schemas/debugLog.schema';
 import type { ApiLogEntry, ApiLogsExport } from '@/types/debugLog.types';
+import { captureTelemetry } from '@/services/telemetryService';
+import {
+  classifyApiLogFailure,
+  classifyOperationName,
+} from '@/utils/errorReport';
 
 /** Maximum number of log entries to keep in storage */
 const MAX_LOG_ENTRIES = 100;
@@ -112,6 +117,23 @@ export async function addLog(
     ...entry,
     id: generateLogId(),
   });
+
+  if (!entry.success) {
+    // Every TrainingPeaks request is logged here, so this is the one place a
+    // failing one is seen. Only allowlisted codes leave: never the endpoint,
+    // the message or the validation preview.
+    captureTelemetry({
+      name: 'extension_api_request_failed',
+      provider: 'trainingpeaks',
+      operation: classifyOperationName(entry.operationName),
+      failureCode: classifyApiLogFailure(
+        entry.errorCode,
+        entry.status,
+        entry.errorMessage
+      ),
+      httpStatus: entry.status ?? undefined,
+    });
+  }
 
   try {
     const existingLogs = await getLogs();

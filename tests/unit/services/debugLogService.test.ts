@@ -3,6 +3,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('@/services/telemetryService', () => ({
+  captureTelemetry: vi.fn(),
+}));
+
+import { captureTelemetry } from '@/services/telemetryService';
 import * as debugLogService from '@/services/debugLogService';
 import { STORAGE_KEYS } from '@/utils/constants';
 import type { ApiLogEntry } from '@/types/debugLog.types';
@@ -29,6 +35,35 @@ describe('debugLogService', () => {
     durationMs: 150,
     operationName: 'user profile',
     ...overrides,
+  });
+
+  describe('addLog health telemetry', () => {
+    it('should report a failed request with allowlisted codes only', async () => {
+      await debugLogService.addLog(
+        createValidEntry({
+          success: false,
+          status: 500,
+          operationName: 'library 4521 items',
+          endpoint: '/exerciselibrary/v2/libraries/4521/items',
+          errorMessage: 'HTTP 500 for coach@example.com',
+        })
+      );
+
+      expect(captureTelemetry).toHaveBeenCalledTimes(1);
+      expect(captureTelemetry).toHaveBeenCalledWith({
+        name: 'extension_api_request_failed',
+        provider: 'trainingpeaks',
+        operation: 'trainingpeaks_library_items',
+        failureCode: 'operation_failed',
+        httpStatus: 500,
+      });
+    });
+
+    it('should report nothing for a successful request', async () => {
+      await debugLogService.addLog(createValidEntry({ success: true }));
+
+      expect(captureTelemetry).not.toHaveBeenCalled();
+    });
   });
 
   describe('addLog', () => {

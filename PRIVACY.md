@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: March 10, 2026
+Last updated: December 15, 2026
 
 ## Overview
 
@@ -21,6 +21,8 @@ Depending on which features you use, the extension may store the following in
 - Intervals.icu API key that you enter manually
 - Export progress state, connection toggles, and local development port settings
 - Debug logs that you explicitly generate while troubleshooting
+- A random identifier for anonymous health reports, your health-report
+  preference, and when each daily report was last sent
 
 This data is stored in the extension's local browser storage within your Chrome
 profile. The extension does not add a separate application-level encryption
@@ -36,14 +38,62 @@ The extension makes direct requests to the following services:
 - PlanMyPeak Supabase auth endpoint to validate PlanMyPeak auth state
 - Intervals.icu APIs when that integration is enabled and an API key is present
 
-This repository does not include a separate telemetry or analytics backend.
+- PostHog (`us.i.posthog.com`) for the anonymous health reports described
+  below, in released builds, unless you turn them off
+
+## Anonymous Health Reports
+
+Released builds send a small set of anonymous health reports to PostHog, a
+third-party analytics service hosted in the United States. Their only purpose
+is to tell the maintainers when the extension has stopped working (for example
+when sign-in no longer validates or every upload fails), so that a breakage is
+fixed in days instead of going unnoticed.
+
+What is sent:
+
+| Event                          | When                                                        | Fields                                                                       |
+| ------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `extension_active`             | The background worker started                               | none                                                                         |
+| `extension_token_captured`     | A TrainingPeaks or PlanMyPeak sign-in was observed          | provider                                                                     |
+| `extension_auth_validation`    | A stored sign-in was checked with its provider              | provider, outcome, HTTP status, failure code                                 |
+| `extension_api_request_failed` | A TrainingPeaks request failed                              | operation code, failure code, HTTP status                                    |
+| `extension_upload_finished`    | An export or import to PlanMyPeak or Intervals.icu finished | destination, source kind, outcome, workout count, failed count, failure code |
+| `extension_plan_import_start`  | A training-plan import was started                          | outcome, HTTP status, failure code                                           |
+| `extension_ui_error`           | The popup crashed                                           | surface (`popup`)                                                            |
+
+Every report also carries the extension version and a random identifier
+generated on your device when the first report is sent. Failure codes and
+operation codes come from short fixed lists (for example
+`authentication_required` or `network_request_failed`).
+
+What is never sent: workouts, training plans, library or workout names,
+athlete or coach names, emails, account or athlete ids, tokens or API keys,
+URLs, error message text, or anything you see on a TrainingPeaks or PlanMyPeak
+page. The random identifier is not linked to your TrainingPeaks, PlanMyPeak or
+Intervals.icu account. The extension does not record clicks, page views or
+sessions.
+
+As with any network request, PostHog's servers receive the IP address the
+report arrives from. Every report asks PostHog not to derive a location from
+it and not to build a per-person profile.
+
+Signals that would otherwise repeat (every event except
+`extension_upload_finished` and `extension_plan_import_start`) are sent at
+most once a day per distinct outcome.
+
+You can turn health reports off at any time in the extension's Settings under
+"Anonymous health reports". When off, nothing is sent to PostHog. Builds made
+from source without a PostHog project key, and development builds, never send
+reports.
 
 ## What We Do Not Do
 
 - We do not sell your data
-- We do not run analytics or ad trackers in the extension
+- We do not run ad trackers, and we do not track how you use the extension
+  beyond the anonymous health reports described above
 - We do not ask you to paste TrainingPeaks session tokens manually
-- We do not send your data to unrelated third-party services
+- We do not send your training data, account details or credentials to any
+  service other than the providers you connect
 
 ## Permissions
 
@@ -63,6 +113,7 @@ full permission and host breakdown.
 You can:
 
 - Remove stored credentials by clearing connection state in the extension UI
+- Turn anonymous health reports off in Settings
 - Remove all extension data by uninstalling the extension
 - Revoke provider access by rotating or revoking tokens and API keys on the
   provider side

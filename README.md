@@ -32,7 +32,9 @@ Firefox and Safari are not supported.
 
 - The extension stores credentials and settings in `chrome.storage.local`
 - Network calls go directly from the extension to provider APIs
-- There is no analytics, ads, or separate telemetry backend in this repository
+- No ads and no usage tracking. Released builds send anonymous health reports
+  (outcome codes and counts only, never training data or account details) so
+  breakages are noticed; they can be turned off in Settings
 - PlanMyPeak and Intervals.icu are optional integrations; see the privacy docs
   for the exact request paths and conditions
 
@@ -99,6 +101,21 @@ For routine local validation, prefer `npm run build:bundle`.
 Distribution builds hide the TrainingPeaks sandbox and PlanMyPeak staging
 selectors and ignore previously saved selections for those environments.
 Development servers and local-target bundles retain the environment selectors.
+
+### Health reports (PostHog)
+
+Anonymous health reports are active only when a PostHog project key is present
+at build time:
+
+- `VITE_POSTHOG_KEY`: the PostHog project key (`phc_…`). It is publishable, but
+  it is still supplied at build time and never committed.
+- `VITE_POSTHOG_HOST`: optional; defaults to `https://us.i.posthog.com`.
+
+Without the key, and in every development or local-target build, nothing is
+sent and the Settings toggle is hidden. For releases, set the `POSTHOG_KEY`
+repository variable (**Settings → Secrets and variables → Actions →
+Variables**); the release workflow passes it to the build. What is reported is
+listed in [docs/PRIVACY_AND_PERMISSIONS.md](./docs/PRIVACY_AND_PERMISSIONS.md).
 
 ## CI And Releases
 

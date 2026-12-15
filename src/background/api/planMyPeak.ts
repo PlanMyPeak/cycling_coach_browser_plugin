@@ -16,6 +16,8 @@ import {
 } from '@/services/capturedWorkoutService';
 import { peekCaptureContext } from '@/services/planMyPeakIdentityService';
 import { refreshBadge } from '@/services/badgeService';
+import { captureTelemetry } from '@/services/telemetryService';
+import { classifyErrorMessage } from '@/utils/errorReport';
 import { logger } from '@/utils/logger';
 import {
   PlanMyPeakCoachSessionSchema,
@@ -1802,6 +1804,30 @@ export async function exportWorkoutsToPlanMyPeakLibrary(
   // the caller needs each keyed failure to say which workouts did not make it,
   // and `isTotalUploadFailure` tells it whether to treat the whole run as one.
   const createdCount = results.filter((entry) => entry.created).length;
+
+  // Reported here, not by a caller, so the popup export, the captured-workout
+  // send and the page-driven import are all covered by one line.
+  const firstFailure = failures[0];
+  if (workouts.length > 0) {
+    captureTelemetry({
+      name: 'extension_upload_finished',
+      destination: 'planmypeak',
+      source: Object.keys(capturedKeys).length > 0 ? 'captured' : 'library',
+      outcome:
+        failures.length === 0
+          ? 'completed'
+          : results.length === 0
+            ? 'failed'
+            : 'partial',
+      total: workouts.length,
+      failed: failures.length,
+      failureCode: firstFailure
+        ? classifyErrorMessage(
+            [firstFailure.code, firstFailure.message].filter(Boolean).join(' ')
+          )
+        : undefined,
+    });
+  }
 
   return {
     success: true,

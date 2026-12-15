@@ -40,6 +40,9 @@ export const SETTINGS_STRINGS = {
     'Enable if you want to export directly to PlanMyPeak.',
   INTERVALS_OPTIONAL: 'Intervals.icu (Optional)',
   INTERVALS_DESCRIPTION: 'Enable if you want Intervals.icu export options.',
+  TELEMETRY_TITLE: 'Anonymous health reports',
+  TELEMETRY_DESCRIPTION:
+    'Tells us when sign-in, loading or uploads stop working, so breakages get fixed quickly. Sends outcome codes and counts only: never workouts, names, ids or account details.',
   CONNECTION_DISABLED:
     'Connection disabled. Enable to configure authentication.',
   ENABLED: 'Enabled',

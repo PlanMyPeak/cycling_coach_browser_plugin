@@ -25,6 +25,9 @@ import {
   getAuthRun,
 } from '@/background/api/planMyPeakAuthRecovery';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
+import { captureTelemetry } from '@/services/telemetryService';
+import { classifyErrorMessage } from '@/utils/errorReport';
+import type { ErrorReportFailureCode } from '@/utils/errorReport';
 import {
   removePlanMyPeakCredentialIf,
   removePlanMyPeakCredentialIfStale,
@@ -229,6 +232,29 @@ type MessageResponse =
   | SiteControlResponse;
 
 /**
+ * Reduce a thrown value to an allowlisted code for health telemetry. The
+ * message is read only to choose the code and never leaves the extension.
+ */
+function telemetryFailureCode(error: unknown): ErrorReportFailureCode {
+  if (error instanceof Error && error.name === 'ZodError') {
+    return 'validation_failed';
+  }
+  return classifyErrorMessage(
+    error instanceof Error ? error.message : undefined
+  );
+}
+
+function apiErrorFailureCode(error: {
+  message?: string;
+  code?: string;
+  status?: number;
+}): ErrorReportFailureCode {
+  return classifyErrorMessage(
+    [error.code, error.status, error.message].filter(Boolean).join(' ')
+  );
+}
+
+/**
  * Handle TOKEN_FOUND message from content script
  */
 async function handleTokenFound(
@@ -246,6 +272,10 @@ async function handleTokenFound(
     });
 
     logger.info('TrainingPeaks authentication token stored successfully');
+    captureTelemetry({
+      name: 'extension_token_captured',
+      provider: 'trainingpeaks',
+    });
 
     // Verify storage (debug)
     const stored = await chrome.storage.local.get([
@@ -290,6 +320,12 @@ async function handleMyPeakAuthFound(
       logger.debug('No MyPeak auth fields to store (message ignored)');
     } else if (outcome === 'stored') {
       logger.info('✅ MyPeak auth details stored successfully');
+      if (token) {
+        captureTelemetry({
+          name: 'extension_token_captured',
+          provider: 'planmypeak',
+        });
+      }
     }
   } catch (error) {
     logger.error('❌ Failed to store MyPeak auth details:', error);
@@ -371,8 +407,20 @@ async function handleValidateToken(): Promise<{
     if (response.ok) {
       const data = await response.json();
       logger.info('Token is valid, User ID:', data.user?.userId);
+      captureTelemetry({
+        name: 'extension_auth_validation',
+        provider: 'trainingpeaks',
+        outcome: 'valid',
+      });
       return { valid: true, userId: data.user?.userId };
     }
+
+    captureTelemetry({
+      name: 'extension_auth_validation',
+      provider: 'trainingpeaks',
+      outcome: 'rejected',
+      httpStatus: response.status,
+    });
 
     // Token validation failed
     if (response.status === 401) {
@@ -394,6 +442,12 @@ async function handleValidateToken(): Promise<{
     return { valid: false };
   } catch (error) {
     logger.error('Error validating token:', error);
+    captureTelemetry({
+      name: 'extension_auth_validation',
+      provider: 'trainingpeaks',
+      outcome: 'error',
+      failureCode: telemetryFailureCode(error),
+    });
     // On network error, don't clear token (might be temporary)
     return { valid: false };
   }
@@ -488,6 +542,14 @@ async function handleValidateMyPeakToken(): Promise<{
     return await validateMyPeakTokenViaAppBackend(token);
   } catch (error) {
     logger.error('Error validating MyPeak token:', error);
+    // Includes a 200 whose body no longer matches the schema: the backend
+    // contract moved, which is exactly the break this exists to surface.
+    captureTelemetry({
+      name: 'extension_auth_validation',
+      provider: 'planmypeak',
+      outcome: 'error',
+      failureCode: telemetryFailureCode(error),
+    });
     return { valid: false };
   }
 }
@@ -521,8 +583,20 @@ async function validateMyPeakTokenViaAppBackend(token: string): Promise<{
   if (response.ok) {
     const coach = PlanMyPeakCoachSessionSchema.parse(await response.json());
     logger.info('MyPeak token is valid, coach:', coach?.id);
+    captureTelemetry({
+      name: 'extension_auth_validation',
+      provider: 'planmypeak',
+      outcome: 'valid',
+    });
     return { valid: true, userId: coach?.id };
   }
+
+  captureTelemetry({
+    name: 'extension_auth_validation',
+    provider: 'planmypeak',
+    outcome: 'rejected',
+    httpStatus: response.status,
+  });
 
   const errorText = await response.text();
   logger.warn(
@@ -894,12 +968,23 @@ async function handleStartPlanMyPeakPlanImport(
   auth: PlanMyPeakRequestAuth
 ): Promise<ApiResponse<RawPlanImportStart>> {
   logger.debug('Handling START_PLANMYPEAK_PLAN_IMPORT message:', planId);
-  return await startRawPlanImport({
+  const result = await startRawPlanImport({
     planId,
     targetWorkoutLibraryId,
     abandonImportId,
     auth,
   });
+  captureTelemetry(
+    result.success
+      ? { name: 'extension_plan_import_start', outcome: 'started' }
+      : {
+          name: 'extension_plan_import_start',
+          outcome: 'failed',
+          httpStatus: result.error.status,
+          failureCode: apiErrorFailureCode(result.error),
+        }
+  );
+  return result;
 }
 
 /** The import client's failures carry `details`; the popup gets the rest. */
@@ -1061,7 +1146,17 @@ async function handleExportWorkoutsToLibrary(
   folderId?: number
 ): Promise<ApiResponse<IntervalsWorkoutResponse[]>> {
   logger.debug('Handling EXPORT_WORKOUTS_TO_LIBRARY message');
-  return await exportWorkoutsToLibrary(workouts, folderId);
+  const result = await exportWorkoutsToLibrary(workouts, folderId);
+  captureTelemetry({
+    name: 'extension_upload_finished',
+    destination: 'intervals',
+    source: 'library',
+    outcome: result.success ? 'completed' : 'failed',
+    total: workouts.length,
+    failed: result.success ? 0 : workouts.length,
+    failureCode: result.success ? undefined : apiErrorFailureCode(result.error),
+  });
+  return result;
 }
 
 /**
@@ -1111,7 +1206,7 @@ async function handleExportTrainingPlanToIntervals(
     }
   };
 
-  return await exportTrainingPlanToIntervalsPlan(
+  const result = await exportTrainingPlanToIntervalsPlan(
     trainingPlan,
     workouts,
     rxWorkouts,
@@ -1120,6 +1215,17 @@ async function handleExportTrainingPlanToIntervals(
     existingPlanAction,
     events
   );
+  const total = workouts.length + rxWorkouts.length;
+  captureTelemetry({
+    name: 'extension_upload_finished',
+    destination: 'intervals',
+    source: 'plan',
+    outcome: result.success ? 'completed' : 'failed',
+    total,
+    failed: result.success ? 0 : total,
+    failureCode: result.success ? undefined : apiErrorFailureCode(result.error),
+  });
+  return result;
 }
 
 async function handleFindIntervalsPlanFolderByName(
@@ -1796,6 +1902,14 @@ export async function handleMessage(
 
     case 'CLEAR_DEBUG_LOGS':
       return await handleClearDebugLogs();
+
+    case 'REPORT_UI_ERROR':
+      // The message carries no detail on purpose: a crash is reported as
+      // having happened, never as what was on screen.
+      if (message.surface === 'popup') {
+        captureTelemetry({ name: 'extension_ui_error', surface: 'popup' });
+      }
+      return { success: true };
 
     case 'SITE_CONTROL_REQUEST':
       return await handleSiteControlRequest(message, sender);
