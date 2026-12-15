@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "PlanMyPeak Importer",
+  "name": "PlanMyPeak Extension",
   "version": "1.21.1",
   "description": "Access your workout libraries and training plans directly from your browser",
   "permissions": ["storage", "tabs"],

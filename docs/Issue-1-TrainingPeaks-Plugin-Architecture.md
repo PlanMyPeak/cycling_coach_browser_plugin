@@ -1,4 +1,4 @@
-# PlanMyPeak Importer - Technical Architecture
+# PlanMyPeak Extension - Technical Architecture
 
 **Issue**: #1
 **Version**: 1.0

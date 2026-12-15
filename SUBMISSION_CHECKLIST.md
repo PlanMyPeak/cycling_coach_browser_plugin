@@ -1,6 +1,6 @@
 # Chrome Web Store Submission Checklist
 
-**Extension**: PlanMyPeak Importer
+**Extension**: PlanMyPeak Extension
 **Version**: 1.0.34
 **Submission Date**: February 21, 2026
 **Visibility**: Private (Trusted Testers)
@@ -16,7 +16,7 @@
 - [x] Submission guide: `CHROME_WEB_STORE_SUBMISSION.md`
 - [x] Icons: 16x16, 48x48, 128x128 (PP logo with blue gradient)
 - [x] Manifest version: 1.0.34
-- [x] Extension name: "PlanMyPeak Importer"
+- [x] Extension name: "PlanMyPeak Extension"
 
 ### Code Quality
 
@@ -29,8 +29,8 @@
 
 ### Branding
 
-- [x] Extension renamed to "PlanMyPeak Importer"
-- [x] Popup title: "PlanMyPeak Importer"
+- [x] Extension renamed to "PlanMyPeak Extension"
+- [x] Popup title: "PlanMyPeak Extension"
 - [x] Icons updated to PP logo
 - [x] No TrainingPeaks trademark references in name
 
@@ -101,7 +101,7 @@ You need to take 3-5 screenshots before submission:
 **Item Title** (max 45 characters):
 
 ```
-PlanMyPeak Importer
+PlanMyPeak Extension
 ```
 
 **Short Description** (max 132 characters):
@@ -113,7 +113,7 @@ Access your TrainingPeaks workout libraries directly from your browser. View, se
 **Detailed Description** (copy/paste below):
 
 ```
-# PlanMyPeak Importer
+# PlanMyPeak Extension
 
 Browse your TrainingPeaks workout libraries without leaving your browser.
 
@@ -274,7 +274,7 @@ tester3@example.com
 
 ### Step 4: Fill Store Listing
 
-- [ ] Item title: "PlanMyPeak Importer"
+- [ ] Item title: "PlanMyPeak Extension"
 - [ ] Summary: (copy from above)
 - [ ] Description: (copy from above)
 - [ ] Category: Productivity
@@ -345,7 +345,7 @@ tester3@example.com
 
 **Trademark Issues**:
 
-- ✅ Name changed to "PlanMyPeak Importer"
+- ✅ Name changed to "PlanMyPeak Extension"
 - ✅ No TrainingPeaks trademark in extension name
 - ✅ Disclaimer: "Independent project, not affiliated with TrainingPeaks"
 
@@ -408,7 +408,7 @@ Trusted testers receive automatic updates!
 ### Review Package Contents
 
 - [ ] Open `planmypeak-importer-v1.0.34.zip`
-- [ ] Verify manifest.json name: "PlanMyPeak Importer"
+- [ ] Verify manifest.json name: "PlanMyPeak Extension"
 - [ ] Verify version: "1.0.34"
 - [ ] Check icons are PP logo (not old icons)
 
