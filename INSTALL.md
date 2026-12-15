@@ -110,7 +110,7 @@ to Intervals.icu.
 ## Uninstall
 
 1. Open `chrome://extensions`.
-2. Find `PlanMyPeak Importer`.
+2. Find `PlanMyPeak Extension`.
 3. Click `Remove`.
 4. Delete the unpacked extension folder if you no longer need it.
 

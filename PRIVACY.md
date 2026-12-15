@@ -4,7 +4,7 @@ Last updated: December 15, 2026
 
 ## Overview
 
-PlanMyPeak Importer is a browser extension for reading TrainingPeaks data and
+PlanMyPeak Extension is a browser extension for reading TrainingPeaks data and
 exporting it to supported destinations. The extension runs locally in your
 browser and talks directly to third-party services that you use.
 

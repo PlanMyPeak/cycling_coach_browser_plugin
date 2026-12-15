@@ -1,4 +1,4 @@
-# PlanMyPeak Importer
+# PlanMyPeak Extension
 
 Open-source Chrome extension for working with TrainingPeaks data in the browser.
 It captures your authenticated TrainingPeaks session locally, lets you browse
@@ -194,7 +194,7 @@ docs/
 - Token capture depends on visiting supported TrainingPeaks pages and generating
   authenticated network traffic
 - Playwright extension tests must run in headed Chromium
-- The packaged extension name is currently `PlanMyPeak Importer`
+- The packaged extension name is currently `PlanMyPeak Extension`
 - Production bundles target `planmypeak.com`; local dev bundles can target a
   configurable localhost PlanMyPeak app and Supabase instance
 

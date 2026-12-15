@@ -490,7 +490,7 @@ export const TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000;
 /**
  * Extension display name
  */
-export const EXTENSION_NAME = 'PlanMyPeak Importer';
+export const EXTENSION_NAME = 'PlanMyPeak Extension';
 
 /**
  * Storage keys

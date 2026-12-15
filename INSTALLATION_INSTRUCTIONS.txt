@@ -1,5 +1,5 @@
-PLANMYPEAK IMPORTER - QUICK INSTALL
-==================================
+PLANMYPEAK EXTENSION - QUICK INSTALL
+===================================
 
 For the current installation guide, see:
 - INSTALL.md

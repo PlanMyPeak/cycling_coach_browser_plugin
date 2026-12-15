@@ -121,12 +121,12 @@ function App(): ReactElement {
         <div className="flex items-center gap-2.5">
           <img
             src={chrome.runtime.getURL('icons/icon128.png')}
-            alt="PlanMyPeak Importer logo"
+            alt="PlanMyPeak Extension logo"
             className="h-9 w-9 shrink-0 rounded-md"
           />
           <div>
             <h1 className="text-lg font-bold text-gray-800">
-              PlanMyPeak Importer
+              PlanMyPeak Extension
             </h1>
             <p className="text-xs text-gray-600">Workout Library Access</p>
           </div>
