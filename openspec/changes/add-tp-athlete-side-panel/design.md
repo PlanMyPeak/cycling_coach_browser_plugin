@@ -195,7 +195,8 @@ Values are kept at full precision and rounded only in the component.
 ### 7. Health telemetry for the panel
 
 The panel is a new surface that depends on a new backend contract, which is exactly what
-the health reports exist to watch. It adds two signals and nothing else.
+the health reports exist to watch. It adds two signals and nothing else. Reporting read
+failures was confirmed by Eduardo on 2026-12-16.
 
 - **Read failures.** One new event, reported in the three background handlers of
   decision 3 (the choke point: the panel is their only caller):
@@ -278,6 +279,3 @@ the health reports exist to watch. It adds two signals and nothing else.
 - Should the chip be on by default, or opt-in from Settings? The design assumes on by
   default with permanent dismissal.
 - Default key binding for the command, or leave it unbound for the coach to set?
-- Is reporting panel read failures wanted at all? Decision 7 assumes yes, because the
-  panel depends on a new backend contract. Dropping it removes the new event and the
-  privacy-document changes for it, and leaves only the widened crash surface.
