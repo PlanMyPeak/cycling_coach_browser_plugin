@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  fetchPlanMyPeakCoach,
   exportWorkoutsToPlanMyPeakLibrary,
   isTotalUploadFailure,
   fetchPlanMyPeakWorkouts,
@@ -727,4 +728,67 @@ describe('planMyPeak API - ingest TrainingPeaks athlete groups', () => {
     }
     expect(global.fetch).not.toHaveBeenCalled();
   });
+});
+
+describe('PlanMyPeak coach session', () => {
+  beforeEach(async () => {
+    await chrome.storage.local.set({
+      [STORAGE_KEYS.MYPEAK_AUTH_TOKEN]: 'token-123',
+    });
+  });
+
+  it('reads the nested coach profile from /me, preserving linked accounts', async () => {
+    const coach = {
+      id: 'coach-1',
+      externalIds: [{ providerCode: 'training_peaks', externalId: 'tp-1' }],
+    };
+    global.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          userId: 'user-1',
+          roles: ['coach'],
+          coach,
+          athlete: null,
+        })
+      )
+    );
+
+    expect(await fetchPlanMyPeakCoach()).toEqual({
+      success: true,
+      data: coach,
+    });
+    expect(global.fetch).toHaveBeenCalledWith(
+      `${PLANMYPEAK_API_BASE_URL}/backend/me`,
+      expect.any(Object)
+    );
+    expect(
+      new Headers(vi.mocked(global.fetch).mock.calls[0][1]?.headers).get(
+        'authorization'
+      )
+    ).toBe('Bearer token-123');
+  });
+
+  it.each([null, undefined, { email: 'coach@example.com' }])(
+    'refuses a session without a usable coach profile (%j)',
+    async (coach) => {
+      global.fetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            userId: 'user-1',
+            roles: ['athlete'],
+            coach,
+          })
+        )
+      );
+      expect(await fetchPlanMyPeakCoach()).toMatchObject({
+        success: false,
+        error: { code: 'VALIDATION_ERROR' },
+      });
+      expect(
+        (await chrome.storage.local.get(STORAGE_KEYS.MYPEAK_AUTH_TOKEN))[
+          STORAGE_KEYS.MYPEAK_AUTH_TOKEN
+        ]
+      ).toBe('token-123');
+    }
+  );
 });

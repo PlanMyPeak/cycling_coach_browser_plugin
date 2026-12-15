@@ -12,7 +12,7 @@ import {
 } from '@/services/planMyPeakIdentityService';
 import { STORAGE_KEYS } from '@/utils/constants';
 
-// The coach lookup is `GET /api/backend/coaches/me`; it is faked at `fetch`
+// The coach lookup is `GET /api/backend/me`; it is faked at `fetch`
 // so the real client, its schema and its abort signal are all exercised.
 const fetchCoach = vi.fn<typeof fetch>();
 
@@ -21,7 +21,11 @@ async function signIn(token: string): Promise<void> {
 }
 
 function coach(id: string): Response {
-  return { ok: true, status: 200, json: async () => ({ id }) } as Response;
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ coach: { id } }),
+  } as Response;
 }
 
 const serverError = {

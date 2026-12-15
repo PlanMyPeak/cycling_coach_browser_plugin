@@ -1,6 +1,6 @@
 {
   "name": "planmypeak-importer",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "description": "PlanMyPeak Importer - Browser Extension for Workout Library Access",
   "type": "module",
   "scripts": {
@@ -11,10 +11,10 @@
     "prebuild:local": "node scripts/increment-version.cjs",
     "build": "npm run build:prod",
     "build:bundle": "tsc && vite build",
-    "build:prod": "npm run build:bundle",
+    "build:prod": "VITE_PLANMYPEAK_TARGET=production npm run build:bundle",
     "build:local": "VITE_PLANMYPEAK_TARGET=local npm run build:bundle",
     "package": "npm run build && ./scripts/package-for-distribution.sh",
-    "package:release": "npm run build:bundle && ./scripts/package-release-artifact.sh",
+    "package:release": "npm run build:prod && ./scripts/package-release-artifact.sh",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 20",
     "type-check": "tsc --noEmit",
@@ -71,8 +71,8 @@
     "@types/chrome": "^0.1.36",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "@typescript-eslint/eslint-plugin": "^8.56.0",
-    "@typescript-eslint/parser": "^8.56.0",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/coverage-v8": "^4.1.8",
     "@vitest/ui": "^4.1.8",
@@ -87,7 +87,7 @@
     "playwright": "^1.58.2",
     "postcss": "^8.5.26",
     "prettier": "^3.8.1",
-    "typescript-eslint": "^8.56.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^4.1.11"
   }
 }
