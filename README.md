@@ -85,6 +85,7 @@ Useful commands:
 
 - `npm run dev`: local development target for PlanMyPeak (`https://localhost:3002`, port configurable in Settings → Local Dev Ports)
 - `npm run dev:prod`: development server targeting production hosts
+- `npm run build:prod`: distribution bundle without a version bump; only production connections are offered
 - `npm run build:bundle`: production-target bundle without a version bump
 - `npm run build`: production-target bundle and patch-version increment
 - `npm run build:local`: local-target bundle and patch-version increment
@@ -94,6 +95,10 @@ Useful commands:
 Important: `npm run build` and `npm run build:local` update the patch version in
 `package.json` and `public/manifest.json` via `scripts/increment-version.cjs`.
 For routine local validation, prefer `npm run build:bundle`.
+
+Distribution builds hide the TrainingPeaks sandbox and PlanMyPeak staging
+selectors and ignore previously saved selections for those environments.
+Development servers and local-target bundles retain the environment selectors.
 
 ## CI And Releases
 

@@ -43,6 +43,7 @@ import type {
   ApiResponse,
 } from '@/types/api.types';
 import type { PlanFolder } from '@/schemas/trainingPlan.schema';
+import { PlanMyPeakCoachSessionSchema } from '@/schemas/planMyPeakApi.schema';
 import type {
   PlanMyPeakPlanLibrary,
   PlanMyPeakPlanSummary,
@@ -462,7 +463,7 @@ async function handleRefreshProviderAuth(
  * Handle VALIDATE_MY_PEAK_TOKEN message from popup
  *
  * Validates MyPeak auth against the PlanMyPeak app backend
- * (`/api/backend/coaches/me`) using the captured coach bearer token. The portal
+ * (`/api/backend/me`) using the captured coach bearer token. The portal
  * (local and production) authenticates through its own backend rather than
  * Supabase directly, so this avoids any dependency on a Supabase anon API key.
  */
@@ -496,7 +497,7 @@ async function handleValidateMyPeakToken(): Promise<{
  *
  * The portal (local and production) authenticates through its `/api/backend/*`
  * routes (server-side) rather than calling Supabase from the browser, so this
- * needs no Supabase anon key. A `200` from `/api/backend/coaches/me` confirms
+ * needs no Supabase anon key. A `200` from `/api/backend/me` confirms
  * the bearer token is a valid logged-in session; a `401` clears the stored
  * token. `getPlanMyPeakAppUrl()` resolves to whichever environment is selected
  * in Settings — the portal, staging, or the local dev app.
@@ -506,7 +507,7 @@ async function validateMyPeakTokenViaAppBackend(token: string): Promise<{
   userId?: string;
 }> {
   const appUrl = await getPlanMyPeakAppUrl();
-  const endpoint = `${appUrl}/api/backend/coaches/me`;
+  const endpoint = `${appUrl}/api/backend/me`;
   logger.debug('Validating MyPeak token via app backend endpoint:', endpoint);
 
   const response = await fetch(endpoint, {
@@ -518,7 +519,7 @@ async function validateMyPeakTokenViaAppBackend(token: string): Promise<{
   });
 
   if (response.ok) {
-    const coach = (await response.json()) as { id?: string };
+    const coach = PlanMyPeakCoachSessionSchema.parse(await response.json());
     logger.info('MyPeak token is valid, coach:', coach?.id);
     return { valid: true, userId: coach?.id };
   }
