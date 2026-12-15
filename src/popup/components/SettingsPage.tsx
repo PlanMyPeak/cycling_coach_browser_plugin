@@ -21,6 +21,7 @@ import {
   AUTH_STATUS_STRINGS,
 } from '@/utils/uiStrings';
 import {
+  AVAILABLE_TRAININGPEAKS_ENVIRONMENTS,
   DEFAULT_PLANMYPEAK_APP_PORT,
   DEFAULT_PLANMYPEAK_SUPABASE_PORT,
   PLANMYPEAK_ENVIRONMENTS,
@@ -322,40 +323,44 @@ function SettingsPageContent({
           </p>
         ) : null}
 
-        <div className="mt-3 border-t border-blue-200 pt-2">
-          <p className="mb-1 text-xs font-medium text-blue-900">Environment</p>
-          <div className="flex gap-2">
-            {(['production', 'sandbox'] as const).map((env) => (
-              <label
-                key={env}
-                className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs ${
-                  tpEnvironment === env
-                    ? 'border-blue-400 bg-blue-100 font-medium text-blue-900'
-                    : 'border-blue-200 bg-white text-blue-800'
-                } ${isTpEnvironmentLoading ? 'opacity-60' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name="trainingpeaks-environment"
-                  value={env}
-                  checked={tpEnvironment === env}
-                  disabled={isTpEnvironmentLoading}
-                  onChange={() => {
-                    void handleTrainingPeaksEnvironmentChange(env);
-                  }}
-                  className="h-3 w-3"
-                />
-                {env === 'production' ? 'Production' : 'Sandbox'}
-              </label>
-            ))}
-          </div>
-          {tpEnvironment === 'sandbox' && (
-            <p className="mt-1.5 text-[10px] text-blue-700">
-              Using app.sandbox.trainingpeaks.com — sign in there to capture a
-              sandbox token.
+        {AVAILABLE_TRAININGPEAKS_ENVIRONMENTS.length > 1 && (
+          <div className="mt-3 border-t border-blue-200 pt-2">
+            <p className="mb-1 text-xs font-medium text-blue-900">
+              Environment
             </p>
-          )}
-        </div>
+            <div className="flex gap-2">
+              {AVAILABLE_TRAININGPEAKS_ENVIRONMENTS.map((env) => (
+                <label
+                  key={env}
+                  className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs ${
+                    tpEnvironment === env
+                      ? 'border-blue-400 bg-blue-100 font-medium text-blue-900'
+                      : 'border-blue-200 bg-white text-blue-800'
+                  } ${isTpEnvironmentLoading ? 'opacity-60' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="trainingpeaks-environment"
+                    value={env}
+                    checked={tpEnvironment === env}
+                    disabled={isTpEnvironmentLoading}
+                    onChange={() => {
+                      void handleTrainingPeaksEnvironmentChange(env);
+                    }}
+                    className="h-3 w-3"
+                  />
+                  {env === 'production' ? 'Production' : 'Sandbox'}
+                </label>
+              ))}
+            </div>
+            {tpEnvironment === 'sandbox' && (
+              <p className="mt-1.5 text-[10px] text-blue-700">
+                Using app.sandbox.trainingpeaks.com — sign in there to capture a
+                sandbox token.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <OptionalConnectionCard
@@ -381,40 +386,42 @@ function SettingsPageContent({
               {myPeakAuthRefresh.message}
             </p>
           ) : null}
-          <div className="rounded-md border border-gray-200 bg-gray-50 p-2">
-            <p className="mb-1 text-xs font-medium text-gray-700">
-              Environment
-            </p>
-            <div className="flex gap-2">
-              {planMyPeakEnvironments.map((env) => (
-                <label
-                  key={env}
-                  className={`flex flex-1 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs ${
-                    planMyPeakEnvironment === env
-                      ? 'border-blue-400 bg-blue-50 font-medium text-blue-900'
-                      : 'border-gray-200 bg-white text-gray-700'
-                  } ${isPlanMyPeakEnvironmentLoading ? 'opacity-60' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="planmypeak-environment"
-                    value={env}
-                    checked={planMyPeakEnvironment === env}
-                    disabled={isPlanMyPeakEnvironmentLoading}
-                    onChange={() => {
-                      void handlePlanMyPeakEnvironmentChange(env);
-                    }}
-                    className="h-3 w-3"
-                  />
-                  {PLANMYPEAK_ENVIRONMENTS[env].label}
-                </label>
-              ))}
+          {planMyPeakEnvironments.length > 1 && (
+            <div className="rounded-md border border-gray-200 bg-gray-50 p-2">
+              <p className="mb-1 text-xs font-medium text-gray-700">
+                Environment
+              </p>
+              <div className="flex gap-2">
+                {planMyPeakEnvironments.map((env) => (
+                  <label
+                    key={env}
+                    className={`flex flex-1 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs ${
+                      planMyPeakEnvironment === env
+                        ? 'border-blue-400 bg-blue-50 font-medium text-blue-900'
+                        : 'border-gray-200 bg-white text-gray-700'
+                    } ${isPlanMyPeakEnvironmentLoading ? 'opacity-60' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="planmypeak-environment"
+                      value={env}
+                      checked={planMyPeakEnvironment === env}
+                      disabled={isPlanMyPeakEnvironmentLoading}
+                      onChange={() => {
+                        void handlePlanMyPeakEnvironmentChange(env);
+                      }}
+                      className="h-3 w-3"
+                    />
+                    {PLANMYPEAK_ENVIRONMENTS[env].label}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[10px] text-gray-600">
+                Using {planMyPeakHostLabel}. Switching clears the captured
+                PlanMyPeak sign-in — open the new environment and sign in there.
+              </p>
             </div>
-            <p className="mt-1.5 text-[10px] text-gray-600">
-              Using {planMyPeakHostLabel}. Switching clears the captured
-              PlanMyPeak sign-in — open the new environment and sign in there.
-            </p>
-          </div>
+          )}
           {isPortConfigurable && isPlanMyPeakLocalEnvironment && (
             <div className="rounded-md border border-amber-200 bg-amber-50 p-2">
               <div className="mb-1.5 text-xs font-medium text-amber-800">

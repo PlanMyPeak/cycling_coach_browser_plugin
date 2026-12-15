@@ -134,6 +134,22 @@ export const PLANMYPEAK_TARGET = resolvePlanMyPeakTarget(
  */
 export const IS_LOCAL_PLANMYPEAK_TARGET = PLANMYPEAK_TARGET === 'local';
 
+/** Distribution builds offer production connections only. */
+export const ENABLE_DEVELOPMENT_CONNECTIONS =
+  IS_DEVELOPMENT || IS_LOCAL_PLANMYPEAK_TARGET;
+
+export const AVAILABLE_TRAININGPEAKS_ENVIRONMENTS: readonly TrainingPeaksEnvironment[] =
+  ENABLE_DEVELOPMENT_CONNECTIONS ? ['production', 'sandbox'] : ['production'];
+
+export function isAvailableTrainingPeaksEnvironment(
+  value: string | undefined
+): value is TrainingPeaksEnvironment {
+  return (
+    isTrainingPeaksEnvironment(value) &&
+    AVAILABLE_TRAININGPEAKS_ENVIRONMENTS.includes(value)
+  );
+}
+
 /**
  * Default ports for local PlanMyPeak development.
  * These can be overridden via chrome.storage in local builds.
@@ -175,9 +191,8 @@ export const PLANMYPEAK_PRODUCTION_ORIGIN = 'https://portal.planmypeak.com';
  * PlanMyPeak staging origin.
  *
  * Staging is a first-party PlanMyPeak deployment used for QA. It is always a
- * permitted host and site-control origin, so any build can be pointed at it
- * from Settings without a rebuild; which deployment the extension actually
- * talks to is the runtime selection below.
+ * permitted host and site-control origin. Development and local builds can
+ * select it in Settings; distribution builds use production only.
  */
 export const PLANMYPEAK_STAGING_ORIGIN = 'https://staging.app.planmypeak.com';
 
@@ -234,7 +249,7 @@ export const DEFAULT_PLANMYPEAK_ENVIRONMENT: PlanMyPeakEnvironment =
   IS_LOCAL_PLANMYPEAK_TARGET ? 'local' : 'production';
 
 /**
- * Environments this build can actually reach.
+ * Environments this build offers. Distribution builds offer production only.
  *
  * `local` is omitted from production bundles because their manifest has no
  * loopback host permissions or content-script matches, so selecting it would
@@ -243,7 +258,9 @@ export const DEFAULT_PLANMYPEAK_ENVIRONMENT: PlanMyPeakEnvironment =
 export const AVAILABLE_PLANMYPEAK_ENVIRONMENTS: readonly PlanMyPeakEnvironment[] =
   IS_LOCAL_PLANMYPEAK_TARGET
     ? ['local', 'staging', 'production']
-    : ['production', 'staging'];
+    : ENABLE_DEVELOPMENT_CONNECTIONS
+      ? ['production', 'staging']
+      : ['production'];
 
 /**
  * Whether an environment can be selected in this build.
@@ -420,7 +437,7 @@ export function originFromUrl(url: string | null | undefined): string | null {
  * Development hits the local Supabase instance directly.
  * Production validates via the Supabase cloud instance the rewritten portal authenticates against.
  * Not environment-aware: token validation goes through the app's own
- * `/api/backend/coaches/me`, so no Supabase host is needed for staging.
+ * `/api/backend/me`, so no Supabase host is needed for staging.
  */
 export const PLANMYPEAK_AUTH_BASE_URL = IS_LOCAL_PLANMYPEAK_TARGET
   ? `http://localhost:${DEFAULT_PLANMYPEAK_SUPABASE_PORT}`

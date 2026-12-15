@@ -3,8 +3,8 @@
  *
  * Resolves the active PlanMyPeak environment (production / staging / local)
  * from chrome.storage and exposes the corresponding app URLs. The environment
- * is switchable at runtime via the Settings panel, so a single bundle can be
- * pointed at the portal or at staging without a rebuild.
+ * is switchable via Settings in development and local builds. Distribution
+ * builds offer production only and ignore saved development selections.
  *
  * Local is only reachable from local-target builds — see
  * {@link AVAILABLE_PLANMYPEAK_ENVIRONMENTS} — and resolves its port from the
