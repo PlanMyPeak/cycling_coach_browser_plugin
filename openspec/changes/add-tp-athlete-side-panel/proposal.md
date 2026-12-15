@@ -64,6 +64,11 @@ requirements because of this change.
   PlanMyPeak auth, environment) are reused, not copied.
 - **Not exposed to web pages**: none of the new messages is a site-control request type, so
   the PlanMyPeak page cannot call them and `PING.supports` does not grow.
+- **Health telemetry**: one new anonymous event for failed panel reads (operation enum,
+  failure code, HTTP status; no athlete data) and the crash event's surface widened to
+  include the side panel. `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` are updated
+  in the same commit. No usage or success events.
+- **No new host permission**: the reads go to PlanMyPeak origins already granted.
 - **Non-goals**: writing anything to PlanMyPeak or TrainingPeaks from the panel; notes,
   weekly review, power profile or wellness; an in-page panel inside TrainingPeaks; athlete
   names in the New Workouts tab; opening the panel automatically without a user gesture;

@@ -223,3 +223,53 @@ and the command, and everything else SHALL work as before.
 
 - **WHEN** the browser does not provide the side-panel feature
 - **THEN** no entry point to the panel is shown and the popup works as before
+
+### Requirement: Panel health reports carry no athlete information
+
+The extension SHALL report a failed panel read as an anonymous health event that names only
+which read failed, an allowlisted failure code and the HTTP status. The event SHALL NOT
+contain an athlete id, a TrainingPeaks id, a name, a URL or an error message.
+
+#### Scenario: Read fails
+
+- **WHEN** a panel read fails with a server error
+- **THEN** one health event is reported with the read's kind, a failure code and the status
+
+#### Scenario: Unexpected response shape
+
+- **WHEN** a panel read succeeds but the response does not have the expected shape
+- **THEN** a health event is reported with the failure code for a validation failure
+
+#### Scenario: Athlete not linked
+
+- **WHEN** the lookup answers "not found"
+- **THEN** no health event is reported
+
+#### Scenario: Not signed in
+
+- **WHEN** a panel read is not sent because there is no PlanMyPeak session
+- **THEN** no health event is reported
+
+#### Scenario: Health reports turned off
+
+- **WHEN** the coach has turned off anonymous health reports in Settings
+- **THEN** no health event is reported for the panel
+
+### Requirement: Panel use is not reported
+
+The extension SHALL NOT report opening the panel, switching athletes or a successful read.
+
+#### Scenario: Normal use
+
+- **WHEN** the coach opens the panel and views several linked athletes without any failure
+- **THEN** no health event is reported because of the panel
+
+### Requirement: A panel crash is reported without detail
+
+When the panel fails to render, the extension SHALL show a recoverable error state and report
+that a crash happened on the side-panel surface, with no detail about what was on screen.
+
+#### Scenario: Render crash
+
+- **WHEN** the panel throws while rendering
+- **THEN** an error state is shown and one health event names the side-panel surface only

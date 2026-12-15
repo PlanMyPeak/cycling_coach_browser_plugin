@@ -22,6 +22,8 @@
 - [ ] 3.6 Add tests that a panel read with no usable credential returns `NO_TOKEN` without opening a tab, and that a 401 removes only the rejected token; verify they pass
 - [ ] 3.7 Document the lookup request and response shape in `PLANMYPEAK_INTEGRATION.md` without naming backend internals; verify it matches the schema from 3.1
 - [ ] 3.8 Extend `tests/unit/background/messageHandler.siteControl.test.ts` to assert none of the new message names is in `PING.supports` or served by the site-control router; verify it passes
+- [ ] 3.9 Write failing tests for the new health event: reported from each of the three handlers on a non-404 failure and on a schema failure, not reported for a lookup 404 or `NO_TOKEN`, carries only `operation`, `failureCode` and `httpStatus`, is throttled, and is never awaited by the handler
+- [ ] 3.10 Add `extension_athlete_panel_read_failed` to `src/types/telemetry.types.ts` and `THROTTLED_EVENTS`, report it from the three handlers, and list the event and its fields in `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` in the same commit; verify the 3.9 tests and the existing telemetry tests pass
 
 ## 4. Side panel page
 
@@ -33,7 +35,9 @@
 - [ ] 4.6 Write component tests for the panel: resolved athlete, not linked, unavailable with retry, sign-in, mismatch, no athlete, one section failing while the other renders, warm-up note, training load unavailable
 - [ ] 4.7 Implement `src/sidepanel/` components with display-only rounding and the "Open in PlanMyPeak" link built from `getPlanMyPeakAppUrl()`; verify the component tests pass
 - [ ] 4.8 Add a test that no athlete name, id or data is written to `chrome.storage` during a panel session; verify it passes
-- [ ] 4.9 Add an "Athlete Side Panel" section to `CLAUDE.md` with the key files and the rules to preserve (extension pages only, no persistence, no data in the TrainingPeaks page, fail closed on resolution), and update the project structure listing; verify every named file exists
+- [ ] 4.9 Add an "Athlete Side Panel" section to `CLAUDE.md` with the key files and the rules to preserve (extension pages only, no persistence, no data in the TrainingPeaks page, fail closed on resolution, health events without athlete data and none for normal use), and update the project structure listing; verify every named file exists
+- [ ] 4.10 Write failing tests that a panel render crash shows the error state and sends `REPORT_UI_ERROR` with surface `side-panel` and no other field, and that the background accepts `popup` and `side-panel` and ignores any other surface; extend `tests/unit/background/messageHandler.telemetry.test.ts`
+- [ ] 4.11 Wrap the panel in the error boundary, widen the `surface` of `ReportUiErrorMessage` and `UiErrorEvent`, and update the two privacy documents for the widened surface; verify the 4.10 tests pass
 
 ## 5. Availability and opening
 
@@ -46,6 +50,7 @@
 - [ ] 5.7 Add the `commands` entry and its listener; verify by test that it opens the panel for the active TrainingPeaks tab and does nothing on other tabs
 - [ ] 5.8 Add tests that `badgeService.refreshBadge()` output is unchanged and that `openPanelOnActionClick` is never set; verify they pass
 - [ ] 5.9 Add an "Athlete side panel" section to `README.md` covering what it shows, how to open it and the "not linked" state; verify the described steps against the built extension
+- [ ] 5.10 Update `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` for the `sidePanel` permission, the chip content script on TrainingPeaks, and what the panel reads from PlanMyPeak and keeps in memory only; verify each statement against the built manifest and the task 4.8 test
 
 ## 6. Integration checks
 

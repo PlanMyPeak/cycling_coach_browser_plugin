@@ -20,6 +20,14 @@
   called in response to a user action". Tab-specific panels are configured with
   `sidePanel.setOptions({ tabId, path, enabled })`; `open()` needs Chrome 116.
 
+- Health telemetry (`src/services/telemetryService.ts`, `src/types/telemetry.types.ts`)
+  reports a fixed list of anonymous events from the background only. Its rules: every
+  field is an enum, a count or an HTTP status; one sender; nothing awaited on a user
+  path; the privacy documents list every event and field and change in the same commit as
+  the event union. Today the only PlanMyPeak signals are auth validation and upload
+  outcomes; `extension_api_request_failed` is TrainingPeaks-only, and
+  `REPORT_UI_ERROR` accepts the surface `popup` only.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -182,6 +190,55 @@ Values are kept at full precision and rounded only in the component.
 | Capture flow, New Workouts tab                | none                                             |
 | Credential recovery                           | panel reads use the passive credential only      |
 | `captured_workouts` and other storage keys    | one new boolean key for chip dismissal           |
+| Health telemetry                              | one new event, one widened `surface`; see 7      |
+
+### 7. Health telemetry for the panel
+
+The panel is a new surface that depends on a new backend contract, which is exactly what
+the health reports exist to watch. It adds two signals and nothing else.
+
+- **Read failures.** One new event, reported in the three background handlers of
+  decision 3 (the choke point: the panel is their only caller):
+
+  ```
+  extension_athlete_panel_read_failed
+    operation:   'lookup' | 'training_load' | 'week'
+    failureCode: ErrorReportFailureCode        (via classifyErrorMessage)
+    httpStatus?: number
+  ```
+
+  It is added to `THROTTLED_EVENTS`, so an install reports each distinct outcome at most
+  once a day and alerts count installs, not athlete views.
+  - A lookup 404 is **not** reported. "Not linked" is a normal answer, and its frequency
+    would describe a coach's roster rather than the extension's health.
+  - `NO_TOKEN` is not reported either: a signed-out coach is not a broken extension, and
+    `extension_auth_validation` already covers rejected sessions.
+  - A 200 whose body fails the Zod schema **is** reported, as `validation_failed`. A
+    moved contract is the break this is for.
+  - The event carries no athlete id, TrainingPeaks id, name, URL or message. The
+    operation is a fixed enum of its own, not `classifyOperationName`, because that
+    allowlist describes TrainingPeaks operations.
+
+- **Render crashes.** The panel gets the same error boundary as the popup. The
+  `REPORT_UI_ERROR` message and the `extension_ui_error` event widen their `surface` from
+  `'popup'` to `'popup' | 'side-panel'`; the handler's `surface === 'popup'` check becomes
+  an allowlist of the two values. The message stays payload-free.
+- **No usage events.** Opening the panel, switching athletes and successful reads are not
+  reported. That would be product analytics, which the telemetry section rules out.
+- **Existing signals are unchanged in meaning.** The panel reuses `useMyPeakAuth`, so it
+  can trigger the same validation the popup does and therefore the same
+  `extension_auth_validation` events. Those are throttled per install per day, so a panel
+  that stays open does not inflate them.
+- **The chip stays outside telemetry.** It is a content script and imports nothing, so it
+  cannot reach the service, and `OPEN_ATHLETE_PANEL` maps to no capture.
+- **Privacy documents change in the same commit**: `PRIVACY.md` and
+  `docs/PRIVACY_AND_PERMISSIONS.md` gain the new event and its fields, the widened
+  `surface`, the `sidePanel` permission, the chip content script on TrainingPeaks, and a
+  statement of what the panel reads from PlanMyPeak and that it is held in memory only.
+- **No new host permission.** The telemetry section notes that a new `host_permissions`
+  entry disables the extension on update until the user re-approves. This change adds
+  none: the three reads go to PlanMyPeak origins already granted. Whether the `sidePanel`
+  API permission prompts is the spike's task 1.4.
 
 ## Risks / Trade-offs
 
@@ -221,3 +278,6 @@ Values are kept at full precision and rounded only in the component.
 - Should the chip be on by default, or opt-in from Settings? The design assumes on by
   default with permanent dismissal.
 - Default key binding for the command, or leave it unbound for the coach to set?
+- Is reporting panel read failures wanted at all? Decision 7 assumes yes, because the
+  panel depends on a new backend contract. Dropping it removes the new event and the
+  privacy-document changes for it, and leaves only the widened crash surface.
