@@ -386,7 +386,7 @@ export const PlanMyPeakCoachExternalIdSchema = z
   .passthrough();
 
 /**
- * PlanMyPeak coach profile from GET /api/backend/coaches/me.
+ * PlanMyPeak coach profile nested in GET /api/backend/me.
  * Permissive: only the fields the extension needs are typed.
  */
 export const PlanMyPeakCoachSchema = z
@@ -399,6 +399,11 @@ export const PlanMyPeakCoachSchema = z
     externalIds: z.array(PlanMyPeakCoachExternalIdSchema).optional(),
   })
   .passthrough();
+
+/** Require a coach membership and expose the profile to existing consumers. */
+export const PlanMyPeakCoachSessionSchema = z
+  .object({ coach: PlanMyPeakCoachSchema })
+  .transform((session) => session.coach);
 
 export type PlanMyPeakCoachExternalId = z.infer<
   typeof PlanMyPeakCoachExternalIdSchema
