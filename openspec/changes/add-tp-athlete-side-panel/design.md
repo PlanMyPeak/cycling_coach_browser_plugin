@@ -11,8 +11,10 @@
   `apiRequest` / `makeApiRequest`), which resolves the stored credential and runs the
   credential recovery introduced by the auth-recovery changes.
 - The only athlete-related PlanMyPeak call today is a write (the athlete-groups ingest).
-  There is no read by TrainingPeaks athlete id; a PlanMyPeak change adds one (see Impact in
-  the proposal).
+  There is no read by TrainingPeaks athlete id yet. A PlanMyPeak change adds one, and it
+  is built **after** the extension side: the extension is developed against the dev-only
+  lookup override of decision 8 and released only once the real endpoint is in production
+  (see Impact in the proposal).
 - The account-match rule lives UI-free in `src/utils/accountMatch.ts` and is consumed
   through `usePlanMyPeakAccountMatch`.
 - `src/services/badgeService.ts` is the single owner of the action badge.
@@ -118,6 +120,10 @@ New `RuntimeMessage` types in `src/types/index.ts`, routed in
     session while the coach navigates between athletes.
 - The lookup maps a failure with `status === 404` (the status `responseFailure` puts on
   the error) to "not linked". Every other failure maps to "unavailable".
+- The lookup path is **not final**. It lives in exactly one constant in
+  `src/utils/constants.ts` (a path template taking the TrainingPeaks athlete id); the API
+  function builds its URL from that constant and nothing else spells the path, so a
+  rename on the PlanMyPeak side is a one-line change here.
 - `tpEnvironment` is derived by the panel from the tab's origin; the handler refuses
   `sandbox` when the PlanMyPeak environment is `production`.
 - Responses are validated with Zod. The training-load schema is strict about the fields
@@ -191,6 +197,7 @@ Values are kept at full precision and rounded only in the component.
 | Credential recovery                           | panel reads use the passive credential only      |
 | `captured_workouts` and other storage keys    | one new boolean key for chip dismissal           |
 | Health telemetry                              | one new event, one widened `surface`; see 7      |
+| Production bundles                            | carry no lookup override; see 8                  |
 
 ### 7. Health telemetry for the panel
 
@@ -241,6 +248,58 @@ failures was confirmed by Eduardo on 2026-12-16.
   none: the three reads go to PlanMyPeak origins already granted. Whether the `sidePanel`
   API permission prompts is the spike's task 1.4.
 
+### 8. Dev-only lookup override
+
+The lookup endpoint is built last, so until it exists the extension needs another way to
+turn a TrainingPeaks athlete id into a PlanMyPeak athlete id. That is a hand-entered map,
+used **in place of the lookup call** and nowhere else.
+
+- **What it is.** A JSON object from TrainingPeaks athlete id to PlanMyPeak athlete id,
+  for example `{"4100001":"<a PlanMyPeak athlete id>"}`, entered by the developer in the
+  git-ignored `.env.local` as `ATHLETE_LOOKUP_OVERRIDE`. Real ids stay in that ignored
+  file: no committed file, fixture or example carries one.
+- **It is a build-time value, not stored state.** The map is not written to
+  `chrome.storage` and has no Settings control. That keeps "resolved athletes are not
+  persisted" true without an exception, and it means there is no message or page that
+  edits the map, so nothing a web page can send reaches it. Changing the map means
+  editing the file and rebuilding (or restarting the dev server).
+- **Excluded from production bundles by construction.** The value reaches the code only
+  as a compile-time `define` (`__ATHLETE_LOOKUP_OVERRIDE__`) that `vite.config.ts` emits
+  **only** when the build target is local, the same switch that adds the loopback host
+  permissions. It is deliberately not a `VITE_`-prefixed variable: Vite inlines those
+  into every bundle, and a runtime `if` around one would leave the developer's ids in a
+  production bundle built on their machine. For any other target no define is emitted, so
+  the identifier does not exist and there is nothing to inline. The define is produced by
+  one small pure function, and a test asserts it emits nothing for a non-local target
+  even when the variable is set.
+- **Gated again at run time.** `src/services/athleteLookupOverride.ts` reads the define
+  behind a `typeof` guard and returns a mapping only when all of these hold: the build is
+  a local-target build (`IS_LOCAL_PLANMYPEAK_TARGET`), the selected PlanMyPeak
+  environment is `local`, and the value parses as an object of digit keys to non-empty
+  string ids. A local-target build pointed at staging or production ignores the map: a
+  local athlete id means nothing on another deployment, and applying it there could show
+  the wrong athlete. A second test loads the module as a production build with the
+  identifier present and asserts the real lookup is still called. A malformed value is
+  ignored as a whole and logged once.
+- **Where it applies.** Inside the `RESOLVE_PLANMYPEAK_ATHLETE` handler, after the sender
+  gate and after the sandbox × production refusal, immediately before the lookup call.
+  The panel, the state machine, the query keys and the "extension pages only" rule are
+  unchanged, and the panel cannot tell an overridden resolution from a real one except by
+  the name below.
+- **Unmapped id.** An id that is not in the map falls through to the real lookup call.
+  Until the endpoint exists locally that call fails with 404 and the panel shows "not
+  linked". The override never widens a match: there is no default entry, no wildcard and
+  no fallback to another athlete.
+- **Display name.** The real lookup supplies the name; the map does not. An overridden
+  resolution uses the fixed placeholder `Athlete {tpAthleteId} (lookup override)`, which
+  also makes it obvious on screen that the override is in effect.
+- **Everything else is real.** Training load and the weekly summary are the real calls,
+  so the mapped PlanMyPeak id has to be a real athlete of the signed-in coach on the
+  local PlanMyPeak. A wrong or foreign id produces the same section errors a real
+  failure would.
+- **Telemetry.** An overridden resolution makes no lookup request, so it can report no
+  lookup failure. Local-target builds send no health events in any case.
+
 ## Risks / Trade-offs
 
 - **Relayed click may not count as a user gesture** → Task group 1 is a spike that proves
@@ -268,9 +327,19 @@ failures was confirmed by Eduardo on 2026-12-16.
 - **Chip sits in TrainingPeaks' page** → it is one fixed-position element in a shadow root
   with no data; if TrainingPeaks' layout makes it obstructive, the coach can dismiss it
   for good.
-- **Ships after the PlanMyPeak endpoint** → released earlier, every athlete reads "not
-  linked". The extension treats a 404 from a missing route the same as an unlinked
-  athlete, so the order is a usefulness concern, not a safety one.
+- **Built against the override, released only once the real endpoint is in production**
+  → released earlier, every athlete reads "not linked". The extension treats a 404 from a
+  missing route the same as an unlinked athlete, so the release order is a usefulness
+  concern, not a safety one.
+- **The real lookup is exercised late** → everything before release is verified against
+  the override, which never sends the lookup request. The lookup's parsing is covered by
+  unit tests against the documented shape, the path sits in one constant, and the manual
+  integration check is repeated against the real endpoint before release (task 6.5). If
+  the final response shape differs, the schema and that constant are the only edits.
+- **A dev override is a way to show a chosen athlete** → it exists only in local-target
+  builds against the `local` environment, is entered by the developer in an ignored file,
+  and cannot be set by a message or a page. PlanMyPeak still scopes the two data reads to
+  the signed-in coach, so a mapped id the coach cannot see yields errors, not data.
 
 ## Open Questions
 

@@ -60,7 +60,8 @@ page load.
 
 The extension SHALL resolve a TrainingPeaks athlete id to a PlanMyPeak athlete only by asking
 PlanMyPeak, using the stored PlanMyPeak session of the selected environment. A resolved
-athlete consists of the PlanMyPeak athlete id and a display name.
+athlete consists of the PlanMyPeak athlete id and a display name. The single exception is the
+developer lookup override, which exists in local development builds only.
 
 #### Scenario: Athlete is linked
 
@@ -71,6 +72,44 @@ athlete consists of the PlanMyPeak athlete id and a display name.
 
 - **WHEN** PlanMyPeak answers the lookup with "not found"
 - **THEN** the athlete is unresolved with the reason "not linked"
+
+### Requirement: Developer lookup override exists in local development builds only
+
+A local development build SHALL accept a developer-entered map from TrainingPeaks athlete id
+to PlanMyPeak athlete id, supplied at build time, and SHALL use it in place of the lookup
+request while the selected PlanMyPeak environment is the local one. A build made for
+distribution SHALL NOT contain the map or any way to supply one. The map SHALL NOT be
+readable or changeable by a web page, and SHALL NOT be written to extension storage.
+
+#### Scenario: Mapped athlete in a local development build
+
+- **WHEN** a local development build on the local PlanMyPeak environment resolves athlete
+  `4100001` and the map has an entry for `4100001`
+- **THEN** the athlete is resolved to the mapped PlanMyPeak athlete without a lookup request,
+  with a display name that says the override is in use
+
+#### Scenario: Unmapped athlete
+
+- **WHEN** a local development build resolves athlete `4100002` and the map has no entry for
+  it
+- **THEN** the lookup request is sent as usual and no other entry of the map is used
+
+#### Scenario: Another PlanMyPeak environment
+
+- **WHEN** a local development build has a map and the selected PlanMyPeak environment is not
+  the local one
+- **THEN** the map is ignored and the lookup request is sent
+
+#### Scenario: Distribution build
+
+- **WHEN** a build made for distribution is produced on a machine where a map is configured
+- **THEN** the built extension contains no map and resolves every athlete through the lookup
+  request
+
+#### Scenario: Malformed map
+
+- **WHEN** the configured map is not a valid map of athlete ids
+- **THEN** it is ignored as a whole and the lookup request is sent
 
 ### Requirement: An unresolved athlete is never guessed
 
