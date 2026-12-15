@@ -56,7 +56,7 @@ You need to take screenshots of your extension in action:
 ### Item Title (Max 45 characters)
 
 ```
-PlanMyPeak Importer
+PlanMyPeak Extension
 ```
 
 ### Short Description (Max 132 characters)
@@ -68,7 +68,7 @@ Access your TrainingPeaks workout libraries directly from your browser. View, se
 ### Detailed Description (Max 16,000 characters)
 
 ```
-# PlanMyPeak Importer
+# PlanMyPeak Extension
 
 Browse your TrainingPeaks workout libraries without leaving your browser.
 
@@ -152,7 +152,7 @@ unzip -l planmypeak-importer-webstore-vX.Y.Z.zip
 
 **Item Details**:
 
-- Product name: `PlanMyPeak Importer`
+- Product name: `PlanMyPeak Extension`
 - Summary: (use short description above)
 - Description: (use detailed description above)
 - Category: `Productivity`

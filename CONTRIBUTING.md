@@ -63,7 +63,7 @@ For routine development, prefer `npm run build:bundle`. The `build` and
 - Keep TypeScript strict and avoid weakening types unless necessary
 - Favor small, reviewable pull requests over large cross-cutting rewrites
 - Keep new docs and UI copy consistent with the actual product name shown in the
-  manifest: `PlanMyPeak Importer`
+  manifest: `PlanMyPeak Extension`
 - Do not commit generated artifacts such as `dist/`, `node_modules/`, or ZIP
   packages
 

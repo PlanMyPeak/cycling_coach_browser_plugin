@@ -1,6 +1,6 @@
 # Intervals.icu Integration Guide
 
-Complete guide for the Intervals.icu export integration in PlanMyPeak Importer.
+Complete guide for the Intervals.icu export integration in PlanMyPeak Extension.
 
 ## Table of Contents
 

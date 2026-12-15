@@ -11,7 +11,7 @@ BLUE='\033[0;34m'
 RED='\033[0;31m'
 NC='\033[0m' # No Color
 
-echo -e "${BLUE}📦 PlanMyPeak Importer - Distribution Packager${NC}"
+echo -e "${BLUE}📦 PlanMyPeak Extension - Distribution Packager${NC}"
 echo ""
 
 # Get version from manifest
