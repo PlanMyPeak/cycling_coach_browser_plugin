@@ -444,7 +444,12 @@ describe('messageHandler', () => {
       } as any;
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ id: 'coach-123' }),
+        json: async () => ({
+          userId: 'user-123',
+          roles: ['coach'],
+          coach: { id: 'coach-123' },
+          athlete: null,
+        }),
       });
       global.fetch = fetchMock as any;
 
@@ -457,7 +462,7 @@ describe('messageHandler', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('should validate against the app backend /coaches/me endpoint with Bearer token (local build)', async () => {
+    it('should validate against the app backend /me endpoint with Bearer token (local build)', async () => {
       global.chrome = {
         storage: {
           local: {
@@ -469,7 +474,12 @@ describe('messageHandler', () => {
       } as any;
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ id: 'coach-123' }),
+        json: async () => ({
+          userId: 'user-123',
+          roles: ['coach'],
+          coach: { id: 'coach-123' },
+          athlete: null,
+        }),
       });
       global.fetch = fetchMock as any;
 
@@ -480,9 +490,36 @@ describe('messageHandler', () => {
 
       expect(result).toEqual({ valid: true, userId: 'coach-123' });
       const [endpoint, init] = fetchMock.mock.calls[0];
-      expect(endpoint).toMatch(/\/api\/backend\/coaches\/me$/);
+      expect(endpoint).toMatch(/\/api\/backend\/me$/);
       expect(init.headers.authorization).toBe('Bearer user-token');
     });
+
+    it.each([null, undefined, { email: 'coach@example.com' }])(
+      'should reject validation without a usable coach profile (%j)',
+      async (coach) => {
+        global.chrome = {
+          storage: {
+            local: {
+              get: vi
+                .fn()
+                .mockResolvedValue({ mypeak_auth_token: 'user-token' }),
+            },
+          },
+        } as any;
+        global.fetch = vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              userId: 'user-123',
+              roles: ['athlete'],
+              coach,
+            })
+          )
+        );
+        expect(
+          await handleMessage({ type: 'VALIDATE_MY_PEAK_TOKEN' }, mockSender)
+        ).toEqual({ valid: false });
+      }
+    );
 
     it('should clear the stored MyPeak token on a 401 response', async () => {
       const mockRemove = vi.fn().mockResolvedValue(undefined);

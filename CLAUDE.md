@@ -674,6 +674,11 @@ Full wire protocol and page-side snippet: `PLANMYPEAK_INTEGRATION.md` →
 - `src/services/planMyPeakConfigService.ts` — PlanMyPeak environment
   (production / staging / local) and the app URLs derived from it
 
+Distribution builds offer production connections only: the environment selectors
+are hidden and saved sandbox/staging selections fall back to production.
+Development servers and local-target builds retain those selectors. Token
+validation and coach lookup use `GET /api/backend/me` and read its `coach` profile.
+
 **Fail closed on correctness, fail soft on presentation.** Two checks on this
 channel look identical in code and must behave oppositely. `planMyPeak.coachId`
 blocks the import when unknown, because being wrong writes one coach's data into
