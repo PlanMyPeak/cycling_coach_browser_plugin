@@ -17,7 +17,7 @@ resolve_output_path() {
   local candidate="$1"
 
   if [[ -z "$candidate" ]]; then
-    echo "$REPO_ROOT/planmypeak-importer-webstore-v${PACKAGE_VERSION}.zip"
+    echo "$REPO_ROOT/planmypeak-extension-webstore-v${PACKAGE_VERSION}.zip"
     return
   fi
 
