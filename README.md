@@ -155,7 +155,7 @@ that pull-request run. Manually dispatched CI does not satisfy required PR check
 No personal access token or auto-merge repository setting is required. If additional required reviews
 or checks are introduced, they must be satisfied before this automation can merge.
 
-The published artifact is `planmypeak-importer-webstore-vX.Y.Z.zip`, attached
+The published artifact is `planmypeak-extension-webstore-vX.Y.Z.zip`, attached
 to the GitHub release and available as a workflow artifact. That zip is what
 you upload to the Chrome Web Store.
 

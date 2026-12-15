@@ -138,14 +138,14 @@ Browse your TrainingPeaks workout libraries without leaving your browser.
 npm run package:release
 
 # Verify the zip
-unzip -l planmypeak-importer-webstore-vX.Y.Z.zip
+unzip -l planmypeak-extension-webstore-vX.Y.Z.zip
 ```
 
 ### Step 3: Upload Extension
 
 1. Go to [Developer Dashboard](https://chrome.google.com/webstore/devconsole)
 2. Click **"New Item"**
-3. Upload `planmypeak-importer-webstore-vX.Y.Z.zip`
+3. Upload `planmypeak-extension-webstore-vX.Y.Z.zip`
 4. Wait for upload to complete
 
 ### Step 4: Fill Out Store Listing

@@ -73,13 +73,13 @@ The `Release Artifact` workflow:
 The release artifact name is:
 
 ```text
-planmypeak-importer-webstore-vX.Y.Z.zip
+planmypeak-extension-webstore-vX.Y.Z.zip
 ```
 
 It also publishes:
 
 ```text
-planmypeak-importer-webstore-vX.Y.Z.zip.sha256
+planmypeak-extension-webstore-vX.Y.Z.zip.sha256
 ```
 
 ## Where To Find The Artifact

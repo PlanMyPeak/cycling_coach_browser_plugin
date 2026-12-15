@@ -14,6 +14,7 @@ dist/
 build/
 
 # Distribution packages
+planmypeak-extension-*.zip
 planmypeak-importer-*.zip
 
 # Environment files
