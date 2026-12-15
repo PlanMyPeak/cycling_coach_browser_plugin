@@ -18,7 +18,7 @@ import { peekCaptureContext } from '@/services/planMyPeakIdentityService';
 import { refreshBadge } from '@/services/badgeService';
 import { logger } from '@/utils/logger';
 import {
-  PlanMyPeakCoachSchema,
+  PlanMyPeakCoachSessionSchema,
   PlanMyPeakCreateWorkoutResponseSchema,
   PlanMyPeakIngestAthleteGroupsResponseSchema,
   PlanMyPeakLibrariesResponseSchema,
@@ -77,7 +77,7 @@ const PLANS_ENDPOINT = '/backend/workout-plans';
 const PLAN_CONTAINERS_ENDPOINT = '/backend/workout-plan-libraries';
 const ATHLETE_TAGS_INGEST_ENDPOINT =
   '/backend/athlete-tags/ingest/training-peaks';
-const COACH_ME_ENDPOINT = '/backend/coaches/me';
+const COACH_ME_ENDPOINT = '/backend/me';
 
 type PlanMyPeakApiWorkoutType =
   | 'endurance'
@@ -1110,7 +1110,7 @@ export async function fetchPlanMyPeakCoach(
 ): Promise<ApiResponse<PlanMyPeakCoach>> {
   return apiRequest(
     COACH_ME_ENDPOINT,
-    PlanMyPeakCoachSchema,
+    PlanMyPeakCoachSessionSchema,
     'Fetching PlanMyPeak coach profile',
     init
   );

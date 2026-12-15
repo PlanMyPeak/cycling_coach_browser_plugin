@@ -10,7 +10,7 @@ import {
   DEFAULT_TRAININGPEAKS_ENVIRONMENT,
   STORAGE_KEYS,
   TRAININGPEAKS_ENVIRONMENTS,
-  isTrainingPeaksEnvironment,
+  isAvailableTrainingPeaksEnvironment,
   type TrainingPeaksEnvironment,
 } from '@/utils/constants';
 
@@ -23,7 +23,7 @@ export async function getTrainingPeaksEnvironment(): Promise<TrainingPeaksEnviro
   );
   const value = data[STORAGE_KEYS.TRAININGPEAKS_ENVIRONMENT];
 
-  if (typeof value === 'string' && isTrainingPeaksEnvironment(value)) {
+  if (typeof value === 'string' && isAvailableTrainingPeaksEnvironment(value)) {
     return value;
   }
 
@@ -36,6 +36,12 @@ export async function getTrainingPeaksEnvironment(): Promise<TrainingPeaksEnviro
 export async function setTrainingPeaksEnvironment(
   environment: TrainingPeaksEnvironment
 ): Promise<void> {
+  if (!isAvailableTrainingPeaksEnvironment(environment)) {
+    throw new Error(
+      `TrainingPeaks environment "${environment}" is not available in this build`
+    );
+  }
+
   await chrome.storage.local.set({
     [STORAGE_KEYS.TRAININGPEAKS_ENVIRONMENT]: environment,
   });
