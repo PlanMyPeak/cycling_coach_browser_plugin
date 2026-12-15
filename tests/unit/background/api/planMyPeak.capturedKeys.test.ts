@@ -4,6 +4,12 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/services/telemetryService', () => ({
+  captureTelemetry: vi.fn(),
+}));
+
+import { captureTelemetry } from '@/services/telemetryService';
 import {
   exportWorkoutsToPlanMyPeakLibrary,
   isTotalUploadFailure,
@@ -175,6 +181,57 @@ describe('exportWorkoutsToPlanMyPeakLibrary with capturedKeys', () => {
 
     expect(result.success).toBe(true);
     expect(seenAtSecondUpload).toEqual(['sent']);
+  });
+
+  it('reports a partial captured upload to health telemetry without workout detail', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse('w-1', 'cal:1'))
+      .mockResolvedValueOnce(failResponse('name too long'));
+
+    await exportWorkoutsToPlanMyPeakLibrary(
+      [
+        makeWorkout({ provider_workout_id: 'cal:1' }),
+        makeWorkout({ provider_workout_id: 'cal:2' }),
+      ],
+      TARGET_LIBRARY_ID,
+      {
+        capturedKeys: {
+          'cal:1': 'production:1:1',
+          'cal:2': 'production:1:2',
+        },
+      }
+    );
+
+    expect(captureTelemetry).toHaveBeenCalledTimes(1);
+    expect(captureTelemetry).toHaveBeenCalledWith({
+      name: 'extension_upload_finished',
+      destination: 'planmypeak',
+      source: 'captured',
+      outcome: 'partial',
+      total: 2,
+      failed: 1,
+      failureCode: 'operation_failed',
+    });
+  });
+
+  it('reports a total failure of a library upload as failed', async () => {
+    global.fetch = vi.fn().mockResolvedValue(failResponse('nope'));
+
+    await exportWorkoutsToPlanMyPeakLibrary(
+      [makeWorkout({ provider_workout_id: 'lib:1' })],
+      TARGET_LIBRARY_ID,
+      { trackProgress: false }
+    );
+
+    expect(captureTelemetry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: 'library',
+        outcome: 'failed',
+        total: 1,
+        failed: 1,
+      })
+    );
   });
 
   it('records success and failure on their own records', async () => {

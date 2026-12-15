@@ -101,7 +101,13 @@ jobs:
       - name: Run unit tests
         run: npm run test:unit
 
+      # The PostHog project key is publishable (it can only send events), so
+      # it is a repository variable, not a secret. Left unset, the released
+      # build simply sends no health reports.
       - name: Build production bundle
+        env:
+          VITE_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+          VITE_POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
         run: npm run build:bundle
 
       # Tagged only after the checks pass, so a failing release leaves no tag

@@ -549,6 +549,15 @@ export interface ClearDebugLogsMessage {
 }
 
 /**
+ * A popup error boundary caught a render crash. Deliberately payload-free:
+ * the background reports that it happened (health telemetry) and nothing else.
+ */
+export interface ReportUiErrorMessage {
+  type: 'REPORT_UI_ERROR';
+  surface: 'popup';
+}
+
+/**
  * Envelope carrying a validated PlanMyPeak site-control request from the
  * content-script bridge to the background worker.
  *
@@ -620,6 +629,7 @@ export type RuntimeMessage =
   | UpdateCapturedWorkoutMessage
   | RemoveCapturedWorkoutsMessage
   | ClaimCapturedWorkoutsMessage
+  | ReportUiErrorMessage
   | SiteControlRequestMessage;
 
 export interface FindIntervalsPlanFolderByNameResponse {

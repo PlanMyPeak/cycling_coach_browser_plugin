@@ -35,6 +35,7 @@ import {
   type IntegrationHelpTopic,
 } from './IntegrationHelpModal';
 import { DebugLogPanel } from './DebugLogPanel';
+import { TelemetrySettingCard } from './TelemetrySettingCard';
 
 interface SettingsPageProps {
   isPlanMyPeakEnabled: boolean;
@@ -516,6 +517,8 @@ function SettingsPageContent({
           <IntervalsApiKeyBanner />
         </div>
       </OptionalConnectionCard>
+
+      <TelemetrySettingCard />
 
       <DebugLogPanel
         key={openLogs ? 'logs-open' : 'logs-closed'}

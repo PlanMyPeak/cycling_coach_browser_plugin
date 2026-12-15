@@ -838,6 +838,53 @@ library item to the calendar, copy/paste and plan application use other
 routes and are out of scope until observed); athlete names are not available,
 so rows show the athlete id and workout day.
 
+## Health Telemetry (PostHog)
+
+The extension was once broken in the field for weeks without anyone knowing.
+Released builds therefore report a small, fixed set of anonymous health events
+to PostHog so a failure rate or a drop in volume can raise an alert. This is
+breakage detection, not product analytics.
+
+**Key files**:
+
+- `src/types/telemetry.types.ts` — `TelemetryEvent`, the complete event list
+- `src/services/telemetryService.ts` — `captureTelemetry()`, the only sender
+- `src/config/telemetry.ts` — build-time config (`VITE_POSTHOG_KEY`,
+  `VITE_POSTHOG_HOST`); `null` disables everything
+- `src/hooks/useTelemetrySetting.ts`, `TelemetrySettingCard.tsx` — the opt-out
+
+**Rules — do not weaken these when adding an event**:
+
+- **No free text, ever.** Every `TelemetryEvent` field is an enum, a count or
+  an HTTP status. Raw error text is read only to choose an allowlisted code
+  (`classifyErrorMessage`, `classifyOperationName` in `src/utils/errorReport.ts`,
+  the same lists the support report uses). No message, URL, id, name, title or
+  workout content may be added as a property. The privacy documents list every
+  event and field: change them in the same commit as the union.
+- **One sender, in the background.** Nothing else calls PostHog. Content
+  scripts never import the service, and no site-control request maps to a
+  capture, so a page cannot cause one. The popup's only event is
+  `REPORT_UI_ERROR`, a payload-free `RuntimeMessage`.
+- **Anonymous.** The distinct id is a random per-install UUID, never a coach,
+  athlete or user id, and never sent to a page. Do not call identify or attach
+  account properties.
+- **Never affects the caller.** `captureTelemetry` is fire-and-forget and
+  swallows every failure. Do not await it on a user path.
+- **No SDK, no new permission.** Events are a plain `fetch` to the capture
+  endpoint, which keeps `script-src 'self'` intact and needs no
+  `host_permissions` entry (a new one would disable the extension on update
+  until the user re-approves).
+- **Off by construction outside releases.** No key at build time, a dev
+  server, a local-target build or the Settings toggle each make it a no-op.
+  The key is injected by the release workflow from a repository variable and
+  is not committed.
+- **Hook at the choke point.** Uploads are reported inside
+  `exportWorkoutsToPlanMyPeakLibrary` (popup export, captured send and
+  page-driven import all pass through it) and TrainingPeaks failures inside
+  `debugLogService.addLog`, not once per caller.
+- **Repeating signals are throttled** to one per install per day per distinct
+  outcome (`THROTTLED_EVENTS`), so alerts count installs, not popup opens.
+
 ## Export Adapters
 
 ### Intervals.icu Export Adapter
