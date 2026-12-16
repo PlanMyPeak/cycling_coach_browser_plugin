@@ -289,13 +289,47 @@ describe('AthletePanel', () => {
       expect(screen.queryByLabelText(LABEL)).not.toBeInTheDocument();
     });
 
-    it('should be absent when the tab shows no athlete', () => {
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
+    it('should be absent with no athlete in the tab when it is not offered', () => {
       show({ kind: 'no_athlete' }, { tabAthlete: null });
 
       render(<AthletePanel tabId={7} />);
 
       expect(screen.queryByLabelText(LABEL)).not.toBeInTheDocument();
+    });
+
+    it('should show a typed id without saving it when the tab shows no athlete', async () => {
+      const setTypedAthleteId = vi.fn();
+      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
+      show({ kind: 'no_athlete' }, { tabAthlete: null, setTypedAthleteId });
+      render(<AthletePanel tabId={7} />);
+
+      fireEvent.change(screen.getByLabelText(LABEL), {
+        target: { value: ATHLETE_ID },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
+
+      await waitFor(() =>
+        expect(setTypedAthleteId).toHaveBeenCalledWith(ATHLETE_ID)
+      );
+      expect(saveOverride).not.toHaveBeenCalled();
+    });
+
+    it('should show the error when a typed id is refused', async () => {
+      const setTypedAthleteId = vi.fn(() => {
+        throw new Error('not a valid id');
+      });
+      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
+      show({ kind: 'no_athlete' }, { tabAthlete: null, setTypedAthleteId });
+      render(<AthletePanel tabId={7} />);
+
+      fireEvent.change(screen.getByLabelText(LABEL), {
+        target: { value: 'bad id' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'not a valid id'
+      );
     });
 
     it('should save the typed id', async () => {

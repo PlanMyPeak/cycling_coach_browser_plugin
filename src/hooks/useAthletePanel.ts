@@ -26,7 +26,7 @@
  * - **Read-only.** The three messages sent here are reads.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useConnectionSettings } from '@/hooks/useConnectionSettings';
@@ -39,6 +39,7 @@ import type {
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeek,
 } from '@/schemas/planMyPeakAthlete.schema';
+import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import type {
   GetPlanMyPeakAthleteTrainingLoadMessage,
   GetPlanMyPeakAthleteWeekMessage,
@@ -46,7 +47,10 @@ import type {
 } from '@/types';
 import type { ApiResponse } from '@/types/api.types';
 import { accountMatchBlocksImport } from '@/utils/accountMatch';
-import type { PlanMyPeakEnvironment } from '@/utils/constants';
+import {
+  ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
+  type PlanMyPeakEnvironment,
+} from '@/utils/constants';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import type { TrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRoute';
 
@@ -90,6 +94,13 @@ export interface UseAthletePanelResult {
   hostLabel: string;
   /** Re-read everything shown for the current athlete. */
   refresh: () => void;
+  /**
+   * Dev only: show the athlete with this PlanMyPeak id when the tab names no
+   * TrainingPeaks athlete; null clears it. A no-op in distribution builds.
+   *
+   * @throws when the id is not a valid PlanMyPeak athlete id
+   */
+  setTypedAthleteId: (athleteId: string | null) => void;
 }
 
 class PanelReadError extends Error {
@@ -161,6 +172,31 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
               ? { kind: 'no_athlete' }
               : null;
 
+  // Dev only, compiled out of distribution builds: with no TrainingPeaks
+  // athlete in the tab, a developer may type a PlanMyPeak athlete id and see
+  // that athlete. Held in memory, never on production PlanMyPeak, and only
+  // ever in the `no_athlete` state, so it cannot stand in for a real athlete
+  // the tab is showing.
+  const [typedAthleteId, setTypedId] = useState<string | null>(null);
+  const setTypedAthleteId = useCallback((value: string | null): void => {
+    if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
+      return;
+    }
+    const trimmed = value?.trim() ?? '';
+    if (trimmed !== '' && !isPlanMyPeakAthleteId(trimmed)) {
+      throw new Error(
+        'A PlanMyPeak athlete id is 1 to 64 letters, digits and hyphens'
+      );
+    }
+    setTypedId(trimmed === '' ? null : trimmed);
+  }, []);
+  const typedAthlete =
+    ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
+    gate?.kind === 'no_athlete' &&
+    environment !== 'production'
+      ? typedAthleteId
+      : null;
+
   const tpAthleteId = tabAthlete?.tpAthleteId ?? null;
   const tpEnvironment = tabAthlete?.tpEnvironment ?? null;
   const lookupKey = [
@@ -189,7 +225,7 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
     gate === null && !lookup.isError && lookup.data?.status === 'resolved'
       ? lookup.data
       : null;
-  const athleteId = resolved?.athleteId ?? null;
+  const athleteId = resolved?.athleteId ?? typedAthlete;
 
   const trainingLoad = useQuery<PlanMyPeakAthleteTrainingLoad, Error>({
     queryKey: [...lookupKey, athleteId, 'load'],
@@ -230,7 +266,18 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
   }, [refetchLookup]);
 
   let state: AthletePanelState;
-  if (gate !== null) {
+  if (typedAthlete !== null) {
+    state = {
+      kind: 'athlete',
+      athlete: {
+        athleteId: typedAthlete,
+        displayName: `Athlete ${typedAthlete} (lookup override)`,
+        source: 'override',
+      },
+      trainingLoad: section(trainingLoad),
+      week: section(week),
+    };
+  } else if (gate !== null) {
     state = gate;
   } else if (lookup.isError) {
     state = isSessionError(lookup.error)
@@ -255,5 +302,12 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
     };
   }
 
-  return { state, tabAthlete, environment, hostLabel, refresh };
+  return {
+    state,
+    tabAthlete,
+    environment,
+    hostLabel,
+    refresh,
+    setTypedAthleteId,
+  };
 }

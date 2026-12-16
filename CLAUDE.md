@@ -923,8 +923,12 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   contain it: `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` folds to `false` at build
   time and `tests/unit/build/athleteLookupOverrideBundle.test.ts` asserts the
   production bundle carries none of its code or strings. Test that constant
-  directly at each use site; a wrapper function defeats the folding. Do not widen it to production PlanMyPeak
-  and do not give it a runtime message.
+  directly at each use site; a wrapper function defeats the folding. The same
+  constant lets a local-target build offer the panel on any tab and show a
+  typed id when the tab names no TrainingPeaks athlete (in memory only, only
+  in the `no_athlete` state), so the panel can be developed without a
+  TrainingPeaks session. Do not widen it to production PlanMyPeak and do not
+  give it a runtime message.
 
 **Known limits**: only the `{view}/athletes/{id}` route is recognised; the chip
 hides while the panel is open only where the browser reports panel open/close;

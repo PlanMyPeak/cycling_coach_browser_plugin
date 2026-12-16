@@ -10,6 +10,19 @@ import {
 } from '@/services/athletePanelService';
 import { STORAGE_KEYS } from '@/utils/constants';
 
+// Tests run as a local-target build. These cases are about what every coach
+// gets, so the dev-only "any tab" switch is off unless a test turns it on.
+const build = vi.hoisted(() => ({ devPanelAnywhere: false }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...actual,
+    get ATHLETE_LOOKUP_OVERRIDE_AVAILABLE(): boolean {
+      return build.devPanelAnywhere;
+    },
+  };
+});
+
 const TP = 'https://app.trainingpeaks.com/#calendar/athletes/4100001';
 const TP_SANDBOX = 'https://app.sandbox.trainingpeaks.com/#home';
 const OTHER = 'https://example.com/#calendar/athletes/4100001';
@@ -60,6 +73,21 @@ describe('athletePanelService', () => {
   });
 
   describe('configureAthletePanelForTab', () => {
+    it('should enable the panel on any tab in a local-target build', () => {
+      build.devPanelAnywhere = true;
+      try {
+        configureAthletePanelForTab(7, OTHER);
+
+        expect(sidePanel.setOptions).toHaveBeenCalledWith({
+          tabId: 7,
+          path: `${ATHLETE_PANEL_PAGE}?tabId=7`,
+          enabled: true,
+        });
+      } finally {
+        build.devPanelAnywhere = false;
+      }
+    });
+
     it.each([TP, TP_SANDBOX])(
       'should enable the panel with a per-tab path on %s',
       (url) => {

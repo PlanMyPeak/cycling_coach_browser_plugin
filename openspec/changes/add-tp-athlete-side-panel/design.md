@@ -331,6 +331,18 @@ build-time value, kept in session storage, usable against PlanMyPeak staging and
   failure would.
 - **Telemetry.** An overridden resolution makes no lookup request, so it can report no
   lookup failure. Local-target builds send no health events in any case.
+- **Without TrainingPeaks.** Added so the panel can be developed with no TrainingPeaks
+  session at all. In a local-target build the panel is enabled on every tab, not only
+  TrainingPeaks tabs, and the popup entry is shown on every tab. When the tab names no
+  TrainingPeaks athlete (the `no_athlete` state) on staging or local PlanMyPeak, the same
+  field is shown and the typed id is displayed directly: no lookup message is sent, the id
+  lives in the panel's React state (not in session storage, since there is no
+  TrainingPeaks athlete to key it by) and is gone when the panel closes. It applies only
+  in the `no_athlete` state, so it can never stand in for an athlete the tab is showing,
+  and the sign-in, connection and account-mismatch gates still come first. Both branches
+  test `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` directly and are covered by the production
+  bundle test, so a distribution build still offers the panel on TrainingPeaks tabs only.
+  The chip and the keyboard command are unchanged: TrainingPeaks tabs only in every build.
 
 ## Risks / Trade-offs
 

@@ -244,15 +244,31 @@ function StateNotice({
  * explanation with no data.
  */
 export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
-  const { state, tabAthlete, environment, hostLabel, refresh } =
-    useAthletePanel(tabId);
+  const {
+    state,
+    tabAthlete,
+    environment,
+    hostLabel,
+    refresh,
+    setTypedAthleteId,
+  } = useAthletePanel(tabId);
   const override = useAthleteLookupOverride(tabAthlete, environment);
   const appUrl = usePlanMyPeakAppUrl(environment);
 
   const showOverrideField =
     override.offered &&
-    tabAthlete !== null &&
-    (state.kind === 'not_linked' || state.kind === 'unavailable');
+    (tabAthlete !== null
+      ? state.kind === 'not_linked' || state.kind === 'unavailable'
+      : state.kind === 'no_athlete');
+  // With a TrainingPeaks athlete in the tab the id is saved for that athlete;
+  // with none it is only shown, and kept in memory.
+  const saveTypedId = async (athleteId: string): Promise<void> => {
+    if (tabAthlete !== null) {
+      await override.save(athleteId);
+    } else {
+      setTypedAthleteId(athleteId);
+    }
+  };
 
   return (
     <main className="min-h-screen bg-gray-50 p-3 text-gray-900">
@@ -263,7 +279,7 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
 
       <StateNotice state={state} />
       {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE && showOverrideField && (
-        <LookupOverrideField onSave={override.save} />
+        <LookupOverrideField onSave={saveTypedId} />
       )}
 
       {state.kind === 'athlete' && (
@@ -286,7 +302,7 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
             override.offered && (
               <button
                 type="button"
-                onClick={() => void override.save('').catch(() => undefined)}
+                onClick={() => void saveTypedId('').catch(() => undefined)}
                 className="mt-1 text-xs font-medium text-amber-700 underline"
               >
                 Clear override

@@ -356,4 +356,99 @@ describe('useAthletePanel', () => {
       reason: 'signed_out',
     });
   });
+
+  describe('dev-only typed athlete id (no TrainingPeaks athlete in the tab)', () => {
+    beforeEach(() => {
+      showAthlete(null);
+      environmentMock.mockReturnValue({
+        environment: 'staging',
+        hostLabel: 'staging.app.planmypeak.com',
+        isLoading: false,
+      });
+    });
+
+    it('should show the typed athlete and read its data without a lookup', async () => {
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      act(() => result.current.setTypedAthleteId(` ${ID_ONE} `));
+
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({
+          kind: 'athlete',
+          athlete: { athleteId: ID_ONE, source: 'override' },
+          trainingLoad: { status: 'ready', data: LOAD },
+          week: { status: 'ready', data: WEEK },
+        })
+      );
+      expect(sentTypes()).not.toContain('RESOLVE_PLANMYPEAK_ATHLETE');
+    });
+
+    it('should go back to prompting when the typed id is cleared', async () => {
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+      act(() => result.current.setTypedAthleteId(ID_ONE));
+      await waitFor(() => expect(result.current.state.kind).toBe('athlete'));
+
+      act(() => result.current.setTypedAthleteId(null));
+
+      expect(result.current.state).toEqual({ kind: 'no_athlete' });
+    });
+
+    it('should refuse an id that is not a PlanMyPeak athlete id', () => {
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      expect(() => result.current.setTypedAthleteId('../coaches/me')).toThrow(
+        /1 to 64 letters/
+      );
+      expect(result.current.state).toEqual({ kind: 'no_athlete' });
+    });
+
+    it('should never apply on production PlanMyPeak', () => {
+      environmentMock.mockReturnValue({
+        environment: 'production',
+        hostLabel: 'portal.planmypeak.com',
+        isLoading: false,
+      });
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      act(() => result.current.setTypedAthleteId(ID_ONE));
+
+      expect(result.current.state).toEqual({ kind: 'no_athlete' });
+      expect(sentTypes()).toEqual([]);
+    });
+
+    it('should never replace the athlete the tab is showing', async () => {
+      showAthlete('4100001');
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      act(() => result.current.setTypedAthleteId(ID_TWO));
+
+      await waitFor(() => expect(result.current.state.kind).toBe('athlete'));
+      expect(result.current.state).toMatchObject({
+        athlete: { athleteId: ID_ONE, source: 'lookup' },
+      });
+    });
+
+    it.each([
+      [
+        'signed out',
+        (): void =>
+          void authMock.mockReturnValue({
+            isAuthenticated: false,
+            isLoading: false,
+          }),
+      ],
+      [
+        'account mismatch',
+        (): void => void matchMock.mockReturnValue({ status: 'mismatch' }),
+      ],
+    ])('should show nothing when %s', (_name, arrange) => {
+      arrange();
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      act(() => result.current.setTypedAthleteId(ID_ONE));
+
+      expect(result.current.state.kind).not.toBe('athlete');
+      expect(sentTypes()).toEqual([]);
+    });
+  });
 });

@@ -45,6 +45,7 @@
 - [x] 4.11 Wrap the panel in the error boundary, widen the `surface` of `ReportUiErrorMessage` and `UiErrorEvent`, and update the two privacy documents for the widened surface; verify the 4.10 tests pass
 - [x] 4.12 Write failing component tests for the override field: offered in the not-linked and unavailable states of a local-target build on staging or local, absent on production and in a production build, saving re-resolves the athlete, an overridden athlete shows the placeholder name with a clear control, an invalid id shows an error and saves nothing
 - [x] 4.13 Implement the override field in `src/sidepanel/`; verify the 4.12 tests pass
+- [x] 4.14 Dev only: let the panel be used with no TrainingPeaks athlete (panel and popup entry on any tab in local-target builds, typed id shown directly in the `no_athlete` state, in memory only), with hook, page, service and popup tests; verify the production bundle test still passes
 
 ## 5. Availability and opening
 

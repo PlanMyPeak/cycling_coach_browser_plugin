@@ -3,6 +3,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { OpenAthletePanelButton } from '@/popup/components/OpenAthletePanelButton';
 
+// Tests run as a local-target build. These cases are about what every coach
+// gets, so the dev-only "any tab" switch is off unless a test turns it on.
+const build = vi.hoisted(() => ({ devPanelAnywhere: false }));
+vi.mock('@/utils/constants', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/constants')>();
+  return {
+    ...actual,
+    get ATHLETE_LOOKUP_OVERRIDE_AVAILABLE(): boolean {
+      return build.devPanelAnywhere;
+    },
+  };
+});
+
 type ChromeWithPanel = typeof chrome & {
   sidePanel?: {
     setOptions: ReturnType<typeof vi.fn>;
@@ -70,6 +83,21 @@ describe('OpenAthletePanelButton', () => {
     await waitFor(() => expect(chrome.tabs.query).toHaveBeenCalled());
     await Promise.resolve();
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('should be shown on any tab in a local-target build', async () => {
+    build.devPanelAnywhere = true;
+    try {
+      activeTab('https://example.com/');
+
+      render(<OpenAthletePanelButton />);
+
+      expect(
+        await screen.findByRole('button', { name: /open athlete panel/i })
+      ).toBeInTheDocument();
+    } finally {
+      build.devPanelAnywhere = false;
+    }
   });
 
   it('should be hidden when the browser has no side panel', async () => {

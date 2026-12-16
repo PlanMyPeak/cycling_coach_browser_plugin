@@ -104,6 +104,18 @@ last only until the browser restarts, and SHALL NOT be reachable from a web page
 - **WHEN** a build made for distribution runs with a typed id left in storage
 - **THEN** the field is not offered and every athlete is resolved through the lookup request
 
+#### Scenario: No TrainingPeaks athlete in a local development build
+
+- **WHEN** a local development build on PlanMyPeak staging or local opens the panel on a
+  tab that names no TrainingPeaks athlete, and the developer types a PlanMyPeak athlete id
+- **THEN** the panel shows that athlete's data, marked as an override, the id is kept in
+  memory only, and it is dropped as soon as the tab names a TrainingPeaks athlete
+
+#### Scenario: Panel availability in a distribution build
+
+- **WHEN** a build made for distribution runs on a tab that is not a TrainingPeaks tab
+- **THEN** the panel is not offered there and no athlete id can be typed
+
 #### Scenario: Invalid typed id
 
 - **WHEN** the developer types an id that is empty or contains characters other than letters,

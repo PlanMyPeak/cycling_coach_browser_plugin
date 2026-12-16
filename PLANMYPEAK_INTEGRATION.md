@@ -654,6 +654,12 @@ panel in its place:
 4. Click **Clear override** under the athlete's name to go back to the real
    lookup.
 
+**Without TrainingPeaks.** A local-target build also offers the panel on any
+tab, so no TrainingPeaks session is needed: open any web page, open the
+extension popup and choose **Open athlete panel**. The panel says "Open an
+athlete's calendar" and shows the same field; the id typed there is shown
+directly and kept in memory until the panel closes.
+
 The typed id applies to that one TrainingPeaks athlete on that pair of
 environments, is kept in `chrome.storage.session` (gone when the browser
 restarts), and cannot be set by a web page. Distribution builds are compiled
