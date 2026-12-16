@@ -19,14 +19,18 @@
  */
 
 import {
+  fetchPlanMyPeakAthleteProfile,
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
+  fetchPlanMyPeakAthleteWellness,
   lookupPlanMyPeakAthlete,
 } from '@/background/api/planMyPeak';
 import type {
   PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteProfile,
   PlanMyPeakAthleteTrainingLoad,
-  PlanMyPeakAthleteWeek,
+  PlanMyPeakAthleteWeeks,
+  PlanMyPeakAthleteWellness,
 } from '@/schemas/planMyPeakAthlete.schema';
 import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import { getAthleteLookupOverride } from '@/services/athleteLookupOverride';
@@ -155,7 +159,7 @@ export async function handleGetPlanMyPeakAthleteTrainingLoad(
 export async function handleGetPlanMyPeakAthleteWeek(
   message: { athleteId: unknown },
   sender: chrome.runtime.MessageSender
-): Promise<ApiResponse<PlanMyPeakAthleteWeek>> {
+): Promise<ApiResponse<PlanMyPeakAthleteWeeks>> {
   if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_WEEK')) {
     return refused('Athlete data can only be read from the extension');
   }
@@ -165,5 +169,37 @@ export async function handleGetPlanMyPeakAthleteWeek(
 
   const result = await fetchPlanMyPeakAthleteWeek(message.athleteId);
   reportReadFailure('week', result);
+  return result;
+}
+
+export async function handleGetPlanMyPeakAthleteProfile(
+  message: { athleteId: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthleteProfile>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_PROFILE')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+
+  const result = await fetchPlanMyPeakAthleteProfile(message.athleteId);
+  reportReadFailure('profile', result);
+  return result;
+}
+
+export async function handleGetPlanMyPeakAthleteWellness(
+  message: { athleteId: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthleteWellness>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_WELLNESS')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+
+  const result = await fetchPlanMyPeakAthleteWellness(message.athleteId);
+  reportReadFailure('wellness', result);
   return result;
 }

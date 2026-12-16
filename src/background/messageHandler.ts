@@ -27,14 +27,18 @@ import {
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { captureTelemetry } from '@/services/telemetryService';
 import {
+  handleGetPlanMyPeakAthleteProfile,
   handleGetPlanMyPeakAthleteTrainingLoad,
   handleGetPlanMyPeakAthleteWeek,
+  handleGetPlanMyPeakAthleteWellness,
   handleResolvePlanMyPeakAthlete,
 } from '@/background/athletePanel/handlers';
 import type {
   PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteProfile,
   PlanMyPeakAthleteTrainingLoad,
-  PlanMyPeakAthleteWeek,
+  PlanMyPeakAthleteWeeks,
+  PlanMyPeakAthleteWellness,
 } from '@/schemas/planMyPeakAthlete.schema';
 import { UI_ERROR_SURFACES } from '@/types/telemetry.types';
 import { classifyErrorMessage } from '@/utils/errorReport';
@@ -235,7 +239,9 @@ type MessageResponse =
   | ApiResponse<PlanMyPeakCoach>
   | ApiResponse<PlanMyPeakAthleteResolution>
   | ApiResponse<PlanMyPeakAthleteTrainingLoad>
-  | ApiResponse<PlanMyPeakAthleteWeek>
+  | ApiResponse<PlanMyPeakAthleteWeeks>
+  | ApiResponse<PlanMyPeakAthleteProfile>
+  | ApiResponse<PlanMyPeakAthleteWellness>
   | ApiResponse<null>
   | ApiResponse<CapturedWorkoutsListResult>
   | ApiResponse<CapturedWorkoutRecord | null>
@@ -1939,6 +1945,12 @@ export async function handleMessage(
 
     case 'GET_PLANMYPEAK_ATHLETE_WEEK':
       return await handleGetPlanMyPeakAthleteWeek(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_PROFILE':
+      return await handleGetPlanMyPeakAthleteProfile(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_WELLNESS':
+      return await handleGetPlanMyPeakAthleteWellness(message, sender);
 
     case 'SITE_CONTROL_REQUEST':
       return await handleSiteControlRequest(message, sender);

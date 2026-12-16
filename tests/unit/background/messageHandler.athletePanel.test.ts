@@ -50,6 +50,14 @@ const WEEK: RuntimeMessage = {
   type: 'GET_PLANMYPEAK_ATHLETE_WEEK',
   athleteId: ATHLETE_ID,
 };
+const PROFILE: RuntimeMessage = {
+  type: 'GET_PLANMYPEAK_ATHLETE_PROFILE',
+  athleteId: ATHLETE_ID,
+};
+const WELLNESS: RuntimeMessage = {
+  type: 'GET_PLANMYPEAK_ATHLETE_WELLNESS',
+  athleteId: ATHLETE_ID,
+};
 
 const fetchMock = vi.fn();
 
@@ -110,6 +118,8 @@ describe('athlete side panel messages', () => {
       ['RESOLVE_PLANMYPEAK_ATHLETE', RESOLVE],
       ['GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD', LOAD],
       ['GET_PLANMYPEAK_ATHLETE_WEEK', WEEK],
+      ['GET_PLANMYPEAK_ATHLETE_PROFILE', PROFILE],
+      ['GET_PLANMYPEAK_ATHLETE_WELLNESS', WELLNESS],
     ])(
       'should refuse %s from a tab without calling PlanMyPeak',
       async (_n, message) => {
@@ -123,7 +133,7 @@ describe('athlete side panel messages', () => {
       }
     );
 
-    it('should serve all three to an extension page', async () => {
+    it('should serve every read to an extension page', async () => {
       fetchMock
         .mockResolvedValueOnce(
           jsonResponse(200, {
@@ -146,7 +156,19 @@ describe('athlete side panel messages', () => {
             ],
           })
         )
-        .mockResolvedValueOnce(jsonResponse(200, WEEK_BODY));
+        .mockResolvedValueOnce(jsonResponse(200, WEEK_BODY))
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            athlete: { firstName: 'Example', lastName: 'Athlete' },
+          })
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            days: [
+              { date: '2026-12-15', restingHeartRateBpm: 46, sleepHours: 8 },
+            ],
+          })
+        );
 
       expect(await handleMessage(RESOLVE, panelSender)).toEqual({
         success: true,
@@ -159,11 +181,23 @@ describe('athlete side panel messages', () => {
       });
       expect(await handleMessage(LOAD, panelSender)).toMatchObject({
         success: true,
-        data: { available: true, ctl: 60 },
+        data: { available: true, days: [{ date: '2026-12-15', ctl: 60 }] },
       });
       expect(await handleMessage(WEEK, panelSender)).toMatchObject({
         success: true,
-        data: { isoWeek: '2026-W51', completedTss: 210 },
+        data: { weeks: [{ isoWeek: '2026-W51', completedTss: 210 }] },
+      });
+      expect(await handleMessage(PROFILE, panelSender)).toEqual({
+        success: true,
+        data: { displayName: 'Example Athlete', timeZone: null },
+      });
+      expect(await handleMessage(WELLNESS, panelSender)).toEqual({
+        success: true,
+        data: {
+          days: [
+            { date: '2026-12-15', restingHeartRateBpm: 46, sleepHours: 8 },
+          ],
+        },
       });
       expect(captureTelemetry).not.toHaveBeenCalled();
     });
@@ -174,6 +208,8 @@ describe('athlete side panel messages', () => {
       await handleMessage(RESOLVE, panelSender);
       await handleMessage(LOAD, panelSender);
       await handleMessage(WEEK, panelSender);
+      await handleMessage(PROFILE, panelSender);
+      await handleMessage(WELLNESS, panelSender);
 
       for (const call of fetchMock.mock.calls) {
         const init = call[1] as RequestInit;

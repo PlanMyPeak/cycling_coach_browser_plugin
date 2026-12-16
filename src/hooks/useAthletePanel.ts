@@ -23,7 +23,7 @@
  *   the panel cannot hammer a rejected session while the coach moves between
  *   athletes.
  * - **Nothing is persisted.** Results live in the panel's QueryClient only.
- * - **Read-only.** The three messages sent here are reads.
+ * - **Read-only.** Every message sent here is a read.
  */
 
 import { useCallback, useState } from 'react';
@@ -36,17 +36,22 @@ import { usePlanMyPeakEnvironment } from '@/hooks/usePlanMyPeakEnvironment';
 import { useTabAthlete } from '@/hooks/useTabAthlete';
 import type {
   PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteProfile,
   PlanMyPeakAthleteTrainingLoad,
-  PlanMyPeakAthleteWeek,
+  PlanMyPeakAthleteWeeks,
+  PlanMyPeakAthleteWellness,
 } from '@/schemas/planMyPeakAthlete.schema';
 import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import type {
+  GetPlanMyPeakAthleteProfileMessage,
   GetPlanMyPeakAthleteTrainingLoadMessage,
+  GetPlanMyPeakAthleteWellnessMessage,
   GetPlanMyPeakAthleteWeekMessage,
   ResolvePlanMyPeakAthleteMessage,
 } from '@/types';
 import type { ApiResponse } from '@/types/api.types';
 import { accountMatchBlocksImport } from '@/utils/accountMatch';
+import { localToday } from '@/utils/athletePanelModel';
 import {
   ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
   type PlanMyPeakEnvironment,
@@ -82,8 +87,11 @@ export type AthletePanelState =
   | {
       kind: 'athlete';
       athlete: ResolvedPanelAthlete;
+      /** Today's calendar date where the athlete lives. */
+      today: string;
       trainingLoad: AthletePanelSection<PlanMyPeakAthleteTrainingLoad>;
-      week: AthletePanelSection<PlanMyPeakAthleteWeek>;
+      week: AthletePanelSection<PlanMyPeakAthleteWeeks>;
+      wellness: AthletePanelSection<PlanMyPeakAthleteWellness>;
     };
 
 export interface UseAthletePanelResult {
@@ -243,10 +251,10 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
     refetchOnMount: true,
   });
 
-  const week = useQuery<PlanMyPeakAthleteWeek, Error>({
+  const week = useQuery<PlanMyPeakAthleteWeeks, Error>({
     queryKey: [...lookupKey, athleteId, 'week'],
     queryFn: () =>
-      panelRead<GetPlanMyPeakAthleteWeekMessage, PlanMyPeakAthleteWeek>({
+      panelRead<GetPlanMyPeakAthleteWeekMessage, PlanMyPeakAthleteWeeks>({
         type: 'GET_PLANMYPEAK_ATHLETE_WEEK',
         athleteId: athleteId as string,
       }),
@@ -256,7 +264,48 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
     refetchOnMount: true,
   });
 
+  // The athlete's own record: their time zone (which day is "today" for
+  // them) and, for an overridden athlete, their name. A failure costs only
+  // those two refinements, so it is never surfaced as an error.
+  const profile = useQuery<PlanMyPeakAthleteProfile, Error>({
+    queryKey: [...lookupKey, athleteId, 'profile'],
+    queryFn: () =>
+      panelRead<GetPlanMyPeakAthleteProfileMessage, PlanMyPeakAthleteProfile>({
+        type: 'GET_PLANMYPEAK_ATHLETE_PROFILE',
+        athleteId: athleteId as string,
+      }),
+    enabled: athleteId !== null,
+    retry: false,
+    staleTime: PANEL_STALE_MS,
+    refetchOnMount: true,
+  });
+
+  const wellness = useQuery<PlanMyPeakAthleteWellness, Error>({
+    queryKey: [...lookupKey, athleteId, 'wellness'],
+    queryFn: () =>
+      panelRead<GetPlanMyPeakAthleteWellnessMessage, PlanMyPeakAthleteWellness>(
+        {
+          type: 'GET_PLANMYPEAK_ATHLETE_WELLNESS',
+          athleteId: athleteId as string,
+        }
+      ),
+    enabled: athleteId !== null,
+    retry: false,
+    staleTime: PANEL_STALE_MS,
+    refetchOnMount: true,
+  });
+
+  const [now, setNow] = useState(() => new Date());
+  const today = localToday(now, profile.data?.timeZone ?? null);
+  const sections = {
+    today,
+    trainingLoad: section(trainingLoad),
+    week: section(week),
+    wellness: section(wellness),
+  };
+
   const refresh = useCallback((): void => {
+    setNow(new Date());
     void queryClient.invalidateQueries({ queryKey: [ATHLETE_PANEL_QUERY_KEY] });
   }, [queryClient]);
 
@@ -271,11 +320,12 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
       kind: 'athlete',
       athlete: {
         athleteId: typedAthlete,
-        displayName: `Athlete ${typedAthlete} (lookup override)`,
+        displayName:
+          profile.data?.displayName ??
+          `Athlete ${typedAthlete} (lookup override)`,
         source: 'override',
       },
-      trainingLoad: section(trainingLoad),
-      week: section(week),
+      ...sections,
     };
   } else if (gate !== null) {
     state = gate;
@@ -294,11 +344,15 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
       kind: 'athlete',
       athlete: {
         athleteId: lookup.data.athleteId,
-        displayName: lookup.data.displayName,
+        // The lookup's name is the answer for a linked athlete. An override
+        // has only a placeholder, so the athlete's own record names them.
+        displayName:
+          lookup.data.source === 'override'
+            ? (profile.data?.displayName ?? lookup.data.displayName)
+            : lookup.data.displayName,
         source: lookup.data.source,
       },
-      trainingLoad: section(trainingLoad),
-      week: section(week),
+      ...sections,
     };
   }
 

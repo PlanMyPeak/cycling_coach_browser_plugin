@@ -6,6 +6,7 @@ import type {
   AthletePanelState,
   UseAthletePanelResult,
 } from '@/hooks/useAthletePanel';
+import type { PlanMyPeakAthleteWeek } from '@/schemas/planMyPeakAthlete.schema';
 
 const panelMock = vi.fn();
 const overrideMock = vi.fn();
@@ -38,6 +39,46 @@ function show(
   });
 }
 
+const TODAY = '2026-12-16';
+
+function loadDay(
+  date: string,
+  ctl: number,
+  atl: number,
+  warmUp = false
+): { date: string; ctl: number; atl: number; tsb: number; warmUp: boolean } {
+  return { date, ctl, atl, tsb: ctl - atl, warmUp };
+}
+
+function week(
+  isoWeek: string,
+  completedTss: number,
+  plannedTss: number,
+  extra: Record<string, number | null> = {}
+): PlanMyPeakAthleteWeek {
+  return {
+    isoWeek,
+    completedTss,
+    plannedTss,
+    durationSeconds: 0,
+    plannedDurationSeconds: null,
+    activityCount: 0,
+    plannedActivityCount: null,
+    distanceMeters: null,
+    energyKilojoules: null,
+    ...extra,
+  };
+}
+
+const CURRENT_WEEK = week('2026-W51', 146.2, 66.4, {
+  durationSeconds: 9120,
+  plannedDurationSeconds: 5640,
+  activityCount: 2,
+  plannedActivityCount: 2,
+  distanceMeters: 73912,
+  energyKilojoules: 1300.4,
+});
+
 function athleteState(
   overrides: Partial<Extract<AthletePanelState, { kind: 'athlete' }>> = {}
 ): AthletePanelState {
@@ -48,25 +89,37 @@ function athleteState(
       displayName: 'Example Athlete',
       source: 'lookup',
     },
+    today: TODAY,
     trainingLoad: {
       status: 'ready',
       data: {
         available: true,
-        date: '2026-12-15',
-        ctl: 61.49,
-        atl: 70.5,
-        tsb: -9.3,
-        warmUp: false,
+        days: [
+          loadDay('2026-12-09', 38.2, 31.1),
+          loadDay('2026-12-15', 39.1, 40),
+          loadDay(TODAY, 40.4, 43.6),
+        ],
       },
     },
     week: {
       status: 'ready',
       data: {
-        isoWeek: '2026-W51',
-        completedTss: 210.4,
-        plannedTss: 300,
-        durationSeconds: 14460,
-        activityCount: 3,
+        weeks: [
+          week('2026-W47', 300, 300),
+          week('2026-W48', 250, 300),
+          week('2026-W49', 286, 300),
+          week('2026-W50', 300, 362),
+          CURRENT_WEEK,
+        ],
+      },
+    },
+    wellness: {
+      status: 'ready',
+      data: {
+        days: [
+          { date: '2026-12-15', restingHeartRateBpm: 45.6, sleepHours: 7 },
+          { date: TODAY, restingHeartRateBpm: 46.2, sleepHours: 8.083 },
+        ],
       },
     },
     ...overrides,
@@ -79,7 +132,7 @@ describe('AthletePanel', () => {
     saveOverride.mockResolvedValue(undefined);
   });
 
-  it('should show a resolved athlete with rounded load, the week and the link', () => {
+  it('should show the athlete, the link and the training state as the dashboard does', () => {
     show(athleteState());
 
     render(<AthletePanel tabId={7} />);
@@ -87,13 +140,19 @@ describe('AthletePanel', () => {
     expect(
       screen.getByRole('heading', { name: 'Example Athlete' })
     ).toBeInTheDocument();
-    expect(screen.getByTestId('load-ctl')).toHaveTextContent('61');
-    expect(screen.getByTestId('load-atl')).toHaveTextContent('71');
-    expect(screen.getByTestId('load-tsb')).toHaveTextContent('-9');
-    expect(screen.getByText(/15 Dec 2026/)).toBeInTheDocument();
-    expect(screen.getByTestId('week-tss')).toHaveTextContent('210 / 300');
-    expect(screen.getByTestId('week-duration')).toHaveTextContent('4h 01m');
-    expect(screen.getByTestId('week-activities')).toHaveTextContent('3');
+    expect(screen.getByTestId('card-ctl-value')).toHaveTextContent('40');
+    expect(screen.getByTestId('card-ctl-change')).toHaveTextContent('+2');
+    expect(screen.getByTestId('card-ctl')).toHaveTextContent(
+      '42-day training load · vs last week'
+    );
+    expect(screen.getByTestId('card-atl-value')).toHaveTextContent('44');
+    expect(screen.getByTestId('card-atl-change')).toHaveTextContent('+13');
+    expect(screen.getByTestId('card-tsb-value')).toHaveTextContent('-3');
+    expect(screen.queryByTestId('card-tsb-change')).not.toBeInTheDocument();
+    expect(screen.getByTestId('card-tsb')).toHaveTextContent(
+      'Grey zone — maintaining'
+    );
+    expect(screen.getAllByTestId('trend-line')).toHaveLength(4);
     const link = screen.getByRole('link', { name: /open in planmypeak/i });
     expect(link).toHaveAttribute(
       'href',
@@ -102,40 +161,14 @@ describe('AthletePanel', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('should show zeros for an empty week, not an error', () => {
-    show(
-      athleteState({
-        week: {
-          status: 'ready',
-          data: {
-            isoWeek: '2026-W51',
-            completedTss: 0,
-            plannedTss: 0,
-            durationSeconds: 0,
-            activityCount: 0,
-          },
-        },
-      })
-    );
-
-    render(<AthletePanel tabId={7} />);
-
-    expect(screen.getByTestId('week-tss')).toHaveTextContent('0 / 0');
-    expect(screen.getByTestId('week-duration')).toHaveTextContent('0h 00m');
-  });
-
-  it('should note that values are not yet stable while the series settles', () => {
+  it('should paint a falling change differently from a rising one', () => {
     show(
       athleteState({
         trainingLoad: {
           status: 'ready',
           data: {
             available: true,
-            date: '2026-12-15',
-            ctl: 20,
-            atl: 30,
-            tsb: -10,
-            warmUp: true,
+            days: [loadDay('2026-12-09', 45, 50), loadDay(TODAY, 40.4, 43.6)],
           },
         },
       })
@@ -143,11 +176,100 @@ describe('AthletePanel', () => {
 
     render(<AthletePanel tabId={7} />);
 
-    expect(screen.getByText(/not yet stable/i)).toBeInTheDocument();
-    expect(screen.getByTestId('load-ctl')).toHaveTextContent('20');
+    const falling = screen.getByTestId('card-ctl-change');
+    expect(falling).toHaveTextContent('-5');
+    expect(falling.className).toContain('#b91c1c');
   });
 
-  it('should say training load is not available yet and show no numbers', () => {
+  it('should show resting heart rate with today and sleep', () => {
+    show(athleteState());
+
+    render(<AthletePanel tabId={7} />);
+
+    const card = screen.getByTestId('card-resting-hr');
+    expect(screen.getByTestId('card-resting-hr-value')).toHaveTextContent('46');
+    expect(card).toHaveTextContent('bpm');
+    expect(card).toHaveTextContent('today 46 bpm · sleep 8 h 05 min');
+  });
+
+  it.each([
+    ['nothing was recorded', { status: 'ready', data: { days: [] } }],
+    ['the read failed', { status: 'error', retry: vi.fn() }],
+    ['it is still loading', { status: 'loading' }],
+  ] as const)(
+    'should leave the resting heart rate card out when %s',
+    (_name, wellness) => {
+      show(athleteState({ wellness }));
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByTestId('card-resting-hr')).not.toBeInTheDocument();
+      expect(screen.getByTestId('card-ctl-value')).toHaveTextContent('40');
+    }
+  );
+
+  it('should show this week against its plan with the recent figures', () => {
+    show(athleteState());
+
+    render(<AthletePanel tabId={7} />);
+
+    const card = screen.getByTestId('card-this-week');
+    expect(card).toHaveTextContent('Mon 14 - Sun 20 Dec');
+    expect(screen.getByTestId('progress-tss')).toHaveTextContent('146/ 66');
+    expect(screen.getByTestId('progress-tss')).toHaveTextContent('220%');
+    expect(screen.getByTestId('progress-duration')).toHaveTextContent(
+      '2 h 32 min/ 1 h 34 min'
+    );
+    expect(screen.getByTestId('progress-duration')).toHaveTextContent('162%');
+    expect(screen.getByTestId('progress-sessions')).toHaveTextContent('2/ 2');
+    expect(screen.getByTestId('progress-sessions')).toHaveTextContent('100%');
+    expect(screen.getByTestId('week-distance')).toHaveTextContent('73.9 km');
+    expect(screen.getByTestId('week-work')).toHaveTextContent('1,300 kJ');
+    expect(screen.getByTestId('week-compliance')).toHaveTextContent('90%');
+    expect(screen.getByTestId('week-average')).toHaveTextContent('284 TSS');
+  });
+
+  it('should show zeros and dashes for an empty week, not an error', () => {
+    show(
+      athleteState({
+        week: { status: 'ready', data: { weeks: [week('2026-W51', 0, 0)] } },
+      })
+    );
+
+    render(<AthletePanel tabId={7} />);
+
+    expect(screen.getByTestId('progress-tss')).toHaveTextContent('0/ 0');
+    expect(screen.getByTestId('progress-tss')).toHaveTextContent('—');
+    expect(screen.getByTestId('progress-duration')).toHaveTextContent(
+      '0 min/ —'
+    );
+    expect(screen.getByTestId('week-distance')).toHaveTextContent('—');
+    expect(screen.getByTestId('week-average')).toHaveTextContent('—');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('should say the values are still calibrating while the series settles', () => {
+    show(
+      athleteState({
+        trainingLoad: {
+          status: 'ready',
+          data: {
+            available: true,
+            days: [loadDay(TODAY, 40.4, 43.6, true)],
+          },
+        },
+      })
+    );
+
+    render(<AthletePanel tabId={7} />);
+
+    expect(screen.getByTestId('card-ctl')).toHaveTextContent(
+      'Still calibrating · 42-day training load · vs last week'
+    );
+    expect(screen.queryByTestId('card-ctl-change')).not.toBeInTheDocument();
+  });
+
+  it('should say fitness is unavailable and show no numbers', () => {
     show(
       athleteState({
         trainingLoad: { status: 'ready', data: { available: false } },
@@ -156,14 +278,11 @@ describe('AthletePanel', () => {
 
     render(<AthletePanel tabId={7} />);
 
-    expect(
-      screen.getByText(/training load is not available yet/i)
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId('load-ctl')).not.toBeInTheDocument();
-    expect(screen.getByTestId('week-tss')).toBeInTheDocument();
+    expect(screen.getAllByText('Fitness unavailable')).toHaveLength(3);
+    expect(screen.queryByTestId('card-ctl-value')).not.toBeInTheDocument();
   });
 
-  it('should keep the name and training load when the week fails, with a retry', () => {
+  it('should keep the name and training state when the week fails, with a retry', () => {
     const retry = vi.fn();
     show(athleteState({ week: { status: 'error', retry } }));
 
@@ -172,19 +291,31 @@ describe('AthletePanel', () => {
     expect(
       screen.getByRole('heading', { name: 'Example Athlete' })
     ).toBeInTheDocument();
-    expect(screen.getByTestId('load-ctl')).toBeInTheDocument();
-    expect(screen.queryByTestId('week-tss')).not.toBeInTheDocument();
+    expect(screen.getByTestId('card-ctl-value')).toHaveTextContent('40');
     fireEvent.click(screen.getByRole('button', { name: /retry this week/i }));
-    expect(retry).toHaveBeenCalled();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep the week when training load fails, with a retry', () => {
+    const retry = vi.fn();
+    show(athleteState({ trainingLoad: { status: 'error', retry } }));
+
+    render(<AthletePanel tabId={7} />);
+
+    expect(screen.getByTestId('progress-tss')).toHaveTextContent('146');
+    fireEvent.click(
+      screen.getByRole('button', { name: /retry training load/i })
+    );
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('should refresh everything from the refresh control', () => {
     show(athleteState());
 
     render(<AthletePanel tabId={7} />);
-    fireEvent.click(screen.getByRole('button', { name: /refresh/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
-    expect(refresh).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it('should say the athlete is not linked and show no athlete data', () => {

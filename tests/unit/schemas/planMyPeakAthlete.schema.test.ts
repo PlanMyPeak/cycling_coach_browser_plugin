@@ -26,6 +26,13 @@ const TOTALS = {
   elevationGainMeters: 900,
   energyKilojoules: 2500,
 };
+const PANEL_TOTALS = {
+  activityCount: 3,
+  durationSeconds: 14400,
+  tss: 210.5,
+  distanceMeters: 120000,
+  energyKilojoules: 2500,
+};
 
 describe('PlanMyPeakAthleteLookupResponseSchema', () => {
   it('should accept an athlete id with a display name', () => {
@@ -144,9 +151,13 @@ describe('PlanMyPeakWeeklySummaryResponseSchema', () => {
       weeks: [
         {
           isoWeek: '2026-W51',
-          totals: { activityCount: 3, durationSeconds: 14400, tss: 210.5 },
+          totals: PANEL_TOTALS,
           plannedTss: 300,
-          plannedTotals: { durationSeconds: 14400 },
+          plannedTotals: {
+            tss: 210.5,
+            durationSeconds: 14400,
+            activityCount: 3,
+          },
         },
       ],
     });

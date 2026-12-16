@@ -84,9 +84,13 @@ tabs. It is read-only.
 **What it shows**
 
 - the athlete's name in PlanMyPeak
-- current training load: CTL, ATL and TSB for the athlete's most recent
-  completed day
-- the current week: completed and planned TSS, duration and activity count
+- fitness (CTL), fatigue (ATL) and form (TSB) for the athlete's latest
+  completed day, each with a 28-day trend line; fitness and fatigue also show
+  the change since a week earlier, and form names its zone
+- resting heart rate averaged over 7 days, with today's reading and sleep,
+  when the athlete records them
+- this week against its plan: TSS, duration and sessions with a bar and a
+  percentage, then distance, work, 28-day compliance and the 4-week average
 - an **Open in PlanMyPeak** link to the athlete's page
 
 **How to open it** (on a TrainingPeaks tab; it never opens by itself)
@@ -98,7 +102,8 @@ tabs. It is read-only.
   extension shortcuts
 
 Once open, the panel follows the tab: switch athletes in TrainingPeaks and it
-shows the new athlete. The toolbar icon still opens the popup.
+shows the new athlete. The toolbar icon still opens the popup. The cards use
+the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.
 
 **What the states mean**
 

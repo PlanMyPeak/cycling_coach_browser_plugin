@@ -1,43 +1,72 @@
 /**
  * Display-only formatting for the athlete side panel. Values arrive at full
- * precision and are rounded here and nowhere earlier.
+ * precision and are rounded here and nowhere earlier. The formats match the
+ * PlanMyPeak athlete dashboard, so the same athlete reads the same there.
  */
 
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const;
+const MISSING = '—';
 
-/** A whole number; `-0` is shown as `0`. */
-export function formatWhole(value: number): string {
-  const rounded = Math.round(value);
-  return String(rounded === 0 ? 0 : rounded);
+function isMissing(
+  value: number | null | undefined
+): value is null | undefined {
+  return value === null || value === undefined || !Number.isFinite(value);
 }
 
-/** `14460` → `4h 01m`. */
-export function formatDuration(seconds: number): string {
+function whole(value: number): number {
+  const rounded = Math.round(value);
+  return rounded === 0 ? 0 : rounded;
+}
+
+/** A whole number with thousands separators; `-0` is shown as `0`. */
+export function formatWhole(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : whole(value).toLocaleString('en-US');
+}
+
+/** A signed whole change: `2.46` → `+2`, `-0.4` → `0` (never `-0`). */
+export function formatSignedWhole(value: number | null | undefined): string {
+  if (isMissing(value)) {
+    return MISSING;
+  }
+  const rounded = whole(value);
+  return rounded > 0 ? `+${rounded}` : String(rounded);
+}
+
+/** `220.4` → `220%`. */
+export function formatPercent(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : `${formatWhole(value)}%`;
+}
+
+/** Training time from seconds: `9120` → `2 h 32 min`, `2700` → `45 min`. */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (isMissing(seconds)) {
+    return MISSING;
+  }
   const totalMinutes = Math.max(0, Math.round(seconds / 60));
   const hours = Math.floor(totalMinutes / 60);
-  const minutes = String(totalMinutes % 60).padStart(2, '0');
-  return `${hours}h ${minutes}m`;
+  const minutes = totalMinutes % 60;
+  return hours === 0
+    ? `${minutes} min`
+    : `${hours} h ${String(minutes).padStart(2, '0')} min`;
 }
 
-/** `2026-12-15` → `15 Dec 2026`, without a time zone conversion. */
-export function formatCalendarDate(date: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
-  if (!match || !month) {
-    return date;
+/** Sleep from fractional hours: `8.083` → `8 h 05 min`. */
+export function formatSleep(hours: number | null | undefined): string {
+  return isMissing(hours) ? MISSING : formatDuration(hours * 3600);
+}
+
+/** `73912` metres → `73.9 km`. */
+export function formatDistance(meters: number | null | undefined): string {
+  if (isMissing(meters)) {
+    return MISSING;
   }
-  return `${Number(match[3])} ${month} ${match[1]}`;
+  const kilometres = (meters / 1000).toLocaleString('en-US', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return `${kilometres} km`;
+}
+
+/** `1300.4` → `1,300 kJ`. */
+export function formatKilojoules(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : `${formatWhole(value)} kJ`;
 }

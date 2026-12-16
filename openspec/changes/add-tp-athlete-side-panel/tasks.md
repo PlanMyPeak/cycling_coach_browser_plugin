@@ -60,6 +60,16 @@
 - [x] 5.9 Add an "Athlete side panel" section to `README.md` covering what it shows, how to open it and the "not linked" state; verify the described steps against the built extension
 - [x] 5.10 Update `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` for the `sidePanel` permission, the chip content script on TrainingPeaks, and what the panel reads from PlanMyPeak and keeps in memory only; verify each statement against the built manifest and the task 4.8 test
 
+## 5b. Dashboard-style content (added on request after the first working version)
+
+- [x] 5b.1 Write tests for a UI-free panel model: athlete-local today, latest day and the day 7 days earlier, 28-day trend, form zones, resting-HR summary, trend path, progress rows, 28-day compliance, 4-week average and the week's date range; implement `src/utils/athletePanelModel.ts`
+- [x] 5b.2 Widen the training-load read to the completed days of the last 45 and the weekly read to five weeks with planned totals, distance and work; update the schema, API and handler tests
+- [x] 5b.3 Add the athlete-record and daily-wellness reads (extension pages only, `GET`, id validated, `profile` and `wellness` health operations) with schema, API, handler and site-control tests
+- [x] 5b.4 Name an overridden athlete from their record and date "today" in the athlete's time zone, with hook tests for the fallbacks
+- [x] 5b.5 Build the metric cards with trend lines and the This week card to match the PlanMyPeak athlete dashboard, with component tests; extend the storage test to the new data
+- [x] 5b.6 Update `README.md`, both privacy documents, `CLAUDE.md` and `PLANMYPEAK_INTEGRATION.md` for the new reads, the new data and the new health operations
+- [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
+
 ## 6. Integration checks
 
 - [x] 6.1 Run `make check` and `make test-unit`; verify both pass

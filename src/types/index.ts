@@ -575,6 +575,18 @@ export interface GetPlanMyPeakAthleteWeekMessage {
   athleteId: string;
 }
 
+/** Extension pages only: the athlete's name and time zone. */
+export interface GetPlanMyPeakAthleteProfileMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_PROFILE';
+  athleteId: string;
+}
+
+/** Extension pages only: the athlete's recent resting heart rate and sleep. */
+export interface GetPlanMyPeakAthleteWellnessMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_WELLNESS';
+  athleteId: string;
+}
+
 export interface ReportUiErrorMessage {
   type: 'REPORT_UI_ERROR';
   surface: UiErrorSurface;
@@ -656,6 +668,8 @@ export type RuntimeMessage =
   | ResolvePlanMyPeakAthleteMessage
   | GetPlanMyPeakAthleteTrainingLoadMessage
   | GetPlanMyPeakAthleteWeekMessage
+  | GetPlanMyPeakAthleteProfileMessage
+  | GetPlanMyPeakAthleteWellnessMessage
   | SiteControlRequestMessage;
 
 export interface FindIntervalsPlanFolderByNameResponse {

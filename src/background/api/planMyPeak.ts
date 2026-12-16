@@ -67,13 +67,17 @@ import {
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
 import {
+  PlanMyPeakAthleteDetailResponseSchema,
   PlanMyPeakAthleteLookupResponseSchema,
+  PlanMyPeakDailyWellnessResponseSchema,
   PlanMyPeakTrainingLoadResponseSchema,
   PlanMyPeakWeeklySummaryResponseSchema,
   isPlanMyPeakAthleteId,
   type PlanMyPeakAthleteResolution,
+  type PlanMyPeakAthleteProfile,
   type PlanMyPeakAthleteTrainingLoad,
-  type PlanMyPeakAthleteWeek,
+  type PlanMyPeakAthleteWeeks,
+  type PlanMyPeakAthleteWellness,
 } from '@/schemas/planMyPeakAthlete.schema';
 import { ZodError, z } from 'zod';
 
@@ -1182,12 +1186,20 @@ function utcCalendarDate(date: Date, offsetDays: number): string {
   return shifted.toISOString().slice(0, 10);
 }
 
+/** Days of fitness history read: a 28-day trend plus the day 7 days before it. */
+const TRAINING_LOAD_HISTORY_DAYS = 45;
+/** Days of wellness read: the 28-day trend, with a day of slack either side. */
+const WELLNESS_HISTORY_DAYS = 30;
+/** The current week and the four completed weeks before it. */
+const WEEKLY_SUMMARY_WEEKS = 5;
+
 /**
- * The athlete's training load on their most recent completed day.
+ * The athlete's recent completed days of training load, oldest first.
  *
- * Asks for yesterday through tomorrow in UTC, which contains "today" in every
- * athlete time zone, and returns the last day that is not a projection. Values
- * are passed through at full precision; rounding belongs to the component.
+ * The range ends tomorrow in UTC, which contains "today" in every athlete
+ * time zone; projected days are dropped here, so the panel can never show a
+ * forecast as a measured value. Values are passed through at full precision;
+ * rounding belongs to the component.
  */
 export async function fetchPlanMyPeakAthleteTrainingLoad(
   athleteId: string,
@@ -1198,7 +1210,7 @@ export async function fetchPlanMyPeakAthleteTrainingLoad(
   }
 
   const query = buildQuery({
-    startDate: utcCalendarDate(now, -1),
+    startDate: utcCalendarDate(now, -TRAINING_LOAD_HISTORY_DAYS),
     endDate: utcCalendarDate(now, 1),
   });
   const result = await apiRequest(
@@ -1215,35 +1227,30 @@ export async function fetchPlanMyPeakAthleteTrainingLoad(
     return { success: true, data: { available: false } };
   }
 
-  const completed = result.data.days.filter((entry) => !entry.projected);
-  const latest = completed[completed.length - 1];
-  if (!latest) {
+  const days = result.data.days
+    .filter((entry) => !entry.projected)
+    .map(({ date, ctl, atl, tsb, warmUp }) => ({ date, ctl, atl, tsb, warmUp }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (days.length === 0) {
     return { success: true, data: { available: false } };
   }
 
-  return {
-    success: true,
-    data: {
-      available: true,
-      date: latest.date,
-      ctl: latest.ctl,
-      atl: latest.atl,
-      tsb: latest.tsb,
-      warmUp: latest.warmUp,
-    },
-  };
+  return { success: true, data: { available: true, days } };
 }
 
-/** The athlete's current week, as PlanMyPeak buckets it. */
+/**
+ * The athlete's current week and the four completed weeks before it, as
+ * PlanMyPeak buckets them, oldest first.
+ */
 export async function fetchPlanMyPeakAthleteWeek(
   athleteId: string
-): Promise<ApiResponse<PlanMyPeakAthleteWeek>> {
+): Promise<ApiResponse<PlanMyPeakAthleteWeeks>> {
   if (!isPlanMyPeakAthleteId(athleteId)) {
     return invalidRequest('Invalid PlanMyPeak athlete id');
   }
 
   const result = await apiRequest(
-    `${ATHLETES_ENDPOINT}/${athleteId}/weekly-summary${buildQuery({ weeks: 1 })}`,
+    `${ATHLETES_ENDPOINT}/${athleteId}/weekly-summary${buildQuery({ weeks: WEEKLY_SUMMARY_WEEKS })}`,
     PlanMyPeakWeeklySummaryResponseSchema,
     'Fetching PlanMyPeak athlete week'
   );
@@ -1253,21 +1260,90 @@ export async function fetchPlanMyPeakAthleteWeek(
   }
 
   // The window ends at the current week, so the last entry is the current one.
-  const week = result.data.weeks[result.data.weeks.length - 1];
-  if (!week) {
+  if (result.data.weeks.length === 0) {
     return invalidRequest(`${VALIDATION_FAILURE_PREFIX} (weeks: empty)`);
+  }
+
+  const weeks = [...result.data.weeks]
+    .sort((a, b) =>
+      a.isoWeek < b.isoWeek ? -1 : a.isoWeek > b.isoWeek ? 1 : 0
+    )
+    .map((week) => ({
+      isoWeek: week.isoWeek,
+      completedTss: week.totals.tss,
+      // The planned totals when the server sends them, else the older field.
+      plannedTss: week.plannedTotals?.tss ?? week.plannedTss,
+      durationSeconds: week.totals.durationSeconds,
+      plannedDurationSeconds: week.plannedTotals?.durationSeconds ?? null,
+      activityCount: week.totals.activityCount,
+      plannedActivityCount: week.plannedTotals?.activityCount ?? null,
+      distanceMeters: week.totals.distanceMeters ?? null,
+      energyKilojoules: week.totals.energyKilojoules ?? null,
+    }));
+
+  return { success: true, data: { weeks } };
+}
+
+/** The athlete's name and time zone, from their own PlanMyPeak record. */
+export async function fetchPlanMyPeakAthleteProfile(
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakAthleteProfile>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}`,
+    PlanMyPeakAthleteDetailResponseSchema,
+    'Fetching PlanMyPeak athlete'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  const { firstName, lastName, timeZone } = result.data.athlete;
+  const displayName = [firstName, lastName ?? '']
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .join(' ');
+  if (displayName === '') {
+    return invalidRequest(`${VALIDATION_FAILURE_PREFIX} (athlete: no name)`);
   }
 
   return {
     success: true,
-    data: {
-      isoWeek: week.isoWeek,
-      completedTss: week.totals.tss,
-      plannedTss: week.plannedTss,
-      durationSeconds: week.totals.durationSeconds,
-      activityCount: week.totals.activityCount,
-    },
+    data: { displayName, timeZone: timeZone?.trim() || null },
   };
+}
+
+/** The athlete's recent resting heart rate and sleep, oldest first. */
+export async function fetchPlanMyPeakAthleteWellness(
+  athleteId: string,
+  now: Date = new Date()
+): Promise<ApiResponse<PlanMyPeakAthleteWellness>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const query = buildQuery({
+    from: utcCalendarDate(now, -WELLNESS_HISTORY_DAYS),
+    to: utcCalendarDate(now, 1),
+  });
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/daily-wellness${query}`,
+    PlanMyPeakDailyWellnessResponseSchema,
+    'Fetching PlanMyPeak athlete wellness'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  const days = [...result.data.days].sort((a, b) =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : 0
+  );
+  return { success: true, data: { days } };
 }
 
 /**

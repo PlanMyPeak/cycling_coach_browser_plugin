@@ -26,6 +26,7 @@ vi.mock('@/hooks/usePlanMyPeakAccountMatch', () => ({
 
 const ATHLETE_ID = '00000000-0000-4000-8000-000000000001';
 const NAME = 'Example Athlete';
+const PROFILE_NAME = 'Recorded Name';
 let typedId: string | null = null;
 
 function respond(message: { type: string }): unknown {
@@ -56,22 +57,48 @@ function respond(message: { type: string }): unknown {
         success: true,
         data: {
           available: true,
-          date: '2026-12-15',
-          ctl: 61.25,
-          atl: 70.5,
-          tsb: -9.25,
-          warmUp: false,
+          days: [
+            {
+              date: '2020-01-01',
+              ctl: 61.25,
+              atl: 70.5,
+              tsb: -9.25,
+              warmUp: false,
+            },
+          ],
         },
       };
     case 'GET_PLANMYPEAK_ATHLETE_WEEK':
       return {
         success: true,
         data: {
-          isoWeek: '2026-W51',
-          completedTss: 210,
-          plannedTss: 300,
-          durationSeconds: 14400,
-          activityCount: 3,
+          weeks: [
+            {
+              isoWeek: '2026-W51',
+              completedTss: 210,
+              plannedTss: 300,
+              durationSeconds: 14400,
+              plannedDurationSeconds: null,
+              activityCount: 3,
+              plannedActivityCount: null,
+              distanceMeters: 73912,
+              energyKilojoules: null,
+            },
+          ],
+        },
+      };
+    case 'GET_PLANMYPEAK_ATHLETE_PROFILE':
+      return {
+        success: true,
+        data: { displayName: PROFILE_NAME, timeZone: 'Australia/Sydney' },
+      };
+    case 'GET_PLANMYPEAK_ATHLETE_WELLNESS':
+      return {
+        success: true,
+        data: {
+          days: [
+            { date: '2020-01-01', restingHeartRateBpm: 46.5, sleepHours: 8 },
+          ],
         },
       };
     default:
@@ -111,13 +138,23 @@ describe('athlete panel storage', () => {
     renderPanel();
 
     await screen.findByRole('heading', { name: NAME });
-    await screen.findByTestId('load-ctl');
-    await screen.findByTestId('week-tss');
+    await screen.findByTestId('card-ctl-value');
+    await screen.findByTestId('progress-tss');
     fireEvent.click(screen.getByRole('button', { name: /refresh/i }));
-    await screen.findByTestId('week-tss');
+    await screen.findByTestId('progress-tss');
 
     expect(chrome.storage.session.set).not.toHaveBeenCalled();
-    for (const fragment of [ATHLETE_ID, NAME, '4100001', '61.25', '2026-W51']) {
+    for (const fragment of [
+      ATHLETE_ID,
+      NAME,
+      PROFILE_NAME,
+      'Sydney',
+      '4100001',
+      '61.25',
+      '46.5',
+      '73912',
+      '2026-W51',
+    ]) {
       expect(writes('local')).not.toContain(fragment);
     }
   });
@@ -142,16 +179,22 @@ describe('athlete panel storage', () => {
     typedId = typed;
     fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
 
-    await screen.findByRole('heading', {
-      name: 'Athlete 4100001 (lookup override)',
-    });
+    // An overridden athlete is named from their own PlanMyPeak record.
+    await screen.findByRole('heading', { name: PROFILE_NAME });
     await waitFor(() =>
       expect(chrome.storage.session.set).toHaveBeenCalledTimes(1)
     );
     expect(chrome.storage.session.set).toHaveBeenCalledWith({
       athlete_lookup_override: { 'staging:production:4100001': typed },
     });
-    for (const fragment of [typed, 'lookup override', '61.25', '2026-W51']) {
+    for (const fragment of [
+      typed,
+      'lookup override',
+      PROFILE_NAME,
+      '61.25',
+      '46.5',
+      '2026-W51',
+    ]) {
       expect(writes('local')).not.toContain(fragment);
     }
   });

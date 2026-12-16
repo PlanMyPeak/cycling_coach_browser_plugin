@@ -852,9 +852,12 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 - `src/utils/trainingPeaksAthleteRoute.ts` — the one rule for "which athlete
   is this tab showing" (exact fragment match, digits only)
-- `src/background/athletePanel/handlers.ts` — the three reads
+- `src/background/athletePanel/handlers.ts` — the reads
   (`RESOLVE_PLANMYPEAK_ATHLETE`, `GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD`,
-  `GET_PLANMYPEAK_ATHLETE_WEEK`) and their health event
+  `GET_PLANMYPEAK_ATHLETE_WEEK`, `GET_PLANMYPEAK_ATHLETE_PROFILE`,
+  `GET_PLANMYPEAK_ATHLETE_WELLNESS`) and their health event
+- `src/utils/athletePanelModel.ts`, `src/sidepanel/format.ts` — the UI-free
+  rules and rounding behind every number the panel shows
 - `src/background/api/planMyPeak.ts` — `lookupPlanMyPeakAthlete`,
   `fetchPlanMyPeakAthleteTrainingLoad`, `fetchPlanMyPeakAthleteWeek`
 - `src/schemas/planMyPeakAthlete.schema.ts` — response schemas and result types
@@ -877,7 +880,7 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   with a malformed body, is "unavailable". Nothing is inferred from a name, a
   previous answer or a failure. Being wrong here shows one athlete's data
   under another athlete's name, and nothing downstream would catch it.
-- **Extension pages only.** The three read messages are refused for any sender
+- **Extension pages only.** The read messages are refused for any sender
   with a `tab`, before anything else. They are `RuntimeMessage` types only: not
   site-control request types, not in `PING.supports`, and the site-control
   test asserts it. A PlanMyPeak or TrainingPeaks page cannot resolve an
@@ -930,7 +933,18 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   TrainingPeaks session. Do not widen it to production PlanMyPeak and do not
   give it a runtime message.
 
-**Known limits**: only the `{view}/athletes/{id}` route is recognised; the chip
+- **Same numbers as the PlanMyPeak athlete dashboard.** Which day is today
+  (the athlete's time zone), the change over 7 days, the form zones, the
+  resting-HR average, compliance and every rounding rule live in
+  `athletePanelModel.ts` and `format.ts`. A component that computes or rounds
+  on its own will drift from the dashboard; change the model instead.
+- **Projections never reach the panel.** The background drops projected days
+  from the training-load answer, so a forecast cannot be shown as a
+  measurement.
+
+**Known limits**: only the `{view}/athletes/{id}` route is recognised; the
+dashboard's next-week load check is not shown (it is a compute request, and
+the panel only reads); the chip
 hides while the panel is open only where the browser reports panel open/close;
 the keyboard command ships without a default key.
 

@@ -67,8 +67,13 @@ export interface UiErrorEvent {
   surface: UiErrorSurface;
 }
 
-/** Which of the athlete side panel's three reads failed. */
-export type AthletePanelReadOperation = 'lookup' | 'training_load' | 'week';
+/** Which of the athlete side panel's reads failed. */
+export type AthletePanelReadOperation =
+  | 'lookup'
+  | 'training_load'
+  | 'week'
+  | 'profile'
+  | 'wellness';
 
 /**
  * A read behind the athlete side panel failed. Never carries an athlete id,

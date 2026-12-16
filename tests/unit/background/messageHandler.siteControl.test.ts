@@ -188,6 +188,8 @@ describe('messageHandler site-control routing', () => {
         'RESOLVE_PLANMYPEAK_ATHLETE',
         'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD',
         'GET_PLANMYPEAK_ATHLETE_WEEK',
+        'GET_PLANMYPEAK_ATHLETE_PROFILE',
+        'GET_PLANMYPEAK_ATHLETE_WELLNESS',
         'OPEN_ATHLETE_PANEL',
       ]) {
         const response = await send(
@@ -413,6 +415,8 @@ describe('messageHandler site-control routing', () => {
         'RESOLVE_PLANMYPEAK_ATHLETE',
         'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD',
         'GET_PLANMYPEAK_ATHLETE_WEEK',
+        'GET_PLANMYPEAK_ATHLETE_PROFILE',
+        'GET_PLANMYPEAK_ATHLETE_WELLNESS',
         'OPEN_ATHLETE_PANEL',
       ]) {
         expect(data.supports).not.toContain(type);

@@ -587,8 +587,8 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 ## Athlete Side Panel Reads
 
 The athlete side panel (an extension page shown beside TrainingPeaks) reads
-three PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
-All three are `GET` requests sent by the background worker with the signed-in
+five PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
+All are `GET` requests sent by the background worker with the signed-in
 coach's stored session; the panel never writes. They are served to the
 extension's own pages only and are **not** site-control request types, so a
 PlanMyPeak page cannot call them.
@@ -621,20 +621,39 @@ GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
 - The extension never infers an athlete from a failure, a name or a previous
   answer.
 
-### Training load and current week
+### Training load, weeks, athlete record and wellness
 
 ```
 GET /api/backend/athletes/{athleteId}/training-load?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
-GET /api/backend/athletes/{athleteId}/weekly-summary?weeks=1
+GET /api/backend/athletes/{athleteId}/weekly-summary?weeks=5
+GET /api/backend/athletes/{athleteId}
+GET /api/backend/athletes/{athleteId}/daily-wellness?from=YYYY-MM-DD&to=YYYY-MM-DD
 ```
 
-- Training load is requested for yesterday through tomorrow (UTC). The panel
-  shows `ctl`, `atl` and `tsb` of the last entry of `days` whose `projected`
-  is `false`, with its `date` and a note when `warmUp` is `true`. A body with
-  `available: false` shows "not available yet".
-- The weekly summary's last `weeks` entry is the current week. The panel
-  reads `isoWeek`, `totals.tss`, `totals.durationSeconds`,
-  `totals.activityCount` and `plannedTss`, and ignores everything else.
+- **Training load** is requested from 45 days ago through tomorrow (UTC).
+  Entries of `days` whose `projected` is `true` are dropped. The panel shows
+  `ctl`, `atl` and `tsb` of the latest remaining day on or before the
+  athlete's local today, the change since the day 7 days earlier, and a trend
+  line of the last 28 days. `warmUp: true` on the day shown adds "Still
+  calibrating". A body with `available: false` shows "Fitness unavailable".
+- **Weekly summary**: the last `weeks` entry is the current week and the four
+  before it are the completed weeks behind "Compliance 28D" and "4-week avg".
+  Per week the panel reads `isoWeek`, `totals.tss`, `totals.durationSeconds`,
+  `totals.activityCount`, `totals.distanceMeters`, `totals.energyKilojoules`,
+  `plannedTss` and `plannedTotals.{tss,durationSeconds,activityCount}`.
+  Planned TSS is `plannedTotals.tss` when present, else `plannedTss`. Missing
+  optional figures are shown as a dash.
+- **Athlete record**: only `athlete.firstName`, `athlete.lastName` and
+  `athlete.timeZone` are parsed. The time zone decides which day is "today";
+  the name is used only for an athlete resolved by the development override
+  below (a linked athlete keeps the lookup's `displayName`).
+- **Daily wellness** is requested for the last 30 days through tomorrow
+  (UTC). Per entry of `days` the panel reads `date`, `restingHeartRateBpm`
+  and `sleepHours` (each number or `null`). The resting heart rate card
+  averages the last 7 days that have a reading and is left out when the last
+  28 days have none.
+
+The figures, rounding and wording match the athlete dashboard in PlanMyPeak.
 
 ### Developing before the lookup exists (local-target builds only)
 
@@ -649,8 +668,9 @@ panel in its place:
    (development only)".
 3. Paste the PlanMyPeak id of a real athlete of the signed-in coach on that
    environment, for example `00000000-0000-4000-8000-000000000001`, and save.
-   The panel resolves to `Athlete {id} (lookup override)` and loads that
-   athlete's real training load and week.
+   The panel shows that athlete's name from their PlanMyPeak record (or
+   `Athlete {id} (lookup override)` if it cannot be read), marked as a
+   development override, with their real training state and week.
 4. Click **Clear override** under the athlete's name to go back to the real
    lookup.
 

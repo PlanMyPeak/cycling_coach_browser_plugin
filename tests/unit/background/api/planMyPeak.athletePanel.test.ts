@@ -5,8 +5,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  fetchPlanMyPeakAthleteProfile,
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
+  fetchPlanMyPeakAthleteWellness,
   lookupPlanMyPeakAthlete,
 } from '@/background/api/planMyPeak';
 import { resetPlanMyPeakAuthRecovery } from '@/background/api/planMyPeakAuthRecovery';
@@ -156,7 +158,7 @@ describe('PlanMyPeak athlete panel reads', () => {
   });
 
   describe('fetchPlanMyPeakAthleteTrainingLoad', () => {
-    it('should ask for yesterday through tomorrow in UTC', async () => {
+    it('should ask for 45 days of history through tomorrow in UTC', async () => {
       fetchMock.mockResolvedValue(
         jsonResponse(200, { available: true, days: [day('2026-12-16', 60)] })
       );
@@ -167,17 +169,17 @@ describe('PlanMyPeak athlete panel reads', () => {
       );
 
       expect(fetchMock.mock.calls[0][0]).toBe(
-        `${API}/backend/athletes/${ATHLETE_ID}/training-load?startDate=2026-12-15&endDate=2026-12-17`
+        `${API}/backend/athletes/${ATHLETE_ID}/training-load?startDate=2026-11-01&endDate=2026-12-17`
       );
     });
 
-    it('should return the last day that is not projected, at full precision', async () => {
+    it('should return the completed days oldest first, at full precision, without projections', async () => {
       fetchMock.mockResolvedValue(
         jsonResponse(200, {
           available: true,
           days: [
-            day('2026-12-15', 60.111),
             day('2026-12-16', 61.987, { warmUp: true }),
+            day('2026-12-15', 60.111),
             day('2026-12-17', 62.5, { projected: true }),
           ],
         })
@@ -185,17 +187,20 @@ describe('PlanMyPeak athlete panel reads', () => {
 
       const result = await fetchPlanMyPeakAthleteTrainingLoad(ATHLETE_ID);
 
-      expect(result).toEqual({
+      expect(result).toMatchObject({
         success: true,
         data: {
           available: true,
-          date: '2026-12-16',
-          ctl: 61.987,
-          atl: 66.987,
-          tsb: -5,
-          warmUp: true,
+          days: [
+            { date: '2026-12-15', ctl: 60.111, warmUp: false },
+            { date: '2026-12-16', ctl: 61.987, warmUp: true },
+          ],
         },
       });
+      const days =
+        result.success && result.data.available ? result.data.days : [];
+      expect(days).toHaveLength(2);
+      expect(days[0]).not.toHaveProperty('projected');
     });
 
     it('should report unavailable when the athlete has no series', async () => {
@@ -230,12 +235,28 @@ describe('PlanMyPeak athlete panel reads', () => {
   });
 
   describe('fetchPlanMyPeakAthleteWeek', () => {
-    it('should return the current week from a one-week request', async () => {
+    it('should return five weeks oldest first, with planned figures and totals', async () => {
       fetchMock.mockResolvedValue(
         jsonResponse(200, {
           weeks: [
             {
               isoWeek: '2026-W51',
+              totals: {
+                activityCount: 2,
+                durationSeconds: 9120,
+                tss: 146.4,
+                distanceMeters: 73912,
+                energyKilojoules: 1300.4,
+              },
+              plannedTss: 60,
+              plannedTotals: {
+                tss: 66,
+                durationSeconds: 5640,
+                activityCount: 2,
+              },
+            },
+            {
+              isoWeek: '2026-W50',
               totals: { activityCount: 3, durationSeconds: 14400, tss: 210.5 },
               plannedTss: 300,
             },
@@ -246,16 +267,35 @@ describe('PlanMyPeak athlete panel reads', () => {
       const result = await fetchPlanMyPeakAthleteWeek(ATHLETE_ID);
 
       expect(fetchMock.mock.calls[0][0]).toBe(
-        `${API}/backend/athletes/${ATHLETE_ID}/weekly-summary?weeks=1`
+        `${API}/backend/athletes/${ATHLETE_ID}/weekly-summary?weeks=5`
       );
       expect(result).toEqual({
         success: true,
         data: {
-          isoWeek: '2026-W51',
-          completedTss: 210.5,
-          plannedTss: 300,
-          durationSeconds: 14400,
-          activityCount: 3,
+          weeks: [
+            {
+              isoWeek: '2026-W50',
+              completedTss: 210.5,
+              plannedTss: 300,
+              durationSeconds: 14400,
+              plannedDurationSeconds: null,
+              activityCount: 3,
+              plannedActivityCount: null,
+              distanceMeters: null,
+              energyKilojoules: null,
+            },
+            {
+              isoWeek: '2026-W51',
+              completedTss: 146.4,
+              plannedTss: 66,
+              durationSeconds: 9120,
+              plannedDurationSeconds: 5640,
+              activityCount: 2,
+              plannedActivityCount: 2,
+              distanceMeters: 73912,
+              energyKilojoules: 1300.4,
+            },
+          ],
         },
       });
     });
@@ -277,7 +317,9 @@ describe('PlanMyPeak athlete panel reads', () => {
 
       expect(result).toMatchObject({
         success: true,
-        data: { completedTss: 0, plannedTss: 0, activityCount: 0 },
+        data: {
+          weeks: [{ completedTss: 0, plannedTss: 0, activityCount: 0 }],
+        },
       });
     });
 
@@ -293,6 +335,130 @@ describe('PlanMyPeak athlete panel reads', () => {
     });
   });
 
+  describe('fetchPlanMyPeakAthleteProfile', () => {
+    it('should read only the name and time zone of the athlete record', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          athlete: {
+            id: ATHLETE_ID,
+            firstName: ' Example ',
+            lastName: 'Athlete',
+            email: 'athlete@example.com',
+            timeZone: 'Australia/Sydney',
+          },
+          assignedCoach: { id: 'coach-1' },
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteProfile(ATHLETE_ID);
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${API}/backend/athletes/${ATHLETE_ID}`
+      );
+      expect(result).toEqual({
+        success: true,
+        data: { displayName: 'Example Athlete', timeZone: 'Australia/Sydney' },
+      });
+    });
+
+    it('should accept an athlete with no last name or time zone', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, { athlete: { firstName: 'Example' } })
+      );
+
+      const result = await fetchPlanMyPeakAthleteProfile(ATHLETE_ID);
+
+      expect(result).toEqual({
+        success: true,
+        data: { displayName: 'Example', timeZone: null },
+      });
+    });
+
+    it.each([
+      ['no athlete', {}],
+      ['a blank name', { athlete: { firstName: '  ' } }],
+    ])('should fail as a validation error for %s', async (_name, body) => {
+      fetchMock.mockResolvedValue(jsonResponse(200, body));
+
+      const result = await fetchPlanMyPeakAthleteProfile(ATHLETE_ID);
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    });
+
+    it('should refuse a malformed athlete id without sending anything', async () => {
+      const result = await fetchPlanMyPeakAthleteProfile('../me');
+
+      expect(result.success).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fetchPlanMyPeakAthleteWellness', () => {
+    it('should ask for 30 days through tomorrow in UTC and return days oldest first', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          from: '2026-11-16',
+          to: '2026-12-17',
+          days: [
+            {
+              date: '2026-12-16',
+              restingHeartRateBpm: 46.2,
+              sleepHours: 8.083,
+            },
+            { date: '2026-12-15', restingHeartRateBpm: null, sleepHours: 7 },
+          ],
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteWellness(
+        ATHLETE_ID,
+        new Date('2026-12-16T23:30:00Z')
+      );
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${API}/backend/athletes/${ATHLETE_ID}/daily-wellness?from=2026-11-16&to=2026-12-17`
+      );
+      expect(result).toEqual({
+        success: true,
+        data: {
+          days: [
+            { date: '2026-12-15', restingHeartRateBpm: null, sleepHours: 7 },
+            {
+              date: '2026-12-16',
+              restingHeartRateBpm: 46.2,
+              sleepHours: 8.083,
+            },
+          ],
+        },
+      });
+    });
+
+    it('should fail as a validation error for a malformed day', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          days: [{ date: 'yesterday', restingHeartRateBpm: 46, sleepHours: 8 }],
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteWellness(ATHLETE_ID);
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    });
+
+    it('should refuse a malformed athlete id without sending anything', async () => {
+      const result = await fetchPlanMyPeakAthleteWellness('../me');
+
+      expect(result.success).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
   describe('credential policy', () => {
     it('should return NO_TOKEN without a request or a sign-in tab when nothing usable is stored', async () => {
       await storeCredential(jwt(-60, 'expired'));
@@ -301,6 +467,8 @@ describe('PlanMyPeak athlete panel reads', () => {
         lookupPlanMyPeakAthlete('4100001'),
         fetchPlanMyPeakAthleteTrainingLoad(ATHLETE_ID),
         fetchPlanMyPeakAthleteWeek(ATHLETE_ID),
+        fetchPlanMyPeakAthleteProfile(ATHLETE_ID),
+        fetchPlanMyPeakAthleteWellness(ATHLETE_ID),
       ]);
 
       for (const result of results) {

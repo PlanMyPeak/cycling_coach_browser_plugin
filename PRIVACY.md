@@ -27,8 +27,9 @@ Depending on which features you use, the extension may store the following in
   the PlanMyPeak button on TrainingPeaks (two yes/no values)
 
 The athlete side panel stores nothing about an athlete: the athlete's name,
-PlanMyPeak id, training load and weekly summary are held in memory while the
-panel is open and are gone when it closes.
+PlanMyPeak id, time zone, training load, weekly summary, resting heart rate
+and sleep are held in memory while the panel is open and are gone when it
+closes.
 
 This data is stored in the extension's local browser storage within your Chrome
 profile. The extension does not add a separate application-level encryption
@@ -42,8 +43,9 @@ The extension makes direct requests to the following services:
 - `api.peakswaresb.com` (sandbox: `api.uat.peakswaresb.com`) for TrainingPeaks RxBuilder structured workout data
 - PlanMyPeak APIs when PlanMyPeak features or auth validation are used. This
   includes the athlete side panel, which reads (and never changes) the name,
-  current training load and current week of the athlete whose TrainingPeaks
-  calendar you have open, using your own PlanMyPeak sign-in
+  time zone, recent training load, recent weeks, and recent resting heart rate
+  and sleep of the athlete whose TrainingPeaks calendar you have open, using
+  your own PlanMyPeak sign-in
 - PlanMyPeak Supabase auth endpoint to validate PlanMyPeak auth state
 - Intervals.icu APIs when that integration is enabled and an API key is present
 
@@ -60,16 +62,16 @@ fixed in days instead of going unnoticed.
 
 What is sent:
 
-| Event                                 | When                                                        | Fields                                                                       |
-| ------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `extension_active`                    | The background worker started                               | none                                                                         |
-| `extension_token_captured`            | A TrainingPeaks or PlanMyPeak sign-in was observed          | provider                                                                     |
-| `extension_auth_validation`           | A stored sign-in was checked with its provider              | provider, outcome, HTTP status, failure code                                 |
-| `extension_api_request_failed`        | A TrainingPeaks request failed                              | operation code, failure code, HTTP status                                    |
-| `extension_upload_finished`           | An export or import to PlanMyPeak or Intervals.icu finished | destination, source kind, outcome, workout count, failed count, failure code |
-| `extension_plan_import_start`         | A training-plan import was started                          | outcome, HTTP status, failure code                                           |
-| `extension_ui_error`                  | The popup or the athlete side panel crashed                 | surface (`popup` or `side-panel`)                                            |
-| `extension_athlete_panel_read_failed` | A PlanMyPeak read behind the athlete side panel failed      | which read (`lookup`, `training_load` or `week`), failure code, HTTP status  |
+| Event                                 | When                                                        | Fields                                                                                             |
+| ------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `extension_active`                    | The background worker started                               | none                                                                                               |
+| `extension_token_captured`            | A TrainingPeaks or PlanMyPeak sign-in was observed          | provider                                                                                           |
+| `extension_auth_validation`           | A stored sign-in was checked with its provider              | provider, outcome, HTTP status, failure code                                                       |
+| `extension_api_request_failed`        | A TrainingPeaks request failed                              | operation code, failure code, HTTP status                                                          |
+| `extension_upload_finished`           | An export or import to PlanMyPeak or Intervals.icu finished | destination, source kind, outcome, workout count, failed count, failure code                       |
+| `extension_plan_import_start`         | A training-plan import was started                          | outcome, HTTP status, failure code                                                                 |
+| `extension_ui_error`                  | The popup or the athlete side panel crashed                 | surface (`popup` or `side-panel`)                                                                  |
+| `extension_athlete_panel_read_failed` | A PlanMyPeak read behind the athlete side panel failed      | which read (`lookup`, `training_load`, `week`, `profile` or `wellness`), failure code, HTTP status |
 
 Every report also carries the extension version and a random identifier
 generated on your device when the first report is sent. Failure codes and

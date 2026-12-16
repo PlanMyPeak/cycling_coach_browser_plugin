@@ -198,7 +198,7 @@ _As built:_
 - The chip's label is "PlanMyPeak panel".
 - The listener that handles `OPEN_ATHLETE_PANEL` is `onRuntimeMessage` in
   `src/background/runtimeMessageListener.ts`, which `src/background/index.ts` registers.
-- The three read handlers live in `src/background/athletePanel/handlers.ts`; only their
+- The read handlers live in `src/background/athletePanel/handlers.ts`; only their
   routing is in `src/background/messageHandler.ts`.
 - The lookup override is compiled out of distribution builds, not switched off in them:
   `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` is a bare comparison of build-time values that the
@@ -276,7 +276,7 @@ failures was confirmed by Eduardo on 2026-12-16.
   statement of what the panel reads from PlanMyPeak and that it is held in memory only.
 - **No new host permission.** The telemetry section notes that a new `host_permissions`
   entry disables the extension on update until the user re-approves. This change adds
-  none: the three reads go to PlanMyPeak origins already granted. Whether the `sidePanel`
+  none: the reads go to PlanMyPeak origins already granted. Whether the `sidePanel`
   API permission prompts is the spike's task 1.4.
 
 ### 8. Dev-only lookup override
@@ -343,6 +343,46 @@ build-time value, kept in session storage, usable against PlanMyPeak staging and
   test `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` directly and are covered by the production
   bundle test, so a distribution build still offers the panel on TrainingPeaks tabs only.
   The chip and the keyboard command are unchanged: TrainingPeaks tabs only in every build.
+
+### 9. Content follows the PlanMyPeak athlete dashboard
+
+Added after the first working version, at the coach's request: the panel should read like
+the athlete dashboard in PlanMyPeak, so a coach sees the same numbers in both places.
+
+- **What is shown.** Four stacked cards (fitness, fatigue, form, resting HR 7D) with a
+  28-day trend line each, then a "This week" card: TSS, duration and sessions against plan
+  with a bar and percentage, then distance, work, 28-day compliance and the 4-week average.
+  The dashboard's "next week load check" is not shown: it is produced by a compute request,
+  and the panel sends reads only.
+- **Reads.** Training load now asks for 45 days (28 for the trend, 7 more for the change,
+  slack for time zones) and returns every completed day; projected days are dropped in the
+  background so the panel cannot show a forecast as a measurement. The weekly summary asks
+  for 5 weeks (current plus four completed). Two reads are new, both `GET`, both extension
+  pages only, both refused for a sender with a tab: the athlete's own record
+  (`GET /backend/athletes/{id}`, of which only `athlete.firstName`, `lastName` and
+  `timeZone` are parsed) and daily wellness
+  (`GET /backend/athletes/{id}/daily-wellness?from&to`, resting heart rate and sleep per
+  day). The health event's operation enum gains `profile` and `wellness`.
+- **One model, UI-free.** `src/utils/athletePanelModel.ts` holds the rules: which day is
+  "today", the change over 7 days, the form zones, the resting-HR average, the trend path,
+  the progress rows, compliance and the week's date range. `src/sidepanel/format.ts` holds
+  the rounding. Components only lay out what those return.
+- **"Today" is the athlete's.** The dashboard dates today in the athlete's time zone. The
+  panel reads the zone from the athlete's record and falls back to the viewer's zone when
+  it is missing or the read fails, so coach and athlete in different zones still agree.
+- **Name.** A linked athlete keeps the name the lookup returns. An overridden athlete has
+  only a placeholder, so its name comes from the athlete's record; the override stays
+  marked ("Development override · Clear override").
+- **Failure.** The profile read never surfaces an error: it only refines the date and an
+  override's name. The resting-HR card is left out on a failed read as it is when nothing
+  was recorded, because many athletes record none.
+- **Look.** The dashboard's light theme, with colours written as values (the extension has
+  no token layer), system fonts, and trend lines and bars drawn as inline SVG: no chart
+  library and no web font. The panel is narrow, so cards stack in one column and each week
+  row takes two lines.
+- **Privacy.** Resting heart rate and sleep are a new kind of data for the extension. Like
+  everything else in the panel they are held in memory only and shown only in the side
+  panel page; the storage test covers them.
 
 ## Risks / Trade-offs
 

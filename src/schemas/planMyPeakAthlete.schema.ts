@@ -67,15 +67,23 @@ export type PlanMyPeakTrainingLoadResponse = z.infer<
   typeof PlanMyPeakTrainingLoadResponseSchema
 >;
 
+const PlannedTotalsSchema = z.object({
+  tss: z.number().optional(),
+  durationSeconds: z.number().optional(),
+  activityCount: z.number().optional(),
+});
+
 const WeeklySummaryWeekSchema = z.object({
-  isoWeek: z.string(),
+  isoWeek: z.string().regex(/^\d{4}-W\d{2}$/),
   totals: z.object({
     activityCount: z.number(),
     durationSeconds: z.number(),
     tss: z.number(),
+    distanceMeters: z.number().optional(),
+    energyKilojoules: z.number().optional(),
   }),
   plannedTss: z.number(),
-  plannedTotals: z.object({ durationSeconds: z.number() }).optional(),
+  plannedTotals: PlannedTotalsSchema.optional(),
 });
 
 export const PlanMyPeakWeeklySummaryResponseSchema = z.object({
@@ -84,6 +92,34 @@ export const PlanMyPeakWeeklySummaryResponseSchema = z.object({
 
 export type PlanMyPeakWeeklySummaryResponse = z.infer<
   typeof PlanMyPeakWeeklySummaryResponseSchema
+>;
+
+/** The athlete's own record: only the name and time zone are read. */
+export const PlanMyPeakAthleteDetailResponseSchema = z.object({
+  athlete: z.object({
+    firstName: z.string(),
+    lastName: z.string().nullish(),
+    timeZone: z.string().nullish(),
+  }),
+});
+
+export type PlanMyPeakAthleteDetailResponse = z.infer<
+  typeof PlanMyPeakAthleteDetailResponseSchema
+>;
+
+const WellnessDaySchema = z.object({
+  date: CalendarDateSchema,
+  restingHeartRateBpm: z.number().nullable(),
+  sleepHours: z.number().nullable(),
+});
+
+/** Resting heart rate and sleep per athlete-local date; empty days are omitted. */
+export const PlanMyPeakDailyWellnessResponseSchema = z.object({
+  days: z.array(WellnessDaySchema),
+});
+
+export type PlanMyPeakDailyWellnessResponse = z.infer<
+  typeof PlanMyPeakDailyWellnessResponseSchema
 >;
 
 /** What the panel is told about an athlete resolution. */
@@ -98,23 +134,54 @@ export type PlanMyPeakAthleteResolution =
   | { status: 'not_linked' }
   | { status: 'unsupported' };
 
-/** The athlete's most recent completed day, at full precision. */
+/** One completed (never projected) day of the fitness series, at full precision. */
+export interface PlanMyPeakAthleteLoadDay {
+  date: string;
+  ctl: number;
+  atl: number;
+  tsb: number;
+  warmUp: boolean;
+}
+
+/**
+ * The athlete's recent completed days, oldest first: enough for the current
+ * values, the change over 7 days and a 28-day trend line.
+ */
 export type PlanMyPeakAthleteTrainingLoad =
-  | {
-      available: true;
-      date: string;
-      ctl: number;
-      atl: number;
-      tsb: number;
-      warmUp: boolean;
-    }
+  | { available: true; days: PlanMyPeakAthleteLoadDay[] }
   | { available: false };
 
-/** The athlete's current week as PlanMyPeak defines it. */
+/** One week as PlanMyPeak buckets it. Null means the server sent no value. */
 export interface PlanMyPeakAthleteWeek {
   isoWeek: string;
   completedTss: number;
   plannedTss: number;
   durationSeconds: number;
+  plannedDurationSeconds: number | null;
   activityCount: number;
+  plannedActivityCount: number | null;
+  distanceMeters: number | null;
+  energyKilojoules: number | null;
+}
+
+/** The current week (last) preceded by up to four completed weeks, oldest first. */
+export interface PlanMyPeakAthleteWeeks {
+  weeks: PlanMyPeakAthleteWeek[];
+}
+
+/** The athlete's name and time zone, from their PlanMyPeak record. */
+export interface PlanMyPeakAthleteProfile {
+  displayName: string;
+  timeZone: string | null;
+}
+
+/** One day of the athlete's wellness, at full precision. */
+export interface PlanMyPeakAthleteWellnessDay {
+  date: string;
+  restingHeartRateBpm: number | null;
+  sleepHours: number | null;
+}
+
+export interface PlanMyPeakAthleteWellness {
+  days: PlanMyPeakAthleteWellnessDay[];
 }

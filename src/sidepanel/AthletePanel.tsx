@@ -3,22 +3,14 @@ import type { ReactElement, ReactNode } from 'react';
 import { useAthleteLookupOverride } from '@/hooks/useAthleteLookupOverride';
 import {
   useAthletePanel,
-  type AthletePanelSection,
   type AthletePanelState,
 } from '@/hooks/useAthletePanel';
 import { usePlanMyPeakAppUrl } from '@/hooks/usePlanMyPeakAppUrl';
 import { PlanMyPeakEnvironmentIndicator } from '@/popup/components/PlanMyPeakEnvironmentIndicator';
-import type {
-  PlanMyPeakAthleteTrainingLoad,
-  PlanMyPeakAthleteWeek,
-} from '@/schemas/planMyPeakAthlete.schema';
 import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
 import { LookupOverrideField } from '@/sidepanel/LookupOverrideField';
-import {
-  formatCalendarDate,
-  formatDuration,
-  formatWhole,
-} from '@/sidepanel/format';
+import { MetricCards } from '@/sidepanel/MetricCards';
+import { ThisWeekCard } from '@/sidepanel/ThisWeekCard';
 
 interface AthletePanelProps {
   /** The tab this panel belongs to, from the panel page's `?tabId=`. */
@@ -55,122 +47,6 @@ function RetryButton({
     >
       {label}
     </button>
-  );
-}
-
-function SectionCard({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <section className="mt-3 rounded-lg border border-gray-200 bg-white p-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-        {title}
-      </h3>
-      <div className="mt-2">{children}</div>
-    </section>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  testId,
-}: {
-  label: string;
-  value: string;
-  testId: string;
-}): ReactElement {
-  return (
-    <div>
-      <dt className="text-xs text-gray-500">{label}</dt>
-      <dd
-        data-testid={testId}
-        className="text-lg font-semibold tabular-nums text-gray-900"
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function SectionBody<T>({
-  section,
-  retryLabel,
-  children,
-}: {
-  section: AthletePanelSection<T>;
-  retryLabel: string;
-  children: (data: T) => ReactElement;
-}): ReactElement {
-  if (section.status === 'loading') {
-    return <p className="text-xs text-gray-500">Loading…</p>;
-  }
-  if (section.status === 'error') {
-    return (
-      <div>
-        <p className="text-xs text-red-700">This could not be loaded.</p>
-        <RetryButton label={retryLabel} onClick={section.retry} />
-      </div>
-    );
-  }
-  return children(section.data);
-}
-
-function TrainingLoad({
-  data,
-}: {
-  data: PlanMyPeakAthleteTrainingLoad;
-}): ReactElement {
-  if (!data.available) {
-    return (
-      <p className="text-xs text-gray-600">
-        Training load is not available yet for this athlete.
-      </p>
-    );
-  }
-
-  return (
-    <div>
-      <dl className="grid grid-cols-3 gap-2">
-        <Metric label="CTL" value={formatWhole(data.ctl)} testId="load-ctl" />
-        <Metric label="ATL" value={formatWhole(data.atl)} testId="load-atl" />
-        <Metric label="TSB" value={formatWhole(data.tsb)} testId="load-tsb" />
-      </dl>
-      <p className="mt-2 text-xs text-gray-500">
-        As of {formatCalendarDate(data.date)}
-      </p>
-      {data.warmUp && (
-        <p className="mt-1 text-xs text-amber-700">
-          These values are not yet stable: the series is still settling.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Week({ data }: { data: PlanMyPeakAthleteWeek }): ReactElement {
-  return (
-    <dl className="grid grid-cols-3 gap-2">
-      <Metric
-        label="TSS done / planned"
-        value={`${formatWhole(data.completedTss)} / ${formatWhole(data.plannedTss)}`}
-        testId="week-tss"
-      />
-      <Metric
-        label="Duration"
-        value={formatDuration(data.durationSeconds)}
-        testId="week-duration"
-      />
-      <Metric
-        label="Activities"
-        value={formatWhole(data.activityCount)}
-        testId="week-activities"
-      />
-    </dl>
   );
 }
 
@@ -271,7 +147,7 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 p-3 text-gray-900">
+    <main className="min-h-screen bg-white p-3 text-[#1b2540]">
       <PlanMyPeakEnvironmentIndicator
         environment={environment}
         hostLabel={hostLabel}
@@ -305,31 +181,24 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
                 onClick={() => void saveTypedId('').catch(() => undefined)}
                 className="mt-1 text-xs font-medium text-amber-700 underline"
               >
-                Clear override
+                Development override · Clear override
               </button>
             )}
 
-          <SectionCard title="Training load">
-            <SectionBody
-              section={state.trainingLoad}
-              retryLabel="Retry training load"
-            >
-              {(data) => <TrainingLoad data={data} />}
-            </SectionBody>
-          </SectionCard>
+          <MetricCards
+            trainingLoad={state.trainingLoad}
+            wellness={state.wellness}
+            today={state.today}
+          />
 
-          <SectionCard title="This week">
-            <SectionBody section={state.week} retryLabel="Retry this week">
-              {(data) => <Week data={data} />}
-            </SectionBody>
-          </SectionCard>
+          <ThisWeekCard section={state.week} />
 
           {appUrl && (
             <a
               href={`${appUrl}/athletes/${encodeURIComponent(state.athlete.athleteId)}`}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 inline-block text-sm font-medium text-blue-700 underline"
+              className="mt-3 inline-block text-sm font-medium text-[#2563eb] underline"
             >
               Open in PlanMyPeak
             </a>

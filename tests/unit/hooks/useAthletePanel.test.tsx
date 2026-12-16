@@ -45,6 +45,11 @@ const WEEK = {
   activityCount: 3,
 };
 
+const PROFILE = { displayName: 'Recorded Name', timeZone: 'Australia/Sydney' };
+const WELLNESS = {
+  days: [{ date: '2026-12-15', restingHeartRateBpm: 46, sleepHours: 8 }],
+};
+
 type Message = { type: string; tpAthleteId?: string; athleteId?: string };
 type Responder = (message: Message) => unknown;
 
@@ -77,6 +82,10 @@ function linkedAthlete(message: Message): unknown {
       return { success: true, data: LOAD };
     case 'GET_PLANMYPEAK_ATHLETE_WEEK':
       return { success: true, data: WEEK };
+    case 'GET_PLANMYPEAK_ATHLETE_PROFILE':
+      return { success: true, data: PROFILE };
+    case 'GET_PLANMYPEAK_ATHLETE_WELLNESS':
+      return { success: true, data: WELLNESS };
     default:
       return { success: true };
   }
@@ -355,6 +364,96 @@ describe('useAthletePanel', () => {
       kind: 'sign_in',
       reason: 'signed_out',
     });
+  });
+
+  it("should read the athlete's profile and wellness and date today in their time zone", async () => {
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'athlete',
+        wellness: { status: 'ready', data: WELLNESS },
+      })
+    );
+    const state = result.current.state as { today: string };
+    await waitFor(() =>
+      expect((result.current.state as { today: string }).today).toBe(
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Australia/Sydney',
+        }).format(new Date())
+      )
+    );
+    expect(state.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(sentTypes()).toEqual(
+      expect.arrayContaining([
+        'GET_PLANMYPEAK_ATHLETE_PROFILE',
+        'GET_PLANMYPEAK_ATHLETE_WELLNESS',
+      ])
+    );
+  });
+
+  it('should keep the name the lookup gave a linked athlete', async () => {
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(sentTypes()).toContain('GET_PLANMYPEAK_ATHLETE_PROFILE')
+    );
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        athlete: { displayName: 'Athlete One', source: 'lookup' },
+      })
+    );
+  });
+
+  it('should name an overridden athlete from their own record, keeping the override mark', async () => {
+    respondWith((message) =>
+      message.type === 'RESOLVE_PLANMYPEAK_ATHLETE'
+        ? {
+            success: true,
+            data: {
+              status: 'resolved',
+              athleteId: ID_ONE,
+              displayName: 'Athlete 4100001 (lookup override)',
+              source: 'override',
+            },
+          }
+        : linkedAthlete(message)
+    );
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        athlete: { displayName: 'Recorded Name', source: 'override' },
+      })
+    );
+  });
+
+  it('should keep the placeholder name and the data when the profile read fails', async () => {
+    respondWith((message) => {
+      if (message.type === 'RESOLVE_PLANMYPEAK_ATHLETE') {
+        return {
+          success: true,
+          data: {
+            status: 'resolved',
+            athleteId: ID_ONE,
+            displayName: 'Athlete 4100001 (lookup override)',
+            source: 'override',
+          },
+        };
+      }
+      return message.type === 'GET_PLANMYPEAK_ATHLETE_PROFILE'
+        ? { success: false, error: { message: 'HTTP 500' } }
+        : linkedAthlete(message);
+    });
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        athlete: { displayName: 'Athlete 4100001 (lookup override)' },
+        trainingLoad: { status: 'ready' },
+        week: { status: 'ready' },
+      })
+    );
   });
 
   describe('dev-only typed athlete id (no TrainingPeaks athlete in the tab)', () => {

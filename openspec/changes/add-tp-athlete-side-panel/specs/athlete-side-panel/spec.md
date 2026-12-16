@@ -89,54 +89,119 @@ or the action badge do.
 
 ### Requirement: Panel shows the resolved athlete's summary
 
-For a resolved athlete the panel SHALL show the athlete's display name, the current training
-load, the current week's summary and an "Open in PlanMyPeak" link to that athlete's page in
+For a resolved athlete the panel SHALL show the athlete's display name, the training state
+cards, the current week's card and an "Open in PlanMyPeak" link to that athlete's page in
 the selected PlanMyPeak environment.
 
 #### Scenario: Linked athlete
 
 - **WHEN** the panel is open on a tab whose athlete is resolved
-- **THEN** it shows the display name, training load, current week and the link
+- **THEN** it shows the display name, the training state cards, the current week and the link
 
 #### Scenario: Link target
 
 - **WHEN** the coach uses "Open in PlanMyPeak"
 - **THEN** a new tab opens on that athlete's page of the selected PlanMyPeak environment
 
-### Requirement: Current training load is the latest completed day
+### Requirement: Training state is shown as on the PlanMyPeak athlete dashboard
 
-The panel SHALL show CTL, ATL and TSB from the athlete's most recent day that is not a
-projection, rounded for display only, with that day's date.
+The panel SHALL show one card each for fitness (CTL), fatigue (ATL) and form (TSB), with the
+value of the athlete's most recent day that is not a projection and is not after the
+athlete's local today, rounded for display only, and a trend line of the last 28 such days.
+Fitness and fatigue SHALL also show the change since the day 7 days earlier. Form SHALL name
+its zone. The values, the rounding and the wording SHALL match the PlanMyPeak athlete
+dashboard for the same athlete.
 
 #### Scenario: Series contains projected days
 
 - **WHEN** the training-load series contains days after the athlete's local today
-- **THEN** the panel shows the values of the last day that is not projected
+- **THEN** the cards show the values of the last day that is not projected
+
+#### Scenario: Change over a week
+
+- **WHEN** the series has the day 7 days before the day shown
+- **THEN** fitness and fatigue show the signed whole change, never "-0", and form shows none
+
+#### Scenario: No day a week earlier
+
+- **WHEN** the series has no day 7 days before the day shown
+- **THEN** no change is shown
+
+#### Scenario: Form zone
+
+- **WHEN** form is -3
+- **THEN** the form card reads "Grey zone — maintaining"
 
 #### Scenario: Series still settling
 
 - **WHEN** the day shown is marked as still settling after its starting point
-- **THEN** the values are shown with a note that they are not yet stable
+- **THEN** each card's caption says the value is still calibrating
 
 #### Scenario: Training load unavailable
 
 - **WHEN** PlanMyPeak reports that the athlete has no training-load series
-- **THEN** the panel says training load is not available yet and shows no numbers
+- **THEN** the cards say fitness is unavailable and show no numbers
+
+### Requirement: Resting heart rate is shown only when recorded
+
+The panel SHALL show the athlete's mean resting heart rate over the last 7 days that
+recorded one, a 28-day trend line, and today's reading and sleep when recorded. The card
+SHALL be left out when no resting heart rate was recorded in the last 28 days, and when the
+read fails.
+
+#### Scenario: Readings exist
+
+- **WHEN** the athlete recorded a resting heart rate in the last 7 days
+- **THEN** the card shows the average in bpm with today's reading and sleep
+
+#### Scenario: Nothing recorded
+
+- **WHEN** no resting heart rate was recorded in the last 28 days
+- **THEN** the card is not shown and the other cards are unaffected
 
 ### Requirement: Current week shows planned against completed
 
-The panel SHALL show the athlete's current week as PlanMyPeak defines it: completed TSS,
-planned TSS, completed duration and completed activity count.
+The panel SHALL show the athlete's current week as PlanMyPeak defines it, with its date
+range: completed against planned TSS, duration and sessions, each with a bar and the
+percentage of plan, followed by distance, work, compliance over the four completed weeks
+before it and their average TSS. A figure PlanMyPeak did not send SHALL be shown as a dash.
 
 #### Scenario: Week with activity
 
-- **WHEN** the weekly summary returns the current week
-- **THEN** the panel shows its completed and planned TSS, duration and activity count
+- **WHEN** the weekly summary returns the current week with a plan
+- **THEN** the panel shows completed and planned TSS, duration and sessions with their
+  percentages, and the week's distance and work
+
+#### Scenario: More done than planned
+
+- **WHEN** completed TSS is more than twice the planned TSS
+- **THEN** the percentage is shown in full and the bar is drawn full, not beyond
+
+#### Scenario: Recent weeks
+
+- **WHEN** the summary contains completed weeks before the current one
+- **THEN** compliance and the 4-week average are computed from the last four of them
 
 #### Scenario: Empty week
 
 - **WHEN** the current week has no completed or planned work
-- **THEN** the panel shows zeros, not an error
+- **THEN** the panel shows zeros and dashes, not an error
+
+### Requirement: An overridden athlete is named from their own record
+
+The panel SHALL show the name the lookup returns for a linked athlete. For an athlete
+resolved by the developer override, which has no name, the panel SHALL show the name from
+the athlete's own PlanMyPeak record and SHALL keep marking the override as in use.
+
+#### Scenario: Override with a readable record
+
+- **WHEN** a developer's typed id resolves the athlete and the athlete's record is read
+- **THEN** the panel shows the athlete's name and still shows that an override is in use
+
+#### Scenario: Record cannot be read
+
+- **WHEN** the athlete's record cannot be read
+- **THEN** the placeholder name stays and the rest of the panel is unaffected
 
 ### Requirement: Sections fail independently
 
