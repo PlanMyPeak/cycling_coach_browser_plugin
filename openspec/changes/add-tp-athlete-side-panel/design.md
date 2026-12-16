@@ -320,12 +320,13 @@ used **in place of the lookup call** and nowhere else.
 - **Only one TrainingPeaks route shape is known** → an unrecognised route shows "open an
   athlete's calendar". That costs a missing panel, not wrong data, so it fails soft; new
   shapes are added to the one helper.
-- **`sidePanel` permission may prompt on update** → it does not. Spike result (task 1.4,
-  2026-12-16, Brave): a packed build of the current release was updated in place by a
-  packed build with the same key that adds `sidePanel`; the update was silent, with no
-  dialog and the extension left enabled. This matches Chrome's permission list, which
-  shows no warning for `sidePanel`. The release note still says what the permission is
-  for.
+- **`sidePanel` permission may prompt on update** → Chrome's permission list shows no
+  warning for `sidePanel`, and only a permission with a warning disables an extension on
+  update. A packed-build update test (task 1.4, 2026-12-16, Brave) showed no permission
+  dialog, but it is not conclusive: the browser disables any packed extension that is not
+  from its store, so the update could not be seen enabled. The spike instead compares the
+  warnings the browser computes for the manifest with and without the permission. The
+  release note still says what the permission is for.
 - **Panel data is a snapshot** → sections refetch on panel focus and when the tab's athlete
   changes; there is no live push. A manual refresh control is included.
 - **Chip sits in TrainingPeaks' page** → it is one fixed-position element in a shadow root
