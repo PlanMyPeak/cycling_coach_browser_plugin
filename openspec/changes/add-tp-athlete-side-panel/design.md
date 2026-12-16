@@ -196,6 +196,7 @@ Values are kept at full precision and rounded only in the component.
 | Capture flow, New Workouts tab                | none                                             |
 | Credential recovery                           | panel reads use the passive credential only      |
 | `captured_workouts` and other storage keys    | one new boolean key for chip dismissal           |
+| `chrome.storage.session`                      | dev-only typed athlete ids; see 8                |
 | Health telemetry                              | one new event, one widened `surface`; see 7      |
 | Production bundles                            | carry no lookup override; see 8                  |
 
@@ -251,51 +252,52 @@ failures was confirmed by Eduardo on 2026-12-16.
 ### 8. Dev-only lookup override
 
 The lookup endpoint is built last, so until it exists the extension needs another way to
-turn a TrainingPeaks athlete id into a PlanMyPeak athlete id. That is a hand-entered map,
-used **in place of the lookup call** and nowhere else.
+turn a TrainingPeaks athlete id into a PlanMyPeak athlete id. That is a text field in the
+panel where the developer types the PlanMyPeak athlete id, used **in place of the lookup
+call** and nowhere else. Decided by Eduardo on 2026-12-16: a typed field rather than a
+build-time value, kept in session storage, usable against PlanMyPeak staging and local.
 
-- **What it is.** A JSON object from TrainingPeaks athlete id to PlanMyPeak athlete id,
-  for example `{"4100001":"<a PlanMyPeak athlete id>"}`, entered by the developer in the
-  git-ignored `.env.local` as `ATHLETE_LOOKUP_OVERRIDE`. Real ids stay in that ignored
-  file: no committed file, fixture or example carries one.
-- **It is a build-time value, not stored state.** The map is not written to
-  `chrome.storage` and has no Settings control. That keeps "resolved athletes are not
-  persisted" true without an exception, and it means there is no message or page that
-  edits the map, so nothing a web page can send reaches it. Changing the map means
-  editing the file and rebuilding (or restarting the dev server).
-- **Excluded from production bundles by construction.** The value reaches the code only
-  as a compile-time `define` (`__ATHLETE_LOOKUP_OVERRIDE__`) that `vite.config.ts` emits
-  **only** when the build target is local, the same switch that adds the loopback host
-  permissions. It is deliberately not a `VITE_`-prefixed variable: Vite inlines those
-  into every bundle, and a runtime `if` around one would leave the developer's ids in a
-  production bundle built on their machine. For any other target no define is emitted, so
-  the identifier does not exist and there is nothing to inline. The define is produced by
-  one small pure function, and a test asserts it emits nothing for a non-local target
-  even when the variable is set.
-- **Gated again at run time.** `src/services/athleteLookupOverride.ts` reads the define
-  behind a `typeof` guard and returns a mapping only when all of these hold: the build is
-  a local-target build (`IS_LOCAL_PLANMYPEAK_TARGET`), the selected PlanMyPeak
-  environment is `local`, and the value parses as an object of digit keys to non-empty
-  string ids. A local-target build pointed at staging or production ignores the map: a
-  local athlete id means nothing on another deployment, and applying it there could show
-  the wrong athlete. A second test loads the module as a production build with the
-  identifier present and asserts the real lookup is still called. A malformed value is
-  ignored as a whole and logged once.
+- **Where it is offered.** Only when both hold: the build is a local-target build
+  (`IS_LOCAL_PLANMYPEAK_TARGET`), and the selected PlanMyPeak environment is `staging` or
+  `local`. Never on production, even in a local-target build: production is where a wrong
+  mapping would put a real athlete's data under another athlete's name.
+- **Excluded from distribution builds the way the `local` environment is.** One constant
+  in `src/utils/constants.ts` derived from the build target says whether the override
+  exists. With it off, the service returns no mapping whatever storage holds, refuses to
+  save one, and the panel renders no field. A test loads the modules as a production
+  build with a stale mapping in storage and asserts the real lookup is still called, the
+  same shape as `tests/unit/services/distributionConnections.test.ts`.
+- **The field.** Shown in the panel when the tab has an athlete and the override is
+  offered: in the "not linked" and "unavailable" states as "PlanMyPeak athlete id
+  (development only)", and beside the name when the current resolution came from it, with
+  a control to clear it. The value is trimmed and must be 1 to 64 characters of letters,
+  digits and hyphens, because it becomes a URL path segment. Saving an empty field removes
+  the mapping.
+- **Where it is kept.** `chrome.storage.session`, under one key, as a map from
+  `{planMyPeakEnvironment}:{tpEnvironment}:{tpAthleteId}` to the typed id. Session storage
+  is held in memory, is cleared when the browser restarts and is not exposed to content
+  scripts. The key includes both environments so an id typed for staging is never applied
+  to local or to the other TrainingPeaks deployment. This is the one deliberate exception
+  to "resolved athletes are not persisted", it is dev-only, and nothing but the typed id
+  is stored: no name and no athlete data.
+- **Not reachable from a web page.** The panel (an extension page) writes the mapping
+  through `src/services/athleteLookupOverride.ts`; there is no runtime message and no
+  site-control request for it, and content scripts cannot read session storage. The
+  background only reads it.
 - **Where it applies.** Inside the `RESOLVE_PLANMYPEAK_ATHLETE` handler, after the sender
   gate and after the sandbox × production refusal, immediately before the lookup call.
-  The panel, the state machine, the query keys and the "extension pages only" rule are
-  unchanged, and the panel cannot tell an overridden resolution from a real one except by
-  the name below.
-- **Unmapped id.** An id that is not in the map falls through to the real lookup call.
-  Until the endpoint exists locally that call fails with 404 and the panel shows "not
-  linked". The override never widens a match: there is no default entry, no wildcard and
-  no fallback to another athlete.
-- **Display name.** The real lookup supplies the name; the map does not. An overridden
-  resolution uses the fixed placeholder `Athlete {tpAthleteId} (lookup override)`, which
-  also makes it obvious on screen that the override is in effect.
+  The state machine and the "extension pages only" rule are unchanged. The resolved
+  answer carries a `source` of `'lookup'` or `'override'` so the panel can show that the
+  override is in effect.
+- **Unmapped id.** An athlete with no typed id goes to the real lookup call. Until the
+  endpoint exists that call fails with 404 and the panel shows "not linked" with the
+  field. The override never widens a match: one typed id serves exactly one TrainingPeaks
+  athlete on one pair of environments, with no default and no fallback to another athlete.
+- **Display name.** The real lookup supplies the name; the field does not. An overridden
+  resolution uses the fixed placeholder `Athlete {tpAthleteId} (lookup override)`.
 - **Everything else is real.** Training load and the weekly summary are the real calls,
-  so the mapped PlanMyPeak id has to be a real athlete of the signed-in coach on the
-  local PlanMyPeak. A wrong or foreign id produces the same section errors a real
+  so the typed id has to be a real athlete of the signed-in coach on the selected
+  PlanMyPeak environment. A wrong or foreign id produces the same section errors a real
   failure would.
 - **Telemetry.** An overridden resolution makes no lookup request, so it can report no
   lookup failure. Local-target builds send no health events in any case.
@@ -306,7 +308,16 @@ used **in place of the lookup call** and nowhere else.
   chip → message → `sidePanel.open` works in a built extension. If it does not, the chip
   becomes a hint that points at the popup entry and the command, which open the panel from
   an extension page directly.
-- **Three browser behaviours are assumed, not yet observed** → the same spike checks that
+- **Spike results so far (task group 1, 2026-12-16, Brave, unpacked build)** → observed:
+  a `?tabId=` query set through `sidePanel.setOptions` is readable by the panel page and
+  `tabs.get` returns that tab's URL; a message from the panel page arrives with no
+  `sender.tab`, with the panel page's own URL as `sender.url`; fragment changes reach
+  `tabs.onUpdated` in the background with the new URL. Two routes were seen that carry no
+  athlete: `#calendar/blank` and a transient `#calendar/athletes/undefined` during
+  start-up. Not yet observed: the chip click opening the panel (1.2), and the id
+  comparison (1.1), which moves to the release gate now that development uses the typed
+  override.
+- **Three browser behaviours were assumed** → the same spike checks that
   a fragment change reaches `tabs.onUpdated` with the new URL, that a `?tabId=` query on
   the panel path survives `setOptions`, and that a message sent from the side-panel page
   arrives with no `sender.tab`. The "extension pages only" rule in decision 3 depends on
@@ -342,8 +353,8 @@ used **in place of the lookup call** and nowhere else.
   integration check is repeated against the real endpoint before release (task 6.5). If
   the final response shape differs, the schema and that constant are the only edits.
 - **A dev override is a way to show a chosen athlete** → it exists only in local-target
-  builds against the `local` environment, is entered by the developer in an ignored file,
-  and cannot be set by a message or a page. PlanMyPeak still scopes the two data reads to
+  builds against the staging and local environments, is typed by the developer into the
+  panel, and cannot be set by a message or a page. PlanMyPeak still scopes the two data reads to
   the signed-in coach, so a mapped id the coach cannot see yields errors, not data.
 
 ## Open Questions

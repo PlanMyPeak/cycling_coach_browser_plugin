@@ -52,9 +52,10 @@ requirements because of this change.
 - **Depends on a PlanMyPeak lookup endpoint that is built last**
   (`GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}`, returning
   the PlanMyPeak athlete id and display name, or 404; the path is not final). The
-  extension is built first, against a **dev-only lookup override**: a hand-entered map
-  from a TrainingPeaks athlete id to a PlanMyPeak athlete id that exists in local-target
-  builds only and is absent from production bundles by construction. The change is
+  extension is built first, against a **dev-only lookup override**: a text field in the
+  panel where the developer types the PlanMyPeak athlete id for the TrainingPeaks athlete
+  on screen. It is offered in local-target builds only, on the staging and local
+  PlanMyPeak environments, and never in a distribution build. The change is
   released only once the real endpoint is in production; before that a released panel
   could only show "not linked".
 - **Reads two endpoints the portal already calls**: the athlete's training-load series and

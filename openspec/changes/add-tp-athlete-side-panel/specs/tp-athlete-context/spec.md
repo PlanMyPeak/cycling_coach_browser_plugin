@@ -75,41 +75,45 @@ developer lookup override, which exists in local development builds only.
 
 ### Requirement: Developer lookup override exists in local development builds only
 
-A local development build SHALL accept a developer-entered map from TrainingPeaks athlete id
-to PlanMyPeak athlete id, supplied at build time, and SHALL use it in place of the lookup
-request while the selected PlanMyPeak environment is the local one. A build made for
-distribution SHALL NOT contain the map or any way to supply one. The map SHALL NOT be
-readable or changeable by a web page, and SHALL NOT be written to extension storage.
+A local development build SHALL let the developer type the PlanMyPeak athlete id for the
+TrainingPeaks athlete on screen and SHALL use it in place of the lookup request on the
+staging and local PlanMyPeak environments. A build made for distribution SHALL NOT offer the
+field. A typed id SHALL apply only to the athlete and environments it was typed for, SHALL
+last only until the browser restarts, and SHALL NOT be reachable from a web page.
 
-#### Scenario: Mapped athlete in a local development build
+#### Scenario: Typed id in a local development build
 
-- **WHEN** a local development build on the local PlanMyPeak environment resolves athlete
-  `4100001` and the map has an entry for `4100001`
-- **THEN** the athlete is resolved to the mapped PlanMyPeak athlete without a lookup request,
-  with a display name that says the override is in use
+- **WHEN** a local development build on PlanMyPeak staging resolves athlete `4100001` and the
+  developer has typed a PlanMyPeak athlete id for it
+- **THEN** the athlete is resolved to the typed id without a lookup request, and the panel
+  shows that the override is in use
 
-#### Scenario: Unmapped athlete
+#### Scenario: Athlete without a typed id
 
-- **WHEN** a local development build resolves athlete `4100002` and the map has no entry for
-  it
-- **THEN** the lookup request is sent as usual and no other entry of the map is used
+- **WHEN** a local development build resolves athlete `4100002` and no id was typed for it
+- **THEN** the lookup request is sent as usual and no other athlete's typed id is used
 
-#### Scenario: Another PlanMyPeak environment
+#### Scenario: Production PlanMyPeak
 
-- **WHEN** a local development build has a map and the selected PlanMyPeak environment is not
-  the local one
-- **THEN** the map is ignored and the lookup request is sent
+- **WHEN** a local development build has a typed id and the selected PlanMyPeak environment
+  is production
+- **THEN** the field is not offered, the typed id is ignored and the lookup request is sent
 
 #### Scenario: Distribution build
 
-- **WHEN** a build made for distribution is produced on a machine where a map is configured
-- **THEN** the built extension contains no map and resolves every athlete through the lookup
-  request
+- **WHEN** a build made for distribution runs with a typed id left in storage
+- **THEN** the field is not offered and every athlete is resolved through the lookup request
 
-#### Scenario: Malformed map
+#### Scenario: Invalid typed id
 
-- **WHEN** the configured map is not a valid map of athlete ids
-- **THEN** it is ignored as a whole and the lookup request is sent
+- **WHEN** the developer types an id that is empty or contains characters other than letters,
+  digits and hyphens
+- **THEN** nothing is saved and resolution is unchanged
+
+#### Scenario: Browser restart
+
+- **WHEN** the browser is restarted
+- **THEN** no typed id remains
 
 ### Requirement: An unresolved athlete is never guessed
 
@@ -159,7 +163,9 @@ that comes from a web page.
 ### Requirement: Resolved athletes are not persisted
 
 The extension SHALL keep resolved athletes and their PlanMyPeak data in memory only. It
-SHALL NOT write an athlete's name, PlanMyPeak id or data to extension storage.
+SHALL NOT write an athlete's name, PlanMyPeak id or data to extension storage. The only
+exception is the id a developer types into the lookup override of a local development build,
+which is held in session storage until the browser restarts.
 
 #### Scenario: Browser restart
 

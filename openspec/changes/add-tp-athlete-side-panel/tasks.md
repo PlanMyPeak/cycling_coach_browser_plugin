@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Compare one linked athlete's TrainingPeaks identity, as listed in PlanMyPeak's athlete roster response, with the id in that athlete's TrainingPeaks calendar URL; verify they are equal and record the result in design.md (no endpoint or code needed; if they differ, stop and revisit the design)
 - [ ] 1.2 In a throwaway branch, add the `sidePanel` permission and a blank panel page, send a message from a content-script click on TrainingPeaks and call `sidePanel.open({ tabId })` synchronously in the `onMessage` listener; verify in a built extension that the panel opens, and record the result in design.md (Risks)
-- [ ] 1.3 In the same branch verify and record three behaviours: a fragment change on TrainingPeaks reaches `tabs.onUpdated` with the new URL; a `?tabId=` query on the panel path set through `sidePanel.setOptions` is readable by the panel page; a message sent from the panel page arrives with no `sender.tab`
+- [x] 1.3 In the same branch verify and record three behaviours: a fragment change on TrainingPeaks reaches `tabs.onUpdated` with the new URL; a `?tabId=` query on the panel path set through `sidePanel.setOptions` is readable by the panel page; a message sent from the panel page arrives with no `sender.tab`
 - [ ] 1.4 Load the built extension as an update over the current release and note whether Chrome shows a permission prompt for `sidePanel`; record it in design.md
 
 ## 2. Athlete route helper
@@ -24,12 +24,11 @@
 - [ ] 3.8 Extend `tests/unit/background/messageHandler.siteControl.test.ts` to assert none of the new message names is in `PING.supports` or served by the site-control router; verify it passes
 - [ ] 3.9 Write failing tests for the new health event: reported from each of the three handlers on a non-404 failure and on a schema failure, not reported for a lookup 404 or `NO_TOKEN`, carries only `operation`, `failureCode` and `httpStatus`, is throttled, and is never awaited by the handler
 - [ ] 3.10 Add `extension_athlete_panel_read_failed` to `src/types/telemetry.types.ts` and `THROTTLED_EVENTS`, report it from the three handlers, and list the event and its fields in `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` in the same commit; verify the 3.9 tests and the existing telemetry tests pass
-- [ ] 3.11 Write failing tests for the dev-only lookup override in `tests/unit/services/athleteLookupOverride.test.ts`, loading the module per build like `distributionConnections.test.ts`: a local-target build on the `local` environment returns the mapped id; an unmapped id returns nothing; staging or production selected returns nothing; a production build returns nothing even with the identifier defined; a malformed value (not JSON, non-digit key, empty or non-string id) is ignored as a whole
-- [ ] 3.12 Write failing tests for the build-time define: the pure function used by `vite.config.ts` emits `__ATHLETE_LOOKUP_OVERRIDE__` for a local target with the variable set, and emits nothing for any other target even when the variable is set
-- [ ] 3.13 Implement `src/services/athleteLookupOverride.ts` and the define function, wire the define into `vite.config.ts` for the local target only (read from the git-ignored `.env.local` as `ATHLETE_LOOKUP_OVERRIDE`, not a `VITE_` variable); verify the 3.11 and 3.12 tests pass
-- [ ] 3.14 Write failing handler tests: with a mapped id `RESOLVE_PLANMYPEAK_ATHLETE` resolves without a fetch and with the placeholder display name; an unmapped id reaches the real lookup; the sender gate and the sandbox × production refusal still win over a mapped id; a production build with the identifier defined still calls the real lookup
-- [ ] 3.15 Apply the override in the `RESOLVE_PLANMYPEAK_ATHLETE` handler immediately before the lookup call; verify the 3.14 tests pass
-- [ ] 3.16 Run a production `make build` with `ATHLETE_LOOKUP_OVERRIDE` set to a recognisable dummy value and verify the value and the identifier appear nowhere in `dist/`; document the override for developers in `PLANMYPEAK_INTEGRATION.md` using an invented id
+- [ ] 3.11 Write failing tests for the dev-only lookup override in `tests/unit/services/athleteLookupOverride.test.ts`, loading the modules per build like `distributionConnections.test.ts`: a local-target build on staging or local saves and returns a typed id; the key separates PlanMyPeak environment, TrainingPeaks environment and athlete; production selected returns nothing and refuses to save; a production build returns nothing with a stale mapping in storage and refuses to save; an invalid id (empty, too long, other characters) is refused; saving empty removes the mapping; only `chrome.storage.session` is written
+- [ ] 3.12 Implement `src/services/athleteLookupOverride.ts` and the availability constant in `src/utils/constants.ts`; verify the 3.11 tests pass
+- [ ] 3.13 Write failing handler tests: with a typed id `RESOLVE_PLANMYPEAK_ATHLETE` resolves without a fetch, with the placeholder display name and `source: 'override'`; an athlete without one reaches the real lookup; the sender gate and the sandbox × production refusal still win over a typed id; a production build with a stale mapping still calls the real lookup
+- [ ] 3.14 Apply the override in the `RESOLVE_PLANMYPEAK_ATHLETE` handler immediately before the lookup call; verify the 3.13 tests pass
+- [ ] 3.15 Document the override for developers in `PLANMYPEAK_INTEGRATION.md` using an invented id; verify the steps against a local-target build
 
 ## 4. Side panel page
 
@@ -40,10 +39,12 @@
 - [ ] 4.5 Implement `src/hooks/useAthletePanel.ts` on a non-persisted `QueryClient`, reusing `usePlanMyPeakAccountMatch` and `useMyPeakAuth`; verify the tests pass
 - [ ] 4.6 Write component tests for the panel: resolved athlete, not linked, unavailable with retry, sign-in, mismatch, no athlete, one section failing while the other renders, warm-up note, training load unavailable
 - [ ] 4.7 Implement `src/sidepanel/` components with display-only rounding and the "Open in PlanMyPeak" link built from `getPlanMyPeakAppUrl()`; verify the component tests pass
-- [ ] 4.8 Add a test that no athlete name, id or data is written to `chrome.storage` during a panel session, including a session resolved through the dev-only lookup override; verify it passes
+- [ ] 4.8 Add a test that no athlete name, id or data is written to `chrome.storage` during a panel session, and that a session resolved through the dev-only lookup override writes only the typed id and only to `chrome.storage.session`; verify it passes
 - [ ] 4.9 Add an "Athlete Side Panel" section to `CLAUDE.md` with the key files and the rules to preserve (extension pages only, no persistence, no data in the TrainingPeaks page, fail closed on resolution, health events without athlete data and none for normal use), and update the project structure listing; verify every named file exists
 - [ ] 4.10 Write failing tests that a panel render crash shows the error state and sends `REPORT_UI_ERROR` with surface `side-panel` and no other field, and that the background accepts `popup` and `side-panel` and ignores any other surface; extend `tests/unit/background/messageHandler.telemetry.test.ts`
 - [ ] 4.11 Wrap the panel in the error boundary, widen the `surface` of `ReportUiErrorMessage` and `UiErrorEvent`, and update the two privacy documents for the widened surface; verify the 4.10 tests pass
+- [ ] 4.12 Write failing component tests for the override field: offered in the not-linked and unavailable states of a local-target build on staging or local, absent on production and in a production build, saving re-resolves the athlete, an overridden athlete shows the placeholder name with a clear control, an invalid id shows an error and saves nothing
+- [ ] 4.13 Implement the override field in `src/sidepanel/`; verify the 4.12 tests pass
 
 ## 5. Availability and opening
 
@@ -61,10 +62,10 @@
 ## 6. Integration checks
 
 - [ ] 6.1 Run `make check` and `make test-unit`; verify both pass
-- [ ] 6.2 Run `make build-local` with the dev-only lookup override mapping one real athlete of the local PlanMyPeak, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, data matches the athlete's PlanMyPeak page, switching athletes updates the panel, an unmapped athlete shows "not linked", the toolbar icon still opens the popup
+- [ ] 6.2 Run `make build-local`, select PlanMyPeak staging, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, an athlete with no typed id shows "not linked" with the override field, typing a real staging athlete's id shows data that matches the athlete's PlanMyPeak page, switching athletes updates the panel, the toolbar icon still opens the popup
 - [ ] 6.3 Verify on a PlanMyPeak page that the import overlay and site-control `PING` behave as before
 - [ ] 6.4 Run `openspec validate add-tp-athlete-side-panel --strict`; verify it passes
-- [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, repeat 6.2 with no override against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "not linked"), and remove the "provisional" note from `PLANMYPEAK_INTEGRATION.md`
+- [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "not linked", no override field), and remove the "provisional" note from `PLANMYPEAK_INTEGRATION.md`
 
 ## Workflow follow-up
 
