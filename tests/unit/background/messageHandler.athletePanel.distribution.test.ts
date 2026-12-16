@@ -23,8 +23,9 @@ describe('RESOLVE_PLANMYPEAK_ATHLETE in a production build', () => {
     vi.resetModules();
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_PLANMYPEAK_TARGET', 'production');
-    const { SESSION_STORAGE_KEYS, STORAGE_KEYS } =
-      await import('@/utils/constants');
+    const { STORAGE_KEYS } = await import('@/utils/constants');
+    const { ATHLETE_LOOKUP_OVERRIDE_SESSION_KEY } =
+      await import('@/services/athleteLookupOverride');
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const token = `${btoa('{"alg":"HS256"}')}.${btoa(JSON.stringify({ sub: 'c', exp })).replace(/=+$/, '')}.sig`;
     await chrome.storage.local.set({
@@ -35,7 +36,7 @@ describe('RESOLVE_PLANMYPEAK_ATHLETE in a production build', () => {
       [STORAGE_KEYS.PLANMYPEAK_ENVIRONMENT]: 'staging',
     });
     await chrome.storage.session.set({
-      [SESSION_STORAGE_KEYS.ATHLETE_LOOKUP_OVERRIDE]: {
+      [ATHLETE_LOOKUP_OVERRIDE_SESSION_KEY]: {
         'production:production:4100001': ATHLETE_ID,
         'staging:production:4100001': ATHLETE_ID,
         'local:production:4100001': ATHLETE_ID,

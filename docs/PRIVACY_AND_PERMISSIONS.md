@@ -59,7 +59,8 @@ of the athlete whose TrainingPeaks calendar is open.
   **Open athlete panel** entry in the popup, or the keyboard command (unbound
   by default; assign one under the browser's extension shortcuts). The toolbar
   icon keeps opening the popup.
-- Chrome shows no permission warning for `sidePanel`.
+- Chrome's permission documentation lists no install or update warning for
+  `sidePanel`.
 
 ### Content script on TrainingPeaks (the panel button)
 

@@ -625,22 +625,16 @@ export const PLANMYPEAK_ATHLETE_LOOKUP_PATH = (tpAthleteId: string): string =>
  * True in local-target builds only, like the `local` PlanMyPeak environment.
  * With it false the override service returns nothing whatever storage holds
  * and refuses to save, and the side panel renders no field.
+ *
+ * Written as a bare comparison of build-time values, not derived from
+ * `IS_LOCAL_PLANMYPEAK_TARGET`, on purpose: the bundler can fold this to
+ * `false` in a distribution build and drop the override's code and strings
+ * from the output (it cannot see through `resolvePlanMyPeakTarget`).
+ * `tests/unit/build/athleteLookupOverrideBundle.test.ts` builds the
+ * production bundle and asserts they are gone. Use this constant directly in
+ * an `if` or `&&` at each use site; a wrapper function defeats the folding.
  */
-export const ATHLETE_LOOKUP_OVERRIDE_AVAILABLE = IS_LOCAL_PLANMYPEAK_TARGET;
-
-/**
- * PlanMyPeak environments the override may be used against. Never production:
- * that is where a wrong mapping would put a real athlete's data under another
- * athlete's name.
- */
-export const ATHLETE_LOOKUP_OVERRIDE_ENVIRONMENTS: readonly PlanMyPeakEnvironment[] =
-  ['staging', 'local'];
-
-/**
- * Keys in `chrome.storage.session` (in memory, cleared when the browser
- * restarts, not exposed to content scripts).
- */
-export const SESSION_STORAGE_KEYS = {
-  /** Dev-only: typed PlanMyPeak athlete ids; see athleteLookupOverride. */
-  ATHLETE_LOOKUP_OVERRIDE: 'athlete_lookup_override',
-} as const;
+export const ATHLETE_LOOKUP_OVERRIDE_AVAILABLE =
+  import.meta.env.VITE_PLANMYPEAK_TARGET === 'local' ||
+  (import.meta.env.DEV === true &&
+    import.meta.env.VITE_PLANMYPEAK_TARGET !== 'production');

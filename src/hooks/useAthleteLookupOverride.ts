@@ -57,6 +57,9 @@ export function useAthleteLookupOverride(
 
   const save = useCallback(
     async (athleteId: string): Promise<void> => {
+      if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
+        return;
+      }
       if (tpAthleteId === null || tpEnvironment === null) {
         throw new Error('No athlete is open in this tab');
       }

@@ -12,6 +12,7 @@ import type {
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeek,
 } from '@/schemas/planMyPeakAthlete.schema';
+import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
 import { LookupOverrideField } from '@/sidepanel/LookupOverrideField';
 import {
   formatCalendarDate,
@@ -261,7 +262,9 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
       />
 
       <StateNotice state={state} />
-      {showOverrideField && <LookupOverrideField onSave={override.save} />}
+      {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE && showOverrideField && (
+        <LookupOverrideField onSave={override.save} />
+      )}
 
       {state.kind === 'athlete' && (
         <div>
@@ -278,15 +281,17 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
             </button>
           </header>
 
-          {state.athlete.source === 'override' && override.offered && (
-            <button
-              type="button"
-              onClick={() => void override.save('').catch(() => undefined)}
-              className="mt-1 text-xs font-medium text-amber-700 underline"
-            >
-              Clear override
-            </button>
-          )}
+          {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
+            state.athlete.source === 'override' &&
+            override.offered && (
+              <button
+                type="button"
+                onClick={() => void override.save('').catch(() => undefined)}
+                className="mt-1 text-xs font-medium text-amber-700 underline"
+              >
+                Clear override
+              </button>
+            )}
 
           <SectionCard title="Training load">
             <SectionBody

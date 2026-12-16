@@ -919,8 +919,11 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   id. It is offered only in local-target builds on the staging and local
   environments (`ATHLETE_LOOKUP_OVERRIDE_AVAILABLE`), keeps only the typed id
   in `chrome.storage.session`, applies to exactly one TrainingPeaks athlete,
-  and has no message or site-control request. A distribution build ignores any
-  stored value and renders no field. Do not widen it to production PlanMyPeak
+  and has no message or site-control request. A distribution build does not
+  contain it: `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` folds to `false` at build
+  time and `tests/unit/build/athleteLookupOverrideBundle.test.ts` asserts the
+  production bundle carries none of its code or strings. Test that constant
+  directly at each use site; a wrapper function defeats the folding. Do not widen it to production PlanMyPeak
   and do not give it a runtime message.
 
 **Known limits**: only the `{view}/athletes/{id}` route is recognised; the chip

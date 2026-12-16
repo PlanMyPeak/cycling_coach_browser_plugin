@@ -196,6 +196,15 @@ Values are kept at full precision and rounded only in the component.
 _As built:_
 
 - The chip's label is "PlanMyPeak panel".
+- The listener that handles `OPEN_ATHLETE_PANEL` is `onRuntimeMessage` in
+  `src/background/runtimeMessageListener.ts`, which `src/background/index.ts` registers.
+- The three read handlers live in `src/background/athletePanel/handlers.ts`; only their
+  routing is in `src/background/messageHandler.ts`.
+- The lookup override is compiled out of distribution builds, not switched off in them:
+  `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` is a bare comparison of build-time values that the
+  bundler folds to `false`, every use site tests it directly, and
+  `tests/unit/build/athleteLookupOverrideBundle.test.ts` builds the production bundle and
+  asserts that the override's storage key and strings are not in any emitted file.
 - A content script cannot see `chrome.sidePanel`, so the background writes one more
   boolean, `athlete_panel_supported`, at startup and the chip reads it. With the
   dismissal flag that makes two booleans in `chrome.storage.local`; neither says anything

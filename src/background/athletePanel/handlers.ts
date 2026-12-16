@@ -34,7 +34,10 @@ import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
 import { captureTelemetry } from '@/services/telemetryService';
 import type { ApiResponse } from '@/types/api.types';
 import type { AthletePanelReadOperation } from '@/types/telemetry.types';
-import { isTrainingPeaksEnvironment } from '@/utils/constants';
+import {
+  ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
+  isTrainingPeaksEnvironment,
+} from '@/utils/constants';
 import { classifyErrorMessage } from '@/utils/errorReport';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { logger } from '@/utils/logger';
@@ -110,20 +113,22 @@ export async function handleResolvePlanMyPeakAthlete(
   }
 
   // Dev only: null in every distribution build and on production PlanMyPeak.
-  const typedId = await getAthleteLookupOverride({
-    tpAthleteId,
-    tpEnvironment,
-  });
-  if (typedId !== null) {
-    return {
-      success: true,
-      data: {
-        status: 'resolved',
-        athleteId: typedId,
-        displayName: `Athlete ${tpAthleteId} (lookup override)`,
-        source: 'override',
-      },
-    };
+  if (ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
+    const typedId = await getAthleteLookupOverride({
+      tpAthleteId,
+      tpEnvironment,
+    });
+    if (typedId !== null) {
+      return {
+        success: true,
+        data: {
+          status: 'resolved',
+          athleteId: typedId,
+          displayName: `Athlete ${tpAthleteId} (lookup override)`,
+          source: 'override',
+        },
+      };
+    }
   }
 
   const result = await lookupPlanMyPeakAthlete(tpAthleteId);

@@ -111,6 +111,8 @@ shows the new athlete. The toolbar icon still opens the popup.
 - _Accounts do not match_: the TrainingPeaks account in the browser is not the
   one linked to your PlanMyPeak coach profile.
 - _Open an athlete's calendar_: the tab is not showing an athlete.
+- _Not supported for this TrainingPeaks environment_: a TrainingPeaks sandbox
+  athlete is never looked up against production PlanMyPeak.
 
 The button on the TrainingPeaks page contains no athlete data. Hide it with
 its **×**; turn it back on in Settings under **PlanMyPeak button on

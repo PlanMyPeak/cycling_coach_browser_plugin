@@ -25,8 +25,6 @@ import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
 import {
   ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
-  ATHLETE_LOOKUP_OVERRIDE_ENVIRONMENTS,
-  SESSION_STORAGE_KEYS,
   type PlanMyPeakEnvironment,
   type TrainingPeaksEnvironment,
 } from '@/utils/constants';
@@ -36,13 +34,28 @@ export interface AthleteLookupOverrideTarget {
   tpEnvironment: TrainingPeaksEnvironment;
 }
 
-const KEY = SESSION_STORAGE_KEYS.ATHLETE_LOOKUP_OVERRIDE;
+// Declared here, not in constants: a shared chunk would keep them in every
+// build, and a distribution bundle must not carry the override at all.
+
+/**
+ * PlanMyPeak environments the override may be used against. Never production:
+ * that is where a wrong mapping would put a real athlete's data under another
+ * athlete's name.
+ */
+export const ATHLETE_LOOKUP_OVERRIDE_ENVIRONMENTS: readonly PlanMyPeakEnvironment[] =
+  ['staging', 'local'];
+
+/**
+ * `chrome.storage.session` key of the dev-only typed PlanMyPeak athlete ids
+ * (in memory, cleared when the browser restarts, not exposed to content
+ * scripts); see athleteLookupOverride.
+ */
+export const ATHLETE_LOOKUP_OVERRIDE_SESSION_KEY = 'athlete_lookup_override';
+
+const KEY = ATHLETE_LOOKUP_OVERRIDE_SESSION_KEY;
 
 /** The environment the override applies to right now, or null when it is off. */
 async function activeEnvironment(): Promise<PlanMyPeakEnvironment | null> {
-  if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
-    return null;
-  }
   const environment = await getPlanMyPeakEnvironment();
   return ATHLETE_LOOKUP_OVERRIDE_ENVIRONMENTS.includes(environment)
     ? environment
@@ -65,6 +78,9 @@ async function readMap(): Promise<Record<string, unknown>> {
 }
 
 export async function isAthleteLookupOverrideOffered(): Promise<boolean> {
+  if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
+    return false;
+  }
   return (await activeEnvironment()) !== null;
 }
 
@@ -72,6 +88,9 @@ export async function isAthleteLookupOverrideOffered(): Promise<boolean> {
 export async function getAthleteLookupOverride(
   target: AthleteLookupOverrideTarget
 ): Promise<string | null> {
+  if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
+    return null;
+  }
   const environment = await activeEnvironment();
   if (!environment) {
     return null;
@@ -91,6 +110,9 @@ export async function setAthleteLookupOverride(
   target: AthleteLookupOverrideTarget,
   athleteId: string
 ): Promise<void> {
+  if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
+    throw new Error('This is not available here');
+  }
   const environment = await activeEnvironment();
   if (!environment) {
     throw new Error('The athlete lookup override is not available here');
