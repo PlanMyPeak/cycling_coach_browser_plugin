@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlanMyPeakPowerLevel } from '@/schemas/planMyPeakAthlete.schema';
 import {
   DAILY_PEAK_GROUP_KEYS,
+  chartDates,
   dailyPeakSeries,
   daysBetween,
   durationAxis,
@@ -34,6 +35,25 @@ describe('athletePowerModel', () => {
       expect(daysBetween('2026-09-18', '2026-12-16')).toBe(89);
       expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2);
       expect(daysBetween('2026-12-16', '2026-12-15')).toBe(-1);
+    });
+  });
+
+  describe('chartDates', () => {
+    it('should spread five days across the range, ends included', () => {
+      expect(chartDates(RANGE)).toEqual([
+        '2026-09-18',
+        '2026-10-10',
+        '2026-11-02',
+        '2026-11-24',
+        '2026-12-16',
+      ]);
+    });
+
+    it('should not repeat a day in a short range', () => {
+      expect(chartDates({ start: '2026-12-15', end: '2026-12-16' })).toEqual([
+        '2026-12-15',
+        '2026-12-16',
+      ]);
     });
   });
 

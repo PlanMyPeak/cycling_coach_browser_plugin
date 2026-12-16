@@ -36,6 +36,18 @@ export function daysBetween(from: string, to: string): number {
   );
 }
 
+/** Five evenly spaced days across a range, first and last included. */
+export function chartDates(range: PlanMyPeakDateRange): string[] {
+  const span = daysBetween(range.start, range.end);
+  return [
+    ...new Set(
+      [0, 0.25, 0.5, 0.75, 1].map((share) =>
+        shiftCalendarDate(range.start, Math.round(span * share))
+      )
+    ),
+  ];
+}
+
 export interface LinearTrend {
   slope: number;
   intercept: number;

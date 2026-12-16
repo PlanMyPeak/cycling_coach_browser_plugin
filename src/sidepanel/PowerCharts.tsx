@@ -69,16 +69,15 @@ export function DailyPeaksChart({
   series,
   dayCount,
   label,
-  startLabel,
-  endLabel,
+  dateLabels,
 }: {
   series: readonly DailyPeakSeriesView[];
   /** Days in the range. */
   dayCount: number;
   /** What the chart shows, for a screen reader. */
   label: string;
-  startLabel: string;
-  endLabel: string;
+  /** Evenly spaced dates from the range's first day to its last. */
+  dateLabels: readonly string[];
 }): ReactElement {
   const axis = powerAxis(
     series.flatMap((entry) => [
@@ -130,8 +129,18 @@ export function DailyPeaksChart({
         </svg>
       </div>
       <figcaption className="ml-10 flex justify-between font-mono text-[10px] text-[#4b5563]">
-        <span>{startLabel}</span>
-        <span>{endLabel}</span>
+        {dateLabels.map((text, index) => (
+          <span
+            key={text}
+            className={
+              index === 0 || index === dateLabels.length - 1
+                ? ''
+                : 'hidden @lg:inline'
+            }
+          >
+            {text}
+          </span>
+        ))}
       </figcaption>
     </figure>
   );

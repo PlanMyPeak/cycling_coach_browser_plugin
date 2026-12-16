@@ -34,6 +34,7 @@ import {
   DEFAULT_DAILY_PEAK_GROUP,
   FATIGUE_PEAK_DURATIONS,
   POWER_LEVEL_LABEL,
+  chartDates,
   dailyPeakSeries,
   daysBetween,
   freshPeak,
@@ -325,8 +326,7 @@ function DailyPeaksBody({
             series={series}
             dayCount={daysBetween(data.range.start, data.range.end) + 1}
             label={`Daily peak power, ${groupName}, ${rangeDates(data.range)}`}
-            startLabel={formatDay(data.range.start)}
-            endLabel={formatDay(data.range.end)}
+            dateLabels={chartDates(data.range).map(formatDay)}
           />
         </>
       )}

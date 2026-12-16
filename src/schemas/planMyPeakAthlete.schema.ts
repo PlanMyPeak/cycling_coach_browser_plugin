@@ -304,16 +304,14 @@ export type PlanMyPeakPowerLevel = z.infer<typeof PowerLevelSchema>;
 export const PlanMyPeakPowerModelResponseSchema = z.object({
   range: DateRangeSchema,
   workoutsWithPower: RideCountSchema,
-  points: z.array(
-    z.object({ durationSeconds: z.number().positive(), watts: z.number() })
-  ),
+  points: z.array(z.object({ durationSeconds: z.number(), watts: z.number() })),
   model: z
     .object({
       parameters: z.object({ ftp: z.number() }),
       maxPower: z.number(),
       levels: z.array(PowerLevelSchema),
       curve: z.array(
-        z.object({ durationSeconds: z.number().positive(), power: z.number() })
+        z.object({ durationSeconds: z.number(), power: z.number() })
       ),
     })
     .nullable(),

@@ -698,6 +698,38 @@ describe('PlanMyPeak athlete panel reads', () => {
       });
     });
 
+    it('should leave out a point with no duration instead of failing', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          range: RANGE,
+          workoutsWithPower: 1,
+          points: [
+            { durationSeconds: 0, watts: 0 },
+            { durationSeconds: 5, watts: 900 },
+          ],
+          model: {
+            parameters: { ftp: 250 },
+            maxPower: 1000,
+            levels: [],
+            curve: [
+              { durationSeconds: 0, power: 1000 },
+              { durationSeconds: 5, power: 880 },
+            ],
+          },
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthletePowerModel(ATHLETE_ID, RANGE);
+
+      expect(result).toMatchObject({
+        success: true,
+        data: {
+          points: [{ durationSeconds: 5, watts: 900 }],
+          model: { curve: [{ durationSeconds: 5, watts: 880 }] },
+        },
+      });
+    });
+
     it('should accept a range with no model', async () => {
       fetchMock.mockResolvedValue(
         jsonResponse(200, {

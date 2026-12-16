@@ -2267,18 +2267,22 @@ export async function fetchPlanMyPeakAthletePowerModel(
     a: P,
     b: P
   ): number => a.durationSeconds - b.durationSeconds;
+  const hasDuration = (point: { durationSeconds: number }): boolean =>
+    point.durationSeconds > 0;
   const { model } = result.data;
   return {
     success: true,
     data: {
       range: result.data.range,
       workoutsWithPower: result.data.workoutsWithPower,
-      points: [...result.data.points].sort(byDuration),
+      // A point with no duration has no place on a time axis.
+      points: result.data.points.filter(hasDuration).sort(byDuration),
       model: model && {
         ftp: model.parameters.ftp,
         maxPower: model.maxPower,
         levels: model.levels,
         curve: model.curve
+          .filter(hasDuration)
           .map((point) => ({
             durationSeconds: point.durationSeconds,
             watts: point.power,

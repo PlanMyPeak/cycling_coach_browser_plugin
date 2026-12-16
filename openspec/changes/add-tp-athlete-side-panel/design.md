@@ -442,6 +442,9 @@ Added on request: five more sections, each one the coach can hide.
   range and the one its levels table always uses; the panel has no range picker. The
   reads wait until the athlete's time zone is known (or known to be unavailable), so a
   heavy read is not sent for one day and again for the next.
+- **Trusted for longer.** The other reads are refetched on focus after a minute. These
+  are worked out from months or years of rides and change only when a ride syncs, so
+  they are trusted for 15 minutes; Refresh still re-reads them at once.
 - **Only what is drawn is kept.** The background parses the fields each section draws and
   drops the rest of each answer.
 - **Rules are ported, not re-derived.** The range rule, the least-squares trend, shares of

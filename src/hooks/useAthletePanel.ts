@@ -73,6 +73,13 @@ export const ATHLETE_PANEL_QUERY_KEY = 'athletePanel';
 /** How long a panel read is trusted before a focus or revisit refetches it. */
 const PANEL_STALE_MS = 60 * 1000;
 
+/**
+ * The power reads are trusted for longer: PlanMyPeak works each one out from
+ * months or years of rides, and the answer changes only when a ride syncs.
+ * Refresh still re-reads them at once.
+ */
+const POWER_STALE_MS = 15 * 60 * 1000;
+
 export type AthletePanelSection<T> =
   | { status: 'loading' }
   | { status: 'error'; retry: () => void }
@@ -381,7 +388,7 @@ export function useAthletePanel(
       }),
     enabled: powerReady && reads.peakPower,
     retry: false,
-    staleTime: PANEL_STALE_MS,
+    staleTime: POWER_STALE_MS,
     refetchOnMount: true,
   });
 
@@ -398,7 +405,7 @@ export function useAthletePanel(
       }),
     enabled: powerReady && reads.powerModel,
     retry: false,
-    staleTime: PANEL_STALE_MS,
+    staleTime: POWER_STALE_MS,
     refetchOnMount: true,
   });
 
@@ -416,7 +423,7 @@ export function useAthletePanel(
         }),
       enabled: powerReady && reads.fatigueResistance,
       retry: false,
-      staleTime: PANEL_STALE_MS,
+      staleTime: POWER_STALE_MS,
       refetchOnMount: true,
     }
   );
