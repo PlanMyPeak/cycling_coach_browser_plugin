@@ -5,7 +5,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  fetchPlanMyPeakAthleteFatigueResistance,
   fetchPlanMyPeakAthleteLoadCheck,
+  fetchPlanMyPeakAthletePeakPower,
+  fetchPlanMyPeakAthletePowerModel,
   fetchPlanMyPeakAthleteProfile,
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
@@ -25,6 +28,8 @@ vi.mock('@/services/authRefreshService', () => ({
 
 const ATHLETE_ID = '00000000-0000-4000-8000-000000000001';
 const API = 'https://portal.planmypeak.com/api';
+const PERFORMANCE = 'https://portal.planmypeak.com/performance/api';
+const RANGE = { start: '2026-09-18', end: '2026-12-16' };
 
 function base64Url(value: string): string {
   return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -570,6 +575,306 @@ describe('PlanMyPeak athlete panel reads', () => {
         expect(fetchMock).not.toHaveBeenCalled();
       }
     );
+  });
+
+  describe('power analysis reads', () => {
+    const PEAK_BODY = {
+      range: RANGE,
+      today: '2026-12-16',
+      workoutsWithPower: 2,
+      coverage: { ignored: true },
+      recentBests: {
+        windows: [],
+        allTime: {
+          range: RANGE,
+          peaks: [{ durationSeconds: 300, watts: 320 }],
+        },
+      },
+      newBests: { points: [] },
+      days: [
+        { date: '2026-11-02', values: { power300: 290.4, power1200: null } },
+        { date: '2026-10-01', values: { power300: 301.6 } },
+      ],
+    };
+
+    it('should read peak power from the analysis path, oldest day first', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, PEAK_BODY));
+
+      const result = await fetchPlanMyPeakAthletePeakPower(
+        ATHLETE_ID,
+        RANGE,
+        '2026-12-16'
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${PERFORMANCE}/athletes/${ATHLETE_ID}/performance?start=2026-09-18&end=2026-12-16&today=2026-12-16`
+      );
+      const init = fetchMock.mock.calls[0][1] as RequestInit;
+      expect(init.method).toBeUndefined();
+      expect(init.body).toBeUndefined();
+      expect(result).toEqual({
+        success: true,
+        data: {
+          range: RANGE,
+          workoutsWithPower: 2,
+          allTime: [{ durationSeconds: 300, watts: 320 }],
+          days: [
+            { date: '2026-10-01', values: { power300: 301.6 } },
+            {
+              date: '2026-11-02',
+              values: { power300: 290.4, power1200: null },
+            },
+          ],
+        },
+      });
+    });
+
+    it('should keep only what the panel draws of the power model', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          range: RANGE,
+          workoutsWithPower: 12,
+          coverage: {},
+          points: [
+            { durationSeconds: 60, watts: 410 },
+            { durationSeconds: 5, watts: 900 },
+          ],
+          model: {
+            parameters: { ftp: 251.4, anaerobicCapacity: 18000 },
+            standardErrors: { ftp: 3 },
+            maxPower: 1010.2,
+            levels: [
+              {
+                key: 'neuromuscular',
+                minPower: 800,
+                maxPower: null,
+                minFtpFraction: null,
+                maxFtpFraction: null,
+                minDurationSeconds: null,
+                maxDurationSeconds: 10,
+              },
+            ],
+            curve: [
+              { durationSeconds: 60, power: 400, anaerobic: 150, aerobic: 250 },
+              { durationSeconds: 5, power: 880, anaerobic: 700, aerobic: 180 },
+            ],
+          },
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthletePowerModel(ATHLETE_ID, RANGE);
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${PERFORMANCE}/athletes/${ATHLETE_ID}/power-duration-model?start=2026-09-18&end=2026-12-16`
+      );
+      expect(result).toEqual({
+        success: true,
+        data: {
+          range: RANGE,
+          workoutsWithPower: 12,
+          points: [
+            { durationSeconds: 5, watts: 900 },
+            { durationSeconds: 60, watts: 410 },
+          ],
+          model: {
+            ftp: 251.4,
+            maxPower: 1010.2,
+            levels: [
+              {
+                key: 'neuromuscular',
+                minPower: 800,
+                maxPower: null,
+                minDurationSeconds: null,
+                maxDurationSeconds: 10,
+              },
+            ],
+            curve: [
+              { durationSeconds: 5, watts: 880 },
+              { durationSeconds: 60, watts: 400 },
+            ],
+          },
+        },
+      });
+    });
+
+    it('should accept a range with no model', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          range: RANGE,
+          workoutsWithPower: 0,
+          points: [],
+          model: null,
+        })
+      );
+
+      expect(await fetchPlanMyPeakAthletePowerModel(ATHLETE_ID, RANGE)).toEqual(
+        {
+          success: true,
+          data: { range: RANGE, workoutsWithPower: 0, points: [], model: null },
+        }
+      );
+    });
+
+    it('should read fatigue resistance with the rating as sent, lowest threshold first', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          range: RANGE,
+          workoutsWithPower: 9,
+          fresh: {
+            points: [],
+            modelCurve: null,
+            peaks: [{ durationSeconds: 300, watts: 320 }],
+          },
+          afterWork: [
+            {
+              thresholdKj: 1500,
+              workoutsPastThreshold: 0,
+              points: [],
+              modelCurve: null,
+              loss: [],
+              peaks: [
+                { durationSeconds: 300, watts: 0, decline: -1, rating: 'bad' },
+              ],
+            },
+            {
+              thresholdKj: 1000,
+              workoutsPastThreshold: 4,
+              points: [],
+              modelCurve: null,
+              loss: [],
+              peaks: [
+                {
+                  durationSeconds: 300,
+                  watts: 296,
+                  decline: -0.075,
+                  rating: 'good',
+                },
+              ],
+            },
+          ],
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteFatigueResistance(
+        ATHLETE_ID,
+        RANGE
+      );
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${PERFORMANCE}/athletes/${ATHLETE_ID}/fatigue-resistance?start=2026-09-18&end=2026-12-16`
+      );
+      expect(result).toEqual({
+        success: true,
+        data: {
+          range: RANGE,
+          workoutsWithPower: 9,
+          freshPeaks: [{ durationSeconds: 300, watts: 320 }],
+          afterWork: [
+            {
+              thresholdKj: 1000,
+              workoutsPastThreshold: 4,
+              peaks: [
+                {
+                  durationSeconds: 300,
+                  watts: 296,
+                  decline: -0.075,
+                  rating: 'good',
+                },
+              ],
+            },
+            {
+              thresholdKj: 1500,
+              workoutsPastThreshold: 0,
+              peaks: [
+                { durationSeconds: 300, watts: 0, decline: -1, rating: 'bad' },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    it('should fail as a validation error for a malformed answer', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, { ...PEAK_BODY, days: [{ date: 'yesterday' }] })
+      );
+
+      expect(
+        await fetchPlanMyPeakAthletePeakPower(ATHLETE_ID, RANGE, '2026-12-16')
+      ).toMatchObject({ success: false, error: { code: 'VALIDATION_ERROR' } });
+    });
+
+    it('should fail for an athlete the analysis does not know, without trying another id', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(404, { code: 'not_found', message: 'No such athlete' })
+      );
+
+      const result = await fetchPlanMyPeakAthletePowerModel(ATHLETE_ID, RANGE);
+
+      expect(result).toMatchObject({ success: false, error: { status: 404 } });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should refuse a malformed athlete id or dates without sending anything', async () => {
+      const results = await Promise.all([
+        fetchPlanMyPeakAthletePeakPower('../coaches', RANGE, '2026-12-16'),
+        fetchPlanMyPeakAthletePeakPower(ATHLETE_ID, RANGE, 'today'),
+        fetchPlanMyPeakAthletePowerModel(ATHLETE_ID, {
+          start: '2026-12-16',
+          end: '2026-09-18',
+        }),
+        fetchPlanMyPeakAthleteFatigueResistance(ATHLETE_ID, {
+          start: '2026-09-18&x=1',
+          end: '2026-12-16',
+        }),
+      ]);
+
+      for (const result of results) {
+        expect(result).toMatchObject({
+          success: false,
+          error: { code: 'VALIDATION_ERROR' },
+        });
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should send nothing without a usable session and open no sign-in tab', async () => {
+      await storeCredential(jwt(-60, 'expired'));
+
+      const result = await fetchPlanMyPeakAthleteFatigueResistance(
+        ATHLETE_ID,
+        RANGE
+      );
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'NO_TOKEN' },
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(refreshProviderAuth).not.toHaveBeenCalled();
+      expect(chrome.tabs.create).not.toHaveBeenCalled();
+    });
+
+    it('should keep the stored session when the analysis rejects it', async () => {
+      const token = jwt(3600, 'coach');
+      await storeCredential(token);
+      fetchMock.mockResolvedValue(
+        jsonResponse(401, { code: 'unauthenticated' })
+      );
+
+      const result = await fetchPlanMyPeakAthletePowerModel(ATHLETE_ID, RANGE);
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'UNAUTHORIZED', status: 401 },
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const stored = await chrome.storage.local.get([
+        STORAGE_KEYS.MYPEAK_AUTH_TOKEN,
+      ]);
+      expect(stored[STORAGE_KEYS.MYPEAK_AUTH_TOKEN]).toBe(token);
+    });
   });
 
   describe('credential policy', () => {

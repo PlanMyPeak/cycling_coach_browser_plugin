@@ -611,6 +611,12 @@ export function createApiHeaders(
 }
 
 /**
+ * Where PlanMyPeak serves its power analysis, on the app's own origin and
+ * beside the main API. Spelled here only.
+ */
+export const PLANMYPEAK_PERFORMANCE_API_PATH = '/performance/api';
+
+/**
  * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id, relative to the
  * PlanMyPeak API base.
  *

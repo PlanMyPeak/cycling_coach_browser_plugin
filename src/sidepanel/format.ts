@@ -70,3 +70,89 @@ export function formatDistance(meters: number | null | undefined): string {
 export function formatKilojoules(value: number | null | undefined): string {
   return isMissing(value) ? MISSING : `${formatWhole(value)} kJ`;
 }
+
+/** `183.4` → `183 W`. */
+export function formatWatts(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : `${formatWhole(value)} W`;
+}
+
+/**
+ * The length of an effort, to the second: `5` → `5 s`, `1200` → `20 min`,
+ * `3720` → `1 h 2 min`, `150` → `2 min 30 s`.
+ */
+export function formatEffortDuration(
+  seconds: number | null | undefined
+): string {
+  if (isMissing(seconds) || seconds < 0) {
+    return MISSING;
+  }
+  const total = Math.round(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  return [
+    hours ? `${hours} h` : null,
+    minutes ? `${minutes} min` : null,
+    rest || total === 0 ? `${rest} s` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' ');
+}
+
+/** A 0-1 share as a whole percentage: `0.904` → `90%`. */
+export function formatShare(fraction: number | null | undefined): string {
+  return isMissing(fraction) ? MISSING : formatPercent(fraction * 100);
+}
+
+/**
+ * A 0-1 share with exactly one decimal and a true minus sign:
+ * `0.925` → `92.5%`, `-0.075` → `−7.5%`.
+ */
+export function formatShareOneDecimal(
+  fraction: number | null | undefined
+): string {
+  if (isMissing(fraction)) {
+    return MISSING;
+  }
+  const text = (Math.round(fraction * 1000) / 10).toFixed(1);
+  const unsigned = text.replace(/^-/, '');
+  return `${text.startsWith('-') && Number(unsigned) !== 0 ? '−' : ''}${unsigned}%`;
+}
+
+const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+function dayParts(
+  format: Intl.DateTimeFormat,
+  date: string | null | undefined
+): Record<string, string> | null {
+  const time = date ? Date.parse(`${date}T00:00:00Z`) : Number.NaN;
+  if (Number.isNaN(time)) {
+    return null;
+  }
+  return Object.fromEntries(
+    format.formatToParts(time).map((part) => [part.type, part.value])
+  );
+}
+
+/** A calendar day: `2026-11-02` → `2 Nov 2026`. */
+export function formatDay(date: string | null | undefined): string {
+  const parts = dayParts(DAY_FORMAT, date);
+  return parts ? `${parts.day} ${parts.month} ${parts.year}` : MISSING;
+}
+
+/** A calendar day with its weekday and no year: `2026-11-02` → `Mon 2 Nov`. */
+export function formatWeekday(date: string | null | undefined): string {
+  const parts = dayParts(WEEKDAY_FORMAT, date);
+  return parts ? `${parts.weekday} ${parts.day} ${parts.month}` : MISSING;
+}

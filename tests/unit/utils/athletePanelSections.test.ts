@@ -30,6 +30,11 @@ describe('athletePanelSections', () => {
       restingHr: false,
       thisWeek: true,
       loadCheck: true,
+      rangePeaks: true,
+      dailyPeaks: true,
+      powerLevels: true,
+      powerCurve: true,
+      fatigueResistance: true,
     });
   });
 

@@ -71,6 +71,8 @@
 - [x] 5b.8 Add the next-week load check to the This week card (read, handler, hook query keyed by the current week, score tile and reasons), with tests at every layer
 - [x] 5b.9 Add the "Athlete panel contents" Settings card: a UI-free section model, the stored list of hidden sections, the panel hiding and not requesting hidden sections, with tests for the model, the card, the panel and the skipped reads; update `README.md`, both privacy documents and `CLAUDE.md`
 - [x] 5b.10 Make the panel layout follow its width (container queries on the cards); verify by rendering the built panel at 320, 420, 620 and 1000px with no horizontal overflow
+- [x] 5b.11 Add five power sections from PlanMyPeak's power analysis (peaks, daily peaks, power levels, power-duration curve, fatigue resistance): three reads with schema, API, handler, site-control and storage tests, a UI-free power model, formatters, cards and charts with tests, each section in the Settings card; update `README.md`, both privacy documents, `CLAUDE.md` and `PLANMYPEAK_INTEGRATION.md`
+- [ ] 5b.12 On staging, with a typed athlete id: confirm the power routes accept the PlanMyPeak athlete id and the five sections match the power analysis page for the same athlete and the last 90 days
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 
 ## 6. Integration checks

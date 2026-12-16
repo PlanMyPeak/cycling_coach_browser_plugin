@@ -13,3 +13,6 @@ export const QUIET_CLASS = 'text-sm text-[#4b5563]';
 export const ERROR_CLASS = 'text-sm text-[#b91c1c]';
 export const RETRY_BUTTON_CLASS =
   'mt-2 rounded-md border border-[#d6dbe4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1b2540] hover:bg-[#dfe4ed]';
+
+/** Chart series colours in drawing order, as PlanMyPeak's power analysis uses them. */
+export const SERIES_STROKES = ['#2563eb', '#7c3aed', '#d97706', '#9ca3af'];

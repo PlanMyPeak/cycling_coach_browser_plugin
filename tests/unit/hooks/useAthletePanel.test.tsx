@@ -58,6 +58,25 @@ const WELLNESS = {
   days: [{ date: '2026-12-15', restingHeartRateBpm: 46, sleepHours: 8 }],
 };
 const LOAD_CHECK = { available: false, reason: 'no_planned_next_week' };
+const EMPTY_RANGE = { start: '2026-01-01', end: '2026-03-31' };
+const PEAK_POWER = {
+  range: EMPTY_RANGE,
+  workoutsWithPower: 0,
+  allTime: [],
+  days: [],
+};
+const POWER_MODEL = {
+  range: EMPTY_RANGE,
+  workoutsWithPower: 0,
+  points: [],
+  model: null,
+};
+const FATIGUE = {
+  range: EMPTY_RANGE,
+  workoutsWithPower: 0,
+  freshPeaks: [],
+  afterWork: [],
+};
 
 type Message = { type: string; tpAthleteId?: string; athleteId?: string };
 type Responder = (message: Message) => unknown;
@@ -97,6 +116,12 @@ function linkedAthlete(message: Message): unknown {
       return { success: true, data: WELLNESS };
     case 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK':
       return { success: true, data: LOAD_CHECK };
+    case 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER':
+      return { success: true, data: PEAK_POWER };
+    case 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL':
+      return { success: true, data: POWER_MODEL };
+    case 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE':
+      return { success: true, data: FATIGUE };
     default:
       return { success: true };
   }
@@ -448,6 +473,9 @@ describe('useAthletePanel', () => {
           week: false,
           wellness: false,
           loadCheck: true,
+          peakPower: false,
+          powerModel: false,
+          fatigueResistance: false,
         }),
       { wrapper }
     );
@@ -473,6 +501,9 @@ describe('useAthletePanel', () => {
           week: false,
           wellness: false,
           loadCheck: false,
+          peakPower: false,
+          powerModel: false,
+          fatigueResistance: false,
         }),
       { wrapper }
     );
@@ -494,6 +525,119 @@ describe('useAthletePanel', () => {
     expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_WEEK');
     expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_WELLNESS');
     expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_LOAD_CHECK');
+  });
+
+  describe('power analysis reads', () => {
+    type PowerMessage = Message & {
+      start?: string;
+      end?: string;
+      today?: string;
+    };
+    const sent = (type: string): PowerMessage[] =>
+      vi
+        .mocked(chrome.runtime.sendMessage)
+        .mock.calls.map((call) => call[0] as PowerMessage)
+        .filter((message) => message.type === type);
+
+    it('should ask for the 90 days ending on the athlete own today, once the time zone is known', async () => {
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({
+          kind: 'athlete',
+          peakPower: { status: 'ready' },
+          powerModel: { status: 'ready' },
+          fatigueResistance: { status: 'ready' },
+        })
+      );
+      const state = result.current.state as { today: string };
+      const peak = sent('GET_PLANMYPEAK_ATHLETE_PEAK_POWER');
+      expect(peak).toHaveLength(1);
+      expect(peak[0]).toMatchObject({
+        athleteId: ID_ONE,
+        end: state.today,
+        today: state.today,
+      });
+      expect(
+        (Date.parse(`${peak[0].end}T00:00:00Z`) -
+          Date.parse(`${peak[0].start}T00:00:00Z`)) /
+          86400000
+      ).toBe(89);
+      for (const type of [
+        'GET_PLANMYPEAK_ATHLETE_POWER_MODEL',
+        'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE',
+      ]) {
+        expect(sent(type)).toHaveLength(1);
+        expect(sent(type)[0]).toMatchObject({
+          athleteId: ID_ONE,
+          start: peak[0].start,
+          end: peak[0].end,
+        });
+      }
+    });
+
+    it('should still ask when the athlete record cannot be read', async () => {
+      respondWith((message) =>
+        message.type === 'GET_PLANMYPEAK_ATHLETE_PROFILE'
+          ? { success: false, error: { message: 'boom' } }
+          : linkedAthlete(message)
+      );
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({
+          kind: 'athlete',
+          powerModel: { status: 'ready' },
+        })
+      );
+    });
+
+    it('should fail one power section without touching the others', async () => {
+      respondWith((message) =>
+        message.type === 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE'
+          ? { success: false, error: { message: 'boom', status: 502 } }
+          : linkedAthlete(message)
+      );
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({
+          kind: 'athlete',
+          trainingLoad: { status: 'ready' },
+          peakPower: { status: 'ready' },
+          fatigueResistance: { status: 'error' },
+        })
+      );
+    });
+
+    it('should not request the power reads the coach has hidden', async () => {
+      const { result } = renderHook(
+        () =>
+          useAthletePanel(7, {
+            trainingLoad: true,
+            week: true,
+            wellness: true,
+            loadCheck: true,
+            peakPower: false,
+            powerModel: true,
+            fatigueResistance: false,
+          }),
+        { wrapper }
+      );
+
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({
+          kind: 'athlete',
+          powerModel: { status: 'ready' },
+        })
+      );
+      expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_PEAK_POWER');
+      expect(sentTypes()).not.toContain(
+        'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE'
+      );
+    });
   });
 
   it('should keep the name the lookup gave a linked athlete', async () => {

@@ -28,7 +28,7 @@ describe('AthletePanelSectionsCard', () => {
 
     await waitFor(() => expect(box(/fitness/i)).toBeEnabled());
     const boxes = screen.getAllByRole('checkbox');
-    expect(boxes).toHaveLength(6);
+    expect(boxes).toHaveLength(11);
     for (const entry of boxes) {
       expect(entry).toBeChecked();
     }
@@ -40,7 +40,7 @@ describe('AthletePanelSectionsCard', () => {
 
     fireEvent.click(box(/resting hr/i));
     await waitFor(() => expect(box(/resting hr/i)).not.toBeChecked());
-    fireEvent.click(box(/fatigue/i));
+    fireEvent.click(box(/fatigue \(atl\)/i));
 
     await waitFor(() =>
       expect(chrome.storage.local.set).toHaveBeenLastCalledWith({

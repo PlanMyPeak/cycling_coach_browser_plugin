@@ -855,7 +855,9 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - `src/background/athletePanel/handlers.ts` — the reads
   (`RESOLVE_PLANMYPEAK_ATHLETE`, `GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD`,
   `GET_PLANMYPEAK_ATHLETE_WEEK`, `GET_PLANMYPEAK_ATHLETE_PROFILE`,
-  `GET_PLANMYPEAK_ATHLETE_WELLNESS`, `GET_PLANMYPEAK_ATHLETE_LOAD_CHECK`)
+  `GET_PLANMYPEAK_ATHLETE_WELLNESS`, `GET_PLANMYPEAK_ATHLETE_LOAD_CHECK`,
+  `GET_PLANMYPEAK_ATHLETE_PEAK_POWER`, `GET_PLANMYPEAK_ATHLETE_POWER_MODEL`,
+  `GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE`)
   and their health event
 - `src/utils/athletePanelModel.ts`, `src/sidepanel/format.ts` — the UI-free
   rules and rounding behind every number the panel shows
@@ -951,6 +953,19 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   resting-HR average, compliance and every rounding rule live in
   `athletePanelModel.ts` and `format.ts`. A component that computes or rounds
   on its own will drift from the dashboard; change the model instead.
+- **Power sections read a second service and must not sign the coach out.**
+  Peaks, daily peaks, power levels, the power-duration curve and fatigue
+  resistance come from PlanMyPeak's power analysis, served on the app origin
+  under `PLANMYPEAK_PERFORMANCE_API_PATH` (spelled in that constant only).
+  `performanceRequest` in `src/background/api/planMyPeak.ts` sends them with
+  the stored session but, unlike `makeApiRequest`, never removes it on a 401:
+  that failure belongs to the section. Three reads feed five sections, each
+  gated on the OR of its sections. Their rules (the 90-day range, trends,
+  shares of the best ever, level rows, "nothing to compare") live in
+  `src/utils/athletePowerModel.ts`; the fatigue rating is shown as PlanMyPeak
+  sent it and is never worked out here. Charts are inline SVG in
+  `src/sidepanel/PowerCharts.tsx`, placed by shares of the plot so they follow
+  the panel's width.
 - **Projections never reach the panel.** The background drops projected days
   from the training-load answer, so a forecast cannot be shown as a
   measurement.

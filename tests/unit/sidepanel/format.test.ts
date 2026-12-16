@@ -8,6 +8,12 @@ import {
   formatSignedWhole,
   formatSleep,
   formatWhole,
+  formatDay,
+  formatEffortDuration,
+  formatShare,
+  formatShareOneDecimal,
+  formatWatts,
+  formatWeekday,
 } from '@/sidepanel/format';
 
 describe('side panel formatting', () => {
@@ -56,5 +62,41 @@ describe('side panel formatting', () => {
     expect(format(null)).toBe('—');
     expect(format(undefined)).toBe('—');
     expect(format(Number.NaN)).toBe('—');
+  });
+
+  describe('power formats', () => {
+    it('should state watts whole with the unit', () => {
+      expect(formatWatts(183.4)).toBe('183 W');
+      expect(formatWatts(1010.6)).toBe('1,011 W');
+      expect(formatWatts(null)).toBe('—');
+    });
+
+    it('should state an effort to the second, leaving out empty parts', () => {
+      expect(formatEffortDuration(5)).toBe('5 s');
+      expect(formatEffortDuration(60)).toBe('1 min');
+      expect(formatEffortDuration(150)).toBe('2 min 30 s');
+      expect(formatEffortDuration(1200)).toBe('20 min');
+      expect(formatEffortDuration(3600)).toBe('1 h');
+      expect(formatEffortDuration(3720)).toBe('1 h 2 min');
+      expect(formatEffortDuration(0)).toBe('0 s');
+      expect(formatEffortDuration(-1)).toBe('—');
+      expect(formatEffortDuration(undefined)).toBe('—');
+    });
+
+    it('should state a share as a percentage', () => {
+      expect(formatShare(0.904)).toBe('90%');
+      expect(formatShare(null)).toBe('—');
+      expect(formatShareOneDecimal(0.925)).toBe('92.5%');
+      expect(formatShareOneDecimal(-0.075)).toBe('−7.5%');
+      expect(formatShareOneDecimal(-0.0001)).toBe('0.0%');
+      expect(formatShareOneDecimal(undefined)).toBe('—');
+    });
+
+    it('should state calendar days without shifting them by time zone', () => {
+      expect(formatDay('2026-11-02')).toBe('2 Nov 2026');
+      expect(formatWeekday('2026-11-02')).toBe('Mon 2 Nov');
+      expect(formatDay('not a day')).toBe('—');
+      expect(formatWeekday(null)).toBe('—');
+    });
   });
 });

@@ -19,7 +19,10 @@
  */
 
 import {
+  fetchPlanMyPeakAthleteFatigueResistance,
   fetchPlanMyPeakAthleteLoadCheck,
+  fetchPlanMyPeakAthletePeakPower,
+  fetchPlanMyPeakAthletePowerModel,
   fetchPlanMyPeakAthleteProfile,
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
@@ -28,13 +31,19 @@ import {
 } from '@/background/api/planMyPeak';
 import type {
   PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteFatigueResistance,
   PlanMyPeakAthleteLoadCheck,
+  PlanMyPeakAthletePeakPower,
+  PlanMyPeakAthletePowerModel,
   PlanMyPeakAthleteProfile,
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeeks,
   PlanMyPeakAthleteWellness,
 } from '@/schemas/planMyPeakAthlete.schema';
-import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
+import {
+  isDateKey,
+  isPlanMyPeakAthleteId,
+} from '@/schemas/planMyPeakAthlete.schema';
 import { getAthleteLookupOverride } from '@/services/athleteLookupOverride';
 import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
 import { captureTelemetry } from '@/services/telemetryService';
@@ -228,5 +237,86 @@ export async function handleGetPlanMyPeakAthleteLoadCheck(
     message.isoWeek
   );
   reportReadFailure('load_check', result);
+  return result;
+}
+
+/** The range of a power analysis read, or null when it is not one. */
+function readRange(message: {
+  start: unknown;
+  end: unknown;
+}): { start: string; end: string } | null {
+  const { start, end } = message;
+  return isDateKey(start) && isDateKey(end) && start <= end
+    ? { start, end }
+    : null;
+}
+
+export async function handleGetPlanMyPeakAthletePeakPower(
+  message: { athleteId: unknown; start: unknown; end: unknown; today: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthletePeakPower>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+  const range = readRange(message);
+  if (!range || !isDateKey(message.today)) {
+    return refused('Invalid dates');
+  }
+
+  const result = await fetchPlanMyPeakAthletePeakPower(
+    message.athleteId,
+    range,
+    message.today
+  );
+  reportReadFailure('peak_power', result);
+  return result;
+}
+
+export async function handleGetPlanMyPeakAthletePowerModel(
+  message: { athleteId: unknown; start: unknown; end: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthletePowerModel>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+  const range = readRange(message);
+  if (!range) {
+    return refused('Invalid dates');
+  }
+
+  const result = await fetchPlanMyPeakAthletePowerModel(
+    message.athleteId,
+    range
+  );
+  reportReadFailure('power_model', result);
+  return result;
+}
+
+export async function handleGetPlanMyPeakAthleteFatigueResistance(
+  message: { athleteId: unknown; start: unknown; end: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthleteFatigueResistance>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+  const range = readRange(message);
+  if (!range) {
+    return refused('Invalid dates');
+  }
+
+  const result = await fetchPlanMyPeakAthleteFatigueResistance(
+    message.athleteId,
+    range
+  );
+  reportReadFailure('fatigue_resistance', result);
   return result;
 }

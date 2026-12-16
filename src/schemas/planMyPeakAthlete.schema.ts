@@ -220,3 +220,166 @@ export type PlanMyPeakLoadCheckSuppressedReason =
 export type PlanMyPeakAthleteLoadCheck =
   | { available: true; score: number; headline: string | null }
   | { available: false; reason: PlanMyPeakLoadCheckSuppressedReason };
+
+/**
+ * Power analysis reads. PlanMyPeak's power analysis is served beside the main
+ * API on the same origin; only the fields the panel draws are read.
+ */
+
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether a value is a calendar day spelled `YYYY-MM-DD`. */
+export function isDateKey(value: unknown): value is string {
+  return typeof value === 'string' && DATE_KEY_PATTERN.test(value);
+}
+
+const DateKeySchema = z.string().regex(DATE_KEY_PATTERN);
+const DateRangeSchema = z.object({ start: DateKeySchema, end: DateKeySchema });
+const RideCountSchema = z.number().int().nonnegative();
+const PeakSchema = z.object({
+  durationSeconds: z.number().positive(),
+  watts: z.number().nullable(),
+});
+
+/** An inclusive range of calendar days. */
+export interface PlanMyPeakDateRange {
+  start: string;
+  end: string;
+}
+
+/** Peak power over a range: per-day bests and the best ever. */
+export const PlanMyPeakPeakPowerResponseSchema = z.object({
+  range: DateRangeSchema,
+  workoutsWithPower: RideCountSchema,
+  recentBests: z.object({
+    allTime: z.object({ peaks: z.array(PeakSchema) }),
+  }),
+  days: z.array(
+    z.object({
+      date: DateKeySchema,
+      values: z.record(z.string(), z.number().nullable()),
+    })
+  ),
+});
+
+export interface PlanMyPeakAthletePeakPower {
+  range: PlanMyPeakDateRange;
+  /** Completed cycling rides with power in the range. */
+  workoutsWithPower: number;
+  /** Best power ever per duration. */
+  allTime: { durationSeconds: number; watts: number | null }[];
+  /**
+   * One entry per day with a ride: best power per duration under
+   * `power<seconds>` and best normalized power under `normalized<seconds>`.
+   */
+  days: { date: string; values: Record<string, number | null> }[];
+}
+
+export const PLANMYPEAK_POWER_LEVEL_KEYS = [
+  'neuromuscular',
+  'anaerobicPower',
+  'anaerobicCapacity',
+  'aboveThreshold',
+  'threshold',
+  'subThreshold',
+  'tempo',
+  'endurance',
+  'recovery',
+] as const;
+
+export type PlanMyPeakPowerLevelKey =
+  (typeof PLANMYPEAK_POWER_LEVEL_KEYS)[number];
+
+const PowerLevelSchema = z.object({
+  key: z.enum(PLANMYPEAK_POWER_LEVEL_KEYS),
+  minPower: z.number().nullable(),
+  maxPower: z.number().nullable(),
+  minDurationSeconds: z.number().nullable(),
+  maxDurationSeconds: z.number().nullable(),
+});
+
+export type PlanMyPeakPowerLevel = z.infer<typeof PowerLevelSchema>;
+
+/** The power-duration model of a range and the curve it was fitted to. */
+export const PlanMyPeakPowerModelResponseSchema = z.object({
+  range: DateRangeSchema,
+  workoutsWithPower: RideCountSchema,
+  points: z.array(
+    z.object({ durationSeconds: z.number().positive(), watts: z.number() })
+  ),
+  model: z
+    .object({
+      parameters: z.object({ ftp: z.number() }),
+      maxPower: z.number(),
+      levels: z.array(PowerLevelSchema),
+      curve: z.array(
+        z.object({ durationSeconds: z.number().positive(), power: z.number() })
+      ),
+    })
+    .nullable(),
+});
+
+export interface PlanMyPeakAthletePowerModel {
+  range: PlanMyPeakDateRange;
+  workoutsWithPower: number;
+  /** Best power per duration (mean-maximal power). */
+  points: { durationSeconds: number; watts: number }[];
+  /** Null when the range's riding cannot support a model. */
+  model: {
+    ftp: number;
+    maxPower: number;
+    /** Highest level first, as PlanMyPeak sends them. */
+    levels: PlanMyPeakPowerLevel[];
+    curve: { durationSeconds: number; watts: number }[];
+  } | null;
+}
+
+export const PLANMYPEAK_FATIGUE_RATINGS = [
+  'good',
+  'average',
+  'poor',
+  'bad',
+] as const;
+
+export type PlanMyPeakFatigueRating =
+  (typeof PLANMYPEAK_FATIGUE_RATINGS)[number];
+
+/** Power after work done within a ride, against fresh power. */
+export const PlanMyPeakFatigueResistanceResponseSchema = z.object({
+  range: DateRangeSchema,
+  workoutsWithPower: RideCountSchema,
+  fresh: z.object({ peaks: z.array(PeakSchema) }),
+  afterWork: z.array(
+    z.object({
+      thresholdKj: z.number().positive(),
+      workoutsPastThreshold: RideCountSchema,
+      peaks: z.array(
+        PeakSchema.extend({
+          decline: z.number().nullable(),
+          rating: z.enum(PLANMYPEAK_FATIGUE_RATINGS).nullable(),
+        })
+      ),
+    })
+  ),
+});
+
+export interface PlanMyPeakFatigueAfterWork {
+  /** Work done in a ride before the efforts counted, kJ. */
+  thresholdKj: number;
+  workoutsPastThreshold: number;
+  peaks: {
+    durationSeconds: number;
+    watts: number | null;
+    /** Post-work peak / fresh peak - 1 (-0.1 is a 10% loss). */
+    decline: number | null;
+    /** PlanMyPeak's own rating; never worked out in the extension. */
+    rating: PlanMyPeakFatigueRating | null;
+  }[];
+}
+
+export interface PlanMyPeakAthleteFatigueResistance {
+  range: PlanMyPeakDateRange;
+  workoutsWithPower: number;
+  freshPeaks: { durationSeconds: number; watts: number | null }[];
+  afterWork: PlanMyPeakFatigueAfterWork[];
+}

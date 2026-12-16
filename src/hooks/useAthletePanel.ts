@@ -36,7 +36,10 @@ import { usePlanMyPeakEnvironment } from '@/hooks/usePlanMyPeakEnvironment';
 import { useTabAthlete } from '@/hooks/useTabAthlete';
 import type {
   PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteFatigueResistance,
   PlanMyPeakAthleteLoadCheck,
+  PlanMyPeakAthletePeakPower,
+  PlanMyPeakAthletePowerModel,
   PlanMyPeakAthleteProfile,
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeeks,
@@ -44,7 +47,10 @@ import type {
 } from '@/schemas/planMyPeakAthlete.schema';
 import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import type {
+  GetPlanMyPeakAthleteFatigueResistanceMessage,
   GetPlanMyPeakAthleteLoadCheckMessage,
+  GetPlanMyPeakAthletePeakPowerMessage,
+  GetPlanMyPeakAthletePowerModelMessage,
   GetPlanMyPeakAthleteProfileMessage,
   GetPlanMyPeakAthleteTrainingLoadMessage,
   GetPlanMyPeakAthleteWellnessMessage,
@@ -54,6 +60,7 @@ import type {
 import type { ApiResponse } from '@/types/api.types';
 import { accountMatchBlocksImport } from '@/utils/accountMatch';
 import { localToday } from '@/utils/athletePanelModel';
+import { POWER_ANALYSIS_DAYS, trailingRange } from '@/utils/athletePowerModel';
 import {
   ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
   type PlanMyPeakEnvironment,
@@ -95,6 +102,11 @@ export type AthletePanelState =
       week: AthletePanelSection<PlanMyPeakAthleteWeeks>;
       wellness: AthletePanelSection<PlanMyPeakAthleteWellness>;
       loadCheck: AthletePanelSection<PlanMyPeakAthleteLoadCheck>;
+      /** Peak power over the last 90 days of the athlete's calendar. */
+      peakPower: AthletePanelSection<PlanMyPeakAthletePeakPower>;
+      /** The power-duration model of the same 90 days, with its levels. */
+      powerModel: AthletePanelSection<PlanMyPeakAthletePowerModel>;
+      fatigueResistance: AthletePanelSection<PlanMyPeakAthleteFatigueResistance>;
     };
 
 export interface UseAthletePanelResult {
@@ -161,6 +173,9 @@ export interface AthletePanelReads {
   week: boolean;
   wellness: boolean;
   loadCheck: boolean;
+  peakPower: boolean;
+  powerModel: boolean;
+  fatigueResistance: boolean;
 }
 
 const ALL_READS: AthletePanelReads = {
@@ -168,6 +183,9 @@ const ALL_READS: AthletePanelReads = {
   week: true,
   wellness: true,
   loadCheck: true,
+  peakPower: true,
+  powerModel: true,
+  fatigueResistance: true,
 };
 
 export function useAthletePanel(
@@ -339,12 +357,79 @@ export function useAthletePanel(
 
   const [now, setNow] = useState(() => new Date());
   const today = localToday(now, profile.data?.timeZone ?? null);
+
+  // The power sections cover the 90 days ending on the athlete's own today.
+  // They wait until the athlete's time zone is known, or known to be
+  // unavailable, so a heavy read is not sent for one day and again for the
+  // next. The range is part of each key, so a new day is a new read.
+  const powerRange = trailingRange(today, POWER_ANALYSIS_DAYS);
+  const powerReady =
+    athleteId !== null && (profile.data !== undefined || profile.isError);
+  const powerKey = [powerRange.start, powerRange.end] as const;
+
+  const peakPower = useQuery<PlanMyPeakAthletePeakPower, Error>({
+    queryKey: [...lookupKey, athleteId, 'peakPower', ...powerKey],
+    queryFn: () =>
+      panelRead<
+        GetPlanMyPeakAthletePeakPowerMessage,
+        PlanMyPeakAthletePeakPower
+      >({
+        type: 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER',
+        athleteId: athleteId as string,
+        ...powerRange,
+        today,
+      }),
+    enabled: powerReady && reads.peakPower,
+    retry: false,
+    staleTime: PANEL_STALE_MS,
+    refetchOnMount: true,
+  });
+
+  const powerModel = useQuery<PlanMyPeakAthletePowerModel, Error>({
+    queryKey: [...lookupKey, athleteId, 'powerModel', ...powerKey],
+    queryFn: () =>
+      panelRead<
+        GetPlanMyPeakAthletePowerModelMessage,
+        PlanMyPeakAthletePowerModel
+      >({
+        type: 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL',
+        athleteId: athleteId as string,
+        ...powerRange,
+      }),
+    enabled: powerReady && reads.powerModel,
+    retry: false,
+    staleTime: PANEL_STALE_MS,
+    refetchOnMount: true,
+  });
+
+  const fatigueResistance = useQuery<PlanMyPeakAthleteFatigueResistance, Error>(
+    {
+      queryKey: [...lookupKey, athleteId, 'fatigueResistance', ...powerKey],
+      queryFn: () =>
+        panelRead<
+          GetPlanMyPeakAthleteFatigueResistanceMessage,
+          PlanMyPeakAthleteFatigueResistance
+        >({
+          type: 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE',
+          athleteId: athleteId as string,
+          ...powerRange,
+        }),
+      enabled: powerReady && reads.fatigueResistance,
+      retry: false,
+      staleTime: PANEL_STALE_MS,
+      refetchOnMount: true,
+    }
+  );
+
   const sections = {
     today,
     trainingLoad: section(trainingLoad),
     week: section(week),
     wellness: section(wellness),
     loadCheck: section(loadCheck),
+    peakPower: section(peakPower),
+    powerModel: section(powerModel),
+    fatigueResistance: section(fatigueResistance),
   };
 
   const refresh = useCallback((): void => {

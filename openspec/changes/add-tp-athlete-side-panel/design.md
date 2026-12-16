@@ -419,6 +419,47 @@ section: Fitness, Fatigue, Form, Resting HR, This week, Next week load check.
 - With every section hidden the panel keeps the athlete's name and the PlanMyPeak link
   and says that every section is hidden in Settings.
 
+### 11. Power sections from PlanMyPeak's power analysis
+
+Added on request: five more sections, each one the coach can hide.
+
+| Section              | What it shows                                                              | Read                 |
+| -------------------- | -------------------------------------------------------------------------- | -------------------- |
+| Peaks, last 90 days  | 5 s, 1, 5 and 20 min bests against the best ever                           | peak power           |
+| Daily peaks          | Each day's best by energy system, with a trend per duration in W/week      | peak power           |
+| Power levels         | The model's nine levels with power and share of FTP or duration            | power-duration model |
+| Power-duration curve | Best power per duration with the fitted model, max power and modeled FTP   | power-duration model |
+| Fatigue resistance   | 5 and 20 min power after 1,000 and 1,500 kJ against fresh, with the rating | fatigue resistance   |
+
+- **A second service on the same origin.** The power analysis is served beside the main
+  API on the app's origin and takes the same coach session, so no host permission is
+  added. Its path prefix lives in one constant.
+- **Its 401 is a section failure.** The main API's reads remove a rejected credential.
+  These do not: a second service's verdict must not sign the coach out of the first, and
+  a session that has really ended is already caught by the main reads.
+- **Three reads, five sections.** Each read is requested when either of its sections is
+  shown. All use the 90 days ending on the athlete's own today, the analysis's default
+  range and the one its levels table always uses; the panel has no range picker. The
+  reads wait until the athlete's time zone is known (or known to be unavailable), so a
+  heavy read is not sent for one day and again for the next.
+- **Only what is drawn is kept.** The background parses the fields each section draws and
+  drops the rest of each answer.
+- **Rules are ported, not re-derived.** The range rule, the least-squares trend, shares of
+  the best ever, level rows and the "nothing to compare" cases live in
+  `src/utils/athletePowerModel.ts` with tests. The fatigue rating is PlanMyPeak's own and
+  is never worked out in the extension. Zero rides past a threshold, or zero rides with
+  power, is a dash, not 0 W or "Bad".
+- **Charts.** Inline SVG placed by shares of the plot, with text and dots at fixed size, so
+  they follow the panel's width without script. The energy system picked on Daily peaks
+  is in memory only.
+- **Left out.** The analysis's other charts (new bests, weekly peaks, the fatigue curves
+  and loss chart, the model's contribution, residuals and history) and its range picker.
+- **Visible by default.** Under decision 10 a new section is shown until hidden, so every
+  panel open now sends three more reads unless the coach hides those sections.
+- **Not yet confirmed against real data.** The routes answer 401 unauthenticated on
+  staging and production; whether they take the PlanMyPeak athlete id the panel holds is
+  checked in task 5b.12. A 404 shows the section's error and no other id is tried.
+
 ## Risks / Trade-offs
 
 - **Relayed click may not count as a user gesture** → Task group 1 is a spike that proves

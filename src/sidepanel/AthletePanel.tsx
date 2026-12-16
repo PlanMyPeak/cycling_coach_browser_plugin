@@ -13,6 +13,13 @@ import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
 import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 import { LookupOverrideField } from '@/sidepanel/LookupOverrideField';
 import { MetricCards } from '@/sidepanel/MetricCards';
+import {
+  DailyPeaksCard,
+  FatigueResistanceCard,
+  PowerCurveCard,
+  PowerLevelsCard,
+  RangePeaksCard,
+} from '@/sidepanel/PowerCards';
 import { ThisWeekCard } from '@/sidepanel/ThisWeekCard';
 
 interface AthletePanelProps {
@@ -140,6 +147,10 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
     week: sections.isLoaded && show.thisWeek,
     wellness: sections.isLoaded && show.restingHr,
     loadCheck: sections.isLoaded && show.loadCheck,
+    // One read feeds both peak sections, and one both model sections.
+    peakPower: sections.isLoaded && (show.rangePeaks || show.dailyPeaks),
+    powerModel: sections.isLoaded && (show.powerLevels || show.powerCurve),
+    fatigueResistance: sections.isLoaded && show.fatigueResistance,
   });
   const override = useAthleteLookupOverride(tabAthlete, environment);
   const appUrl = usePlanMyPeakAppUrl(environment);
@@ -212,6 +223,22 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
               section={state.week}
               loadCheck={show.loadCheck ? state.loadCheck : null}
             />
+          )}
+
+          {sections.isLoaded && show.rangePeaks && (
+            <RangePeaksCard section={state.peakPower} />
+          )}
+          {sections.isLoaded && show.dailyPeaks && (
+            <DailyPeaksCard section={state.peakPower} />
+          )}
+          {sections.isLoaded && show.powerLevels && (
+            <PowerLevelsCard section={state.powerModel} />
+          )}
+          {sections.isLoaded && show.powerCurve && (
+            <PowerCurveCard section={state.powerModel} />
+          )}
+          {sections.isLoaded && show.fatigueResistance && (
+            <FatigueResistanceCard section={state.fatigueResistance} />
           )}
 
           {nothingShown && (

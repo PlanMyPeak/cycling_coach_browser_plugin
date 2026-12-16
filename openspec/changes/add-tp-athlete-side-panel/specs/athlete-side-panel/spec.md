@@ -233,10 +233,49 @@ A failure to load one section SHALL NOT hide the athlete's name or the other sec
 - **WHEN** the weekly summary request fails and training load succeeds
 - **THEN** training load is shown and the week section shows an error with a retry
 
+### Requirement: Cycling power is shown as in PlanMyPeak's power analysis
+
+The panel SHALL show, for the 90 days ending on the athlete's own today, the athlete's
+peaks against the best ever, daily peaks by energy system with a trend per duration, the
+power levels of the power-duration model, the power-duration curve with the fitted model,
+and fatigue resistance with PlanMyPeak's rating. Each SHALL be a section the coach can
+hide. A failure of one SHALL NOT hide the others or sign the coach out.
+
+#### Scenario: Peak against the best ever
+
+- **WHEN** the range's best 5 s power is 900 W and the best ever is 1,000 W
+- **THEN** the 5 s peak shows 900 W, "90% of best ever · 1,000 W" and the day it was set
+
+#### Scenario: Daily peaks by energy system
+
+- **WHEN** the coach picks an energy system
+- **THEN** each of its durations shows its day bests and its trend in watts per week, with a dash where fewer than two days have a value
+
+#### Scenario: No model
+
+- **WHEN** the range's riding cannot support a power-duration model
+- **THEN** the levels section says why, and the curve shows the measured power without a model
+
+#### Scenario: Nothing to compare
+
+- **WHEN** no ride in the range went past a work threshold
+- **THEN** that threshold shows a dash and "No ride past" it, not 0 W or a rating
+
+#### Scenario: The power analysis rejects the session
+
+- **WHEN** a power read is answered 401
+- **THEN** that section shows an error with a retry and the stored PlanMyPeak session is kept
+
+#### Scenario: Shared read
+
+- **WHEN** Peaks is hidden and Daily peaks is shown
+- **THEN** the peak power read is still sent once, and it is not sent when both are hidden
+
 ### Requirement: The coach chooses which sections the panel shows
 
 The extension's Settings SHALL let the coach hide and show each panel section (Fitness,
-Fatigue, Form, Resting HR, This week, Next week load check). Every section SHALL be shown
+Fatigue, Form, Resting HR, This week, Next week load check, Peaks, Daily peaks, Power
+levels, Power-duration curve, Fatigue resistance). Every section SHALL be shown
 by default. The choice SHALL apply to every athlete and SHALL be stored as section names
 only. The panel SHALL NOT request the data of a hidden section.
 

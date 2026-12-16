@@ -4,8 +4,14 @@
  * Handles authenticated requests to PlanMyPeak workout and training-plan endpoints.
  */
 
-import { getPlanMyPeakApiUrl } from '@/services/planMyPeakConfigService';
-import { PLANMYPEAK_ATHLETE_LOOKUP_PATH } from '@/utils/constants';
+import {
+  getPlanMyPeakApiUrl,
+  getPlanMyPeakAppUrl,
+} from '@/services/planMyPeakConfigService';
+import {
+  PLANMYPEAK_ATHLETE_LOOKUP_PATH,
+  PLANMYPEAK_PERFORMANCE_API_PATH,
+} from '@/utils/constants';
 import {
   startExport,
   updateExportItem,
@@ -76,6 +82,14 @@ import {
   isPlanMyPeakAthleteId,
   type PlanMyPeakAthleteResolution,
   type PlanMyPeakAthleteLoadCheck,
+  type PlanMyPeakAthleteFatigueResistance,
+  type PlanMyPeakAthletePeakPower,
+  type PlanMyPeakAthletePowerModel,
+  type PlanMyPeakDateRange,
+  PlanMyPeakFatigueResistanceResponseSchema,
+  PlanMyPeakPeakPowerResponseSchema,
+  PlanMyPeakPowerModelResponseSchema,
+  isDateKey,
   type PlanMyPeakAthleteProfile,
   type PlanMyPeakAthleteTrainingLoad,
   type PlanMyPeakAthleteWeeks,
@@ -886,36 +900,44 @@ async function apiRequest<T>(
 
     return { success: true, data: validated };
   } catch (error) {
-    const authFailure = credentialFailure(error);
-    if (authFailure) {
-      return authFailure;
-    }
+    return requestFailure(error, operationName);
+  }
+}
 
-    if (error instanceof ZodError) {
-      logger.error('[PlanMyPeak API] Response validation failed:', error);
-      const firstIssue = error.issues[0];
-      const issuePath =
-        firstIssue && firstIssue.path.length > 0
-          ? firstIssue.path.join('.')
-          : 'response';
-      const issueMessage = firstIssue?.message || 'Unknown validation error';
-      return {
-        success: false,
-        error: {
-          message: `Response validation failed (${issuePath}: ${issueMessage})`,
-          code: 'VALIDATION_ERROR',
-        },
-      };
-    }
+/** The `ApiResponse` failure for anything thrown while making a request. */
+function requestFailure(
+  error: unknown,
+  operationName: string
+): { success: false; error: ApiError } {
+  const authFailure = credentialFailure(error);
+  if (authFailure) {
+    return authFailure;
+  }
 
-    logger.error(`[PlanMyPeak API] ${operationName} failed:`, error);
+  if (error instanceof ZodError) {
+    logger.error('[PlanMyPeak API] Response validation failed:', error);
+    const firstIssue = error.issues[0];
+    const issuePath =
+      firstIssue && firstIssue.path.length > 0
+        ? firstIssue.path.join('.')
+        : 'response';
+    const issueMessage = firstIssue?.message || 'Unknown validation error';
     return {
       success: false,
       error: {
-        message: error instanceof Error ? error.message : 'Unknown error',
+        message: `Response validation failed (${issuePath}: ${issueMessage})`,
+        code: 'VALIDATION_ERROR',
       },
     };
   }
+
+  logger.error(`[PlanMyPeak API] ${operationName} failed:`, error);
+  return {
+    success: false,
+    error: {
+      message: error instanceof Error ? error.message : 'Unknown error',
+    },
+  };
 }
 
 /**
@@ -2126,3 +2148,180 @@ export async function exportWorkoutsToPlanMyPeakLibrary(
 /**
  * Create a training plan template.
  */
+
+/**
+ * One `GET` to PlanMyPeak's power analysis, which is served beside the main
+ * API on the app's origin.
+ *
+ * Passive like the other panel reads, and one step further: a rejection here
+ * is only this section's failure. It does not remove the stored credential,
+ * because this is a second service and its verdict on a session must not
+ * sign the coach out of the first; the main API's reads already do that for a
+ * session that has really ended.
+ */
+async function performanceRequest<T>(
+  path: string,
+  schema: z.ZodSchema<T>,
+  operationName: string
+): Promise<ApiResponse<T>> {
+  try {
+    logger.debug(`[PlanMyPeak API] ${operationName}`);
+
+    const credential = await resolveCredential();
+    if (!credential.usable || credential.token === null) {
+      throw new Error('NO_TOKEN');
+    }
+
+    const appUrl = await getPlanMyPeakAppUrl();
+    const response = await fetch(
+      `${appUrl}${PLANMYPEAK_PERFORMANCE_API_PATH}${path}`,
+      {
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${credential.token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      return await responseFailure(response);
+    }
+
+    return { success: true, data: schema.parse(await response.json()) };
+  } catch (error) {
+    return requestFailure(error, operationName);
+  }
+}
+
+function isDateRange(range: PlanMyPeakDateRange): boolean {
+  return (
+    isDateKey(range.start) && isDateKey(range.end) && range.start <= range.end
+  );
+}
+
+function rangeQuery(range: PlanMyPeakDateRange): string {
+  return `start=${range.start}&end=${range.end}`;
+}
+
+/**
+ * The athlete's peak cycling power over a range: the best of each day with a
+ * ride, and the best ever to compare with.
+ */
+export async function fetchPlanMyPeakAthletePeakPower(
+  athleteId: string,
+  range: PlanMyPeakDateRange,
+  today: string
+): Promise<ApiResponse<PlanMyPeakAthletePeakPower>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!isDateRange(range) || !isDateKey(today)) {
+    return invalidRequest('Invalid dates');
+  }
+
+  const result = await performanceRequest(
+    `/athletes/${athleteId}/performance?${rangeQuery(range)}&today=${today}`,
+    PlanMyPeakPeakPowerResponseSchema,
+    'Fetching PlanMyPeak athlete peak power'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  return {
+    success: true,
+    data: {
+      range: result.data.range,
+      workoutsWithPower: result.data.workoutsWithPower,
+      allTime: result.data.recentBests.allTime.peaks,
+      days: [...result.data.days].sort((a, b) => a.date.localeCompare(b.date)),
+    },
+  };
+}
+
+/**
+ * The athlete's cycling power-duration model over a range, with its power
+ * levels and the best power per duration it was fitted to.
+ */
+export async function fetchPlanMyPeakAthletePowerModel(
+  athleteId: string,
+  range: PlanMyPeakDateRange
+): Promise<ApiResponse<PlanMyPeakAthletePowerModel>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!isDateRange(range)) {
+    return invalidRequest('Invalid dates');
+  }
+
+  const result = await performanceRequest(
+    `/athletes/${athleteId}/power-duration-model?${rangeQuery(range)}`,
+    PlanMyPeakPowerModelResponseSchema,
+    'Fetching PlanMyPeak athlete power model'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  const byDuration = <P extends { durationSeconds: number }>(
+    a: P,
+    b: P
+  ): number => a.durationSeconds - b.durationSeconds;
+  const { model } = result.data;
+  return {
+    success: true,
+    data: {
+      range: result.data.range,
+      workoutsWithPower: result.data.workoutsWithPower,
+      points: [...result.data.points].sort(byDuration),
+      model: model && {
+        ftp: model.parameters.ftp,
+        maxPower: model.maxPower,
+        levels: model.levels,
+        curve: model.curve
+          .map((point) => ({
+            durationSeconds: point.durationSeconds,
+            watts: point.power,
+          }))
+          .sort(byDuration),
+      },
+    },
+  };
+}
+
+/**
+ * How much of the athlete's fresh cycling power is left after work done
+ * within a ride, with PlanMyPeak's rating of the loss.
+ */
+export async function fetchPlanMyPeakAthleteFatigueResistance(
+  athleteId: string,
+  range: PlanMyPeakDateRange
+): Promise<ApiResponse<PlanMyPeakAthleteFatigueResistance>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!isDateRange(range)) {
+    return invalidRequest('Invalid dates');
+  }
+
+  const result = await performanceRequest(
+    `/athletes/${athleteId}/fatigue-resistance?${rangeQuery(range)}`,
+    PlanMyPeakFatigueResistanceResponseSchema,
+    'Fetching PlanMyPeak athlete fatigue resistance'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  return {
+    success: true,
+    data: {
+      range: result.data.range,
+      workoutsWithPower: result.data.workoutsWithPower,
+      freshPeaks: result.data.fresh.peaks,
+      afterWork: [...result.data.afterWork].sort(
+        (a, b) => a.thresholdKj - b.thresholdKj
+      ),
+    },
+  };
+}

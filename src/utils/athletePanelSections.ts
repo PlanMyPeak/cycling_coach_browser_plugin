@@ -13,6 +13,11 @@ export const ATHLETE_PANEL_SECTIONS = [
   'restingHr',
   'thisWeek',
   'loadCheck',
+  'rangePeaks',
+  'dailyPeaks',
+  'powerLevels',
+  'powerCurve',
+  'fatigueResistance',
 ] as const;
 
 export type AthletePanelSectionKey = (typeof ATHLETE_PANEL_SECTIONS)[number];
@@ -32,6 +37,11 @@ export const ATHLETE_PANEL_SECTION_LABELS: Record<
   restingHr: 'Resting HR 7D',
   thisWeek: 'This week',
   loadCheck: 'Next week load check',
+  rangePeaks: 'Peaks, last 90 days',
+  dailyPeaks: 'Daily peaks',
+  powerLevels: 'Power levels',
+  powerCurve: 'Power-duration curve',
+  fatigueResistance: 'Fatigue resistance',
 };
 
 /** The load check is drawn inside the This week card and needs its week. */

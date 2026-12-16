@@ -595,6 +595,33 @@ export interface GetPlanMyPeakAthleteLoadCheckMessage {
   isoWeek: string;
 }
 
+/** Extension pages only: the athlete's peak cycling power over a range. */
+export interface GetPlanMyPeakAthletePeakPowerMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER';
+  athleteId: string;
+  /** First and last day of the range, `YYYY-MM-DD`. */
+  start: string;
+  end: string;
+  /** The athlete's current day, `YYYY-MM-DD`. */
+  today: string;
+}
+
+/** Extension pages only: the athlete's power-duration model and levels. */
+export interface GetPlanMyPeakAthletePowerModelMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL';
+  athleteId: string;
+  start: string;
+  end: string;
+}
+
+/** Extension pages only: the athlete's power after work, against fresh. */
+export interface GetPlanMyPeakAthleteFatigueResistanceMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE';
+  athleteId: string;
+  start: string;
+  end: string;
+}
+
 export interface ReportUiErrorMessage {
   type: 'REPORT_UI_ERROR';
   surface: UiErrorSurface;
@@ -679,6 +706,9 @@ export type RuntimeMessage =
   | GetPlanMyPeakAthleteProfileMessage
   | GetPlanMyPeakAthleteWellnessMessage
   | GetPlanMyPeakAthleteLoadCheckMessage
+  | GetPlanMyPeakAthletePeakPowerMessage
+  | GetPlanMyPeakAthletePowerModelMessage
+  | GetPlanMyPeakAthleteFatigueResistanceMessage
   | SiteControlRequestMessage;
 
 export interface FindIntervalsPlanFolderByNameResponse {

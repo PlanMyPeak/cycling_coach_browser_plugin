@@ -93,6 +93,14 @@ tabs. It is read-only.
   percentage, then distance, work, 28-day compliance and the 4-week average
 - the next week load check: a score out of 100 for next week's planned load
   against recent training, or why there is no score yet
+- cycling power over the last 90 days, from PlanMyPeak's power analysis:
+  - the 5 s, 1 min, 5 min and 20 min peaks against the athlete's best ever
+  - daily peaks by energy system (sprint, anaerobic, VO2max, threshold,
+    endurance), each duration with its trend in watts per week
+  - the power levels of the power-duration model, with modeled FTP
+  - the power-duration curve with the fitted model
+  - fatigue resistance: 5 and 20 minute power after 1,000 and 1,500 kJ of
+    work in a ride against fresh power, with PlanMyPeak's rating
 - an **Open in PlanMyPeak** link to the athlete's page
 
 **How to open it** (on a TrainingPeaks tab; it never opens by itself)
@@ -122,8 +130,8 @@ the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.
   athlete is never looked up against production PlanMyPeak.
 
 Choose what the panel shows in Settings under **Athlete panel contents**:
-Fitness, Fatigue, Form, Resting HR, This week and the next week load check
-can each be hidden. The choice applies to every athlete, an open panel
+Fitness, Fatigue, Form, Resting HR, This week, the next week load check and
+each of the five power sections can be hidden. The choice applies to every athlete, an open panel
 follows it at once, and a hidden section is not requested from PlanMyPeak.
 
 The button on the TrainingPeaks page contains no athlete data. Hide it with

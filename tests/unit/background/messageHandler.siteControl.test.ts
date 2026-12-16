@@ -191,6 +191,9 @@ describe('messageHandler site-control routing', () => {
         'GET_PLANMYPEAK_ATHLETE_PROFILE',
         'GET_PLANMYPEAK_ATHLETE_WELLNESS',
         'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK',
+        'GET_PLANMYPEAK_ATHLETE_PEAK_POWER',
+        'GET_PLANMYPEAK_ATHLETE_POWER_MODEL',
+        'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE',
         'OPEN_ATHLETE_PANEL',
       ]) {
         const response = await send(
@@ -419,6 +422,9 @@ describe('messageHandler site-control routing', () => {
         'GET_PLANMYPEAK_ATHLETE_PROFILE',
         'GET_PLANMYPEAK_ATHLETE_WELLNESS',
         'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK',
+        'GET_PLANMYPEAK_ATHLETE_PEAK_POWER',
+        'GET_PLANMYPEAK_ATHLETE_POWER_MODEL',
+        'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE',
         'OPEN_ATHLETE_PANEL',
       ]) {
         expect(data.supports).not.toContain(type);

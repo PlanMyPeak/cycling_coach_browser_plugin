@@ -587,7 +587,7 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 ## Athlete Side Panel Reads
 
 The athlete side panel (an extension page shown beside TrainingPeaks) reads
-six PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
+nine PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
 All are `GET` requests sent by the background worker with the signed-in
 coach's stored session; the panel never writes. They are served to the
 extension's own pages only and are **not** site-control request types, so a
@@ -661,6 +661,42 @@ GET /api/backend/athletes/{athleteId}/weeks/{isoWeek}/absorption
   (`insufficient_chronic_history`, `no_planned_next_week`, anything else).
 
 The figures, rounding and wording match the athlete dashboard in PlanMyPeak.
+
+### Power analysis
+
+PlanMyPeak serves its power analysis on the app's own origin under
+`/performance/api`, beside the main API, and accepts the same coach session.
+The panel reads three of its routes for the 90 days ending on the athlete's
+own today (`start` and `end` as `YYYY-MM-DD`, the last 90 days including
+today):
+
+```http
+GET {app}/performance/api/athletes/{athleteId}/performance?start=…&end=…&today=…
+GET {app}/performance/api/athletes/{athleteId}/power-duration-model?start=…&end=…
+GET {app}/performance/api/athletes/{athleteId}/fatigue-resistance?start=…&end=…
+```
+
+- **Peak power** feeds two sections. The panel reads `range`,
+  `workoutsWithPower`, `recentBests.allTime.peaks[]` (`durationSeconds`,
+  `watts`) and `days[]` (`date`, `values`, where `power<seconds>` is the day's
+  best power over that duration and `normalized<seconds>` its best normalized
+  power). The peaks section takes the range's best at 5 s, 1, 5 and 20 min
+  against the best ever; the daily section draws each day's best with a
+  least-squares trend per duration.
+- **Power-duration model** feeds two sections. The panel reads `range`,
+  `workoutsWithPower`, `points[]` (`durationSeconds`, `watts`) and, from
+  `model` (which may be `null`), `parameters.ftp`, `maxPower`, `levels[]`
+  (`key`, `minPower`, `maxPower`, `minDurationSeconds`, `maxDurationSeconds`)
+  and `curve[]` (`durationSeconds`, `power`).
+- **Fatigue resistance**: `workoutsWithPower`, `fresh.peaks[]` and, per entry
+  of `afterWork[]`, `thresholdKj`, `workoutsPastThreshold` and `peaks[]`
+  (`durationSeconds`, `watts`, `decline`, `rating`). The rating is shown as
+  sent. With no ride past a threshold the raw 0 W / −100% / `bad` means
+  "nothing to compare" and is shown as a dash.
+
+A `401` from these routes fails that section only: unlike the main API's
+reads, it does not remove the stored session. A `404` is a failure; the panel
+never tries another id.
 
 ### Developing before the lookup exists (local-target builds only)
 

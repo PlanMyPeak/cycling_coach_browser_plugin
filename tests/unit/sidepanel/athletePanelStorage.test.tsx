@@ -106,6 +106,54 @@ function respond(message: { type: string }): unknown {
           ],
         },
       };
+    case 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER':
+      return {
+        success: true,
+        data: {
+          range: { start: '2020-01-01', end: '2020-03-30' },
+          workoutsWithPower: 1,
+          allTime: [{ durationSeconds: 300, watts: 987.65 }],
+          days: [{ date: '2020-01-02', values: { power300: 345.67 } }],
+        },
+      };
+    case 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL':
+      return {
+        success: true,
+        data: {
+          range: { start: '2020-01-01', end: '2020-03-30' },
+          workoutsWithPower: 1,
+          points: [{ durationSeconds: 300, watts: 345.67 }],
+          model: {
+            ftp: 251.75,
+            maxPower: 1234.5,
+            levels: [],
+            curve: [{ durationSeconds: 300, watts: 333.33 }],
+          },
+        },
+      };
+    case 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE':
+      return {
+        success: true,
+        data: {
+          range: { start: '2020-01-01', end: '2020-03-30' },
+          workoutsWithPower: 1,
+          freshPeaks: [{ durationSeconds: 300, watts: 345.67 }],
+          afterWork: [
+            {
+              thresholdKj: 1000,
+              workoutsPastThreshold: 1,
+              peaks: [
+                {
+                  durationSeconds: 300,
+                  watts: 311.11,
+                  decline: -0.0999,
+                  rating: 'good',
+                },
+              ],
+            },
+          ],
+        },
+      };
     default:
       return { success: true };
   }
@@ -145,6 +193,9 @@ describe('athlete panel storage', () => {
     await screen.findByRole('heading', { name: NAME });
     await screen.findByTestId('card-ctl-value');
     await screen.findByTestId('progress-tss');
+    await screen.findByTestId('peak-300');
+    await screen.findByTestId('curve-ftp-value');
+    await screen.findByTestId('fatigue-300-1000');
     fireEvent.click(screen.getByRole('button', { name: /refresh/i }));
     await screen.findByTestId('progress-tss');
 
@@ -160,6 +211,13 @@ describe('athlete panel storage', () => {
       '73912',
       'Headline text',
       '2026-W51',
+      '987.65',
+      '345.67',
+      '251.75',
+      '1234.5',
+      '333.33',
+      '311.11',
+      '0.0999',
     ]) {
       expect(writes('local')).not.toContain(fragment);
     }

@@ -64,6 +64,24 @@ const LOAD_CHECK: RuntimeMessage = {
   isoWeek: '2026-W51',
 };
 
+const POWER_RANGE = { start: '2026-09-18', end: '2026-12-16' };
+const PEAK_POWER: RuntimeMessage = {
+  type: 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER',
+  athleteId: ATHLETE_ID,
+  ...POWER_RANGE,
+  today: '2026-12-16',
+};
+const POWER_MODEL: RuntimeMessage = {
+  type: 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL',
+  athleteId: ATHLETE_ID,
+  ...POWER_RANGE,
+};
+const FATIGUE_RESISTANCE: RuntimeMessage = {
+  type: 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE',
+  athleteId: ATHLETE_ID,
+  ...POWER_RANGE,
+};
+
 const fetchMock = vi.fn();
 
 function base64Url(value: string): string {
@@ -126,6 +144,9 @@ describe('athlete side panel messages', () => {
       ['GET_PLANMYPEAK_ATHLETE_PROFILE', PROFILE],
       ['GET_PLANMYPEAK_ATHLETE_WELLNESS', WELLNESS],
       ['GET_PLANMYPEAK_ATHLETE_LOAD_CHECK', LOAD_CHECK],
+      ['GET_PLANMYPEAK_ATHLETE_PEAK_POWER', PEAK_POWER],
+      ['GET_PLANMYPEAK_ATHLETE_POWER_MODEL', POWER_MODEL],
+      ['GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE', FATIGUE_RESISTANCE],
     ])(
       'should refuse %s from a tab without calling PlanMyPeak',
       async (_n, message) => {
@@ -234,6 +255,59 @@ describe('athlete side panel messages', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it('should serve the power analysis reads to the panel and refuse bad dates', async () => {
+      fetchMock.mockImplementation(async () =>
+        jsonResponse(200, {
+          range: POWER_RANGE,
+          workoutsWithPower: 0,
+          points: [],
+          model: null,
+        })
+      );
+
+      expect(await handleMessage(POWER_MODEL, panelSender)).toEqual({
+        success: true,
+        data: {
+          range: POWER_RANGE,
+          workoutsWithPower: 0,
+          points: [],
+          model: null,
+        },
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      for (const message of [
+        { ...POWER_MODEL, start: '2026-12-17' },
+        { ...FATIGUE_RESISTANCE, end: 'tomorrow' },
+        { ...PEAK_POWER, today: 20261216 },
+        { ...PEAK_POWER, athleteId: '../coaches' },
+      ]) {
+        expect(
+          await handleMessage(message as RuntimeMessage, panelSender)
+        ).toMatchObject({ success: false });
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should report a failed power analysis read by operation only', async () => {
+      fetchMock.mockImplementation(async () => jsonResponse(503, {}));
+
+      await handleMessage(PEAK_POWER, panelSender);
+      await handleMessage(POWER_MODEL, panelSender);
+      await handleMessage(FATIGUE_RESISTANCE, panelSender);
+
+      expect(vi.mocked(captureTelemetry).mock.calls.map(([e]) => e)).toEqual(
+        ['peak_power', 'power_model', 'fatigue_resistance'].map(
+          (operation) => ({
+            name: 'extension_athlete_panel_read_failed',
+            operation,
+            failureCode: expect.any(String),
+            httpStatus: 503,
+          })
+        )
+      );
+    });
+
     it('should send only read requests', async () => {
       fetchMock.mockImplementation(async () => jsonResponse(200, WEEK_BODY));
 
@@ -243,7 +317,11 @@ describe('athlete side panel messages', () => {
       await handleMessage(PROFILE, panelSender);
       await handleMessage(WELLNESS, panelSender);
       await handleMessage(LOAD_CHECK, panelSender);
+      await handleMessage(PEAK_POWER, panelSender);
+      await handleMessage(POWER_MODEL, panelSender);
+      await handleMessage(FATIGUE_RESISTANCE, panelSender);
 
+      expect(fetchMock).toHaveBeenCalledTimes(9);
       for (const call of fetchMock.mock.calls) {
         const init = call[1] as RequestInit;
         expect(init.method ?? 'GET').toBe('GET');

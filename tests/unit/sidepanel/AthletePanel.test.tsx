@@ -6,7 +6,12 @@ import type {
   AthletePanelState,
   UseAthletePanelResult,
 } from '@/hooks/useAthletePanel';
-import type { PlanMyPeakAthleteWeek } from '@/schemas/planMyPeakAthlete.schema';
+import type {
+  PlanMyPeakAthleteFatigueResistance,
+  PlanMyPeakAthletePeakPower,
+  PlanMyPeakAthletePowerModel,
+  PlanMyPeakAthleteWeek,
+} from '@/schemas/planMyPeakAthlete.schema';
 import {
   athletePanelSectionVisibility,
   type AthletePanelSectionKey,
@@ -87,6 +92,97 @@ const CURRENT_WEEK = week('2026-W51', 146.2, 66.4, {
   energyKilojoules: 1300.4,
 });
 
+const POWER_RANGE = { start: '2026-09-18', end: TODAY };
+
+const PEAK_POWER: PlanMyPeakAthletePeakPower = {
+  range: POWER_RANGE,
+  workoutsWithPower: 3,
+  allTime: [
+    { durationSeconds: 5, watts: 1000 },
+    { durationSeconds: 60, watts: 400.4 },
+    { durationSeconds: 300, watts: 320 },
+  ],
+  days: [
+    {
+      date: '2026-10-01',
+      values: { power5: 900, power60: 380, power1200: 200, power30: 600 },
+    },
+    {
+      date: '2026-10-08',
+      values: { power5: 880, power60: 400.4, power1200: 207 },
+    },
+    { date: '2026-10-15', values: { power1200: 214, normalized3600: 190 } },
+  ],
+};
+
+const POWER_MODEL: PlanMyPeakAthletePowerModel = {
+  range: POWER_RANGE,
+  workoutsWithPower: 12,
+  points: [
+    { durationSeconds: 5, watts: 900 },
+    { durationSeconds: 60, watts: 410 },
+    { durationSeconds: 3600, watts: 240 },
+  ],
+  model: {
+    ftp: 250.4,
+    maxPower: 1010.2,
+    levels: [
+      {
+        key: 'neuromuscular',
+        minPower: 800,
+        maxPower: null,
+        minDurationSeconds: 3,
+        maxDurationSeconds: 12,
+      },
+      {
+        key: 'threshold',
+        minPower: 237.9,
+        maxPower: 262.9,
+        minDurationSeconds: null,
+        maxDurationSeconds: null,
+      },
+      {
+        key: 'recovery',
+        minPower: null,
+        maxPower: 137.7,
+        minDurationSeconds: null,
+        maxDurationSeconds: null,
+      },
+    ],
+    curve: [
+      { durationSeconds: 5, watts: 880 },
+      { durationSeconds: 3600, watts: 245 },
+    ],
+  },
+};
+
+const FATIGUE_RESISTANCE: PlanMyPeakAthleteFatigueResistance = {
+  range: POWER_RANGE,
+  workoutsWithPower: 9,
+  freshPeaks: [
+    { durationSeconds: 300, watts: 320 },
+    { durationSeconds: 1200, watts: 270 },
+  ],
+  afterWork: [
+    {
+      thresholdKj: 1000,
+      workoutsPastThreshold: 4,
+      peaks: [
+        { durationSeconds: 300, watts: 296, decline: -0.075, rating: 'good' },
+        { durationSeconds: 1200, watts: null, decline: null, rating: null },
+      ],
+    },
+    {
+      thresholdKj: 1500,
+      workoutsPastThreshold: 0,
+      peaks: [
+        { durationSeconds: 300, watts: 0, decline: -1, rating: 'bad' },
+        { durationSeconds: 1200, watts: 0, decline: -1, rating: 'bad' },
+      ],
+    },
+  ],
+};
+
 function athleteState(
   overrides: Partial<Extract<AthletePanelState, { kind: 'athlete' }>> = {}
 ): AthletePanelState {
@@ -125,6 +221,9 @@ function athleteState(
       status: 'ready',
       data: { available: false, reason: 'no_planned_next_week' },
     },
+    peakPower: { status: 'ready', data: PEAK_POWER },
+    powerModel: { status: 'ready', data: POWER_MODEL },
+    fatigueResistance: { status: 'ready', data: FATIGUE_RESISTANCE },
     wellness: {
       status: 'ready',
       data: {
@@ -449,7 +548,39 @@ describe('AthletePanel', () => {
         week: false,
         wellness: true,
         loadCheck: false,
+        peakPower: true,
+        powerModel: true,
+        fatigueResistance: true,
       });
+    });
+
+    it('should show the power sections and hide each one on its own', () => {
+      show(athleteState());
+      showSections(['dailyPeaks', 'powerCurve']);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('card-range-peaks')).toBeInTheDocument();
+      expect(screen.getByTestId('card-power-levels')).toBeInTheDocument();
+      expect(screen.getByTestId('card-fatigue-resistance')).toBeInTheDocument();
+      expect(screen.queryByTestId('card-daily-peaks')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('card-power-curve')).not.toBeInTheDocument();
+    });
+
+    it('should keep a shared power read while either of its sections is shown', () => {
+      show(athleteState());
+      showSections(['rangePeaks', 'powerLevels', 'powerCurve']);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(panelMock).toHaveBeenLastCalledWith(
+        7,
+        expect.objectContaining({
+          peakPower: true,
+          powerModel: false,
+          fatigueResistance: true,
+        })
+      );
     });
 
     it('should keep the name and the link and say so when everything is hidden', () => {
@@ -461,6 +592,11 @@ describe('AthletePanel', () => {
         'restingHr',
         'thisWeek',
         'loadCheck',
+        'rangePeaks',
+        'dailyPeaks',
+        'powerLevels',
+        'powerCurve',
+        'fatigueResistance',
       ]);
 
       render(<AthletePanel tabId={7} />);
@@ -488,6 +624,9 @@ describe('AthletePanel', () => {
         week: false,
         wellness: false,
         loadCheck: false,
+        peakPower: false,
+        powerModel: false,
+        fatigueResistance: false,
       });
     });
   });
