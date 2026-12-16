@@ -53,23 +53,30 @@ function ProgressBar({ percent }: { percent: number | null }): ReactElement {
   );
 }
 
-/** Two lines in the narrow panel: label and values, then bar and percent. */
+/**
+ * Two lines in a narrow card (label and values, then bar and percent) and
+ * one line, as on the dashboard, once the card is wide enough for the bar.
+ */
 function ProgressRowView({ row }: { row: ProgressRow }): ReactElement {
   const format = ROW_FORMAT[row.key];
   return (
     <div
       data-testid={`progress-${row.key}`}
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5"
+      className="grid grid-cols-[minmax(0,1fr)_3.25rem] items-center gap-x-3 gap-y-1.5 @lg:grid-cols-[5.5rem_12.5rem_minmax(0,1fr)_3.25rem]"
     >
-      <span className={MONO_LABEL_CLASS}>{ROW_LABEL[row.key]}</span>
-      <span className="whitespace-nowrap text-right">
-        <b className="text-xl font-bold text-[#1b2540]">{format(row.actual)}</b>
-        <span className="ml-1 text-[13px] text-[#4b5563]">
-          / {format(row.planned)}
+      <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-x-3 @lg:contents">
+        <span className={MONO_LABEL_CLASS}>{ROW_LABEL[row.key]}</span>
+        <span>
+          <b className="text-xl font-bold text-[#1b2540]">
+            {format(row.actual)}
+          </b>
+          <span className="ml-1 text-[13px] text-[#4b5563]">
+            / {format(row.planned)}
+          </span>
         </span>
-      </span>
+      </div>
       <ProgressBar percent={row.percent} />
-      <span className="w-[52px] text-right font-mono text-xs font-medium text-[#1b2540]">
+      <span className="text-right font-mono text-xs font-medium text-[#1b2540]">
         {formatPercent(row.percent)}
       </span>
     </div>
@@ -110,7 +117,7 @@ function WeekBody({ data }: { data: PlanMyPeakAthleteWeeks }): ReactElement {
           ))}
         </div>
       )}
-      <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-3.5 border-t border-[#d6dbe4] pt-4">
+      <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-3.5 border-t border-[#d6dbe4] pt-4 @md:grid-cols-4">
         <Stat
           label="Distance"
           value={formatDistance(week?.distanceMeters)}
@@ -259,7 +266,7 @@ export function ThisWeekCard({
       aria-label="This week"
       aria-busy={section.status === 'loading'}
       data-testid="card-this-week"
-      className={`${CARD_CLASS} mt-3`}
+      className={`${CARD_CLASS} @container mt-3`}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#1b2540]">

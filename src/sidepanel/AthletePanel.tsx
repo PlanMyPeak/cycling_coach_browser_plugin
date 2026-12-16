@@ -160,7 +160,7 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
   };
 
   return (
-    <main className="min-h-screen bg-white p-3 text-[#1b2540]">
+    <main className="mx-auto min-h-screen max-w-[960px] bg-white p-3 text-[#1b2540] sm:p-4">
       <PlanMyPeakEnvironmentIndicator
         environment={environment}
         hostLabel={hostLabel}
@@ -173,8 +173,8 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
 
       {state.kind === 'athlete' && (
         <div>
-          <header className="flex items-start justify-between gap-2">
-            <h1 className="text-base font-semibold text-gray-900">
+          <header className="flex flex-wrap items-start justify-between gap-2">
+            <h1 className="min-w-0 break-words text-base font-semibold text-gray-900">
               {state.athlete.displayName}
             </h1>
             <button

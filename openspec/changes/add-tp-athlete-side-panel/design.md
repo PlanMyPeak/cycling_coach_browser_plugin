@@ -383,8 +383,12 @@ the athlete dashboard in PlanMyPeak, so a coach sees the same numbers in both pl
   was recorded, because many athletes record none.
 - **Look.** The dashboard's light theme, with colours written as values (the extension has
   no token layer), system fonts, and trend lines and bars drawn as inline SVG: no chart
-  library and no web font. The panel is narrow, so cards stack in one column and each week
-  row takes two lines.
+  library and no web font. The layout follows the panel's width, measured on the cards'
+  own containers (container queries, no script): metric cards go from one per row to two
+  (from 24rem) to one row (from 48rem) and grow to fill a row the coach's choice leaves
+  short; a week row takes two lines until the card is 32rem wide and one line, as on the
+  dashboard, after that; the four week figures go from two columns to four at 28rem. The
+  page is capped at 960px.
 - **Privacy.** Resting heart rate and sleep are a new kind of data for the extension. Like
   everything else in the panel they are held in memory only and shown only in the side
   panel page; the storage test covers them.

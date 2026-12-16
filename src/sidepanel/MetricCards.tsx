@@ -69,6 +69,13 @@ const FITNESS_CARDS: ReadonlyArray<{
   },
 ];
 
+/**
+ * One card per row in a narrow panel, two from 24rem and all in one row from
+ * 48rem. Cards grow, so a row the coach's choice leaves short is filled.
+ */
+const METRIC_CARD_FLEX_CLASS =
+  'flex-[1_1_100%] @sm:flex-[1_1_calc(50%-0.375rem)] @3xl:flex-[1_1_0]';
+
 const RESTING_HR_LABEL = 'Resting HR 7D';
 
 /** A 28-day trend line. Decorative: the card states the value. */
@@ -107,18 +114,21 @@ function CardFrame({
   label,
   caption,
   testId,
+  wide = false,
   children,
 }: {
   label: string;
   caption?: string;
   testId: string;
+  /** Takes a whole row however wide the panel is. */
+  wide?: boolean;
   children: ReactNode;
 }): ReactElement {
   return (
     <article
       aria-label={label}
       data-testid={testId}
-      className={`${CARD_CLASS} flex min-w-0 flex-col gap-1.5`}
+      className={`${CARD_CLASS} flex min-w-0 flex-col gap-1.5 ${wide ? 'basis-full' : METRIC_CARD_FLEX_CLASS}`}
     >
       <h3 className={MONO_LABEL_CLASS}>{label}</h3>
       {children}
@@ -203,7 +213,11 @@ function FitnessCards({
 
   if (section.status === 'error') {
     return (
-      <CardFrame label="Fitness, fatigue and form" testId="card-fitness-error">
+      <CardFrame
+        label="Fitness, fatigue and form"
+        testId="card-fitness-error"
+        wide
+      >
         <p role="alert" className={ERROR_CLASS}>
           Could not load fitness. Try again in a moment.
         </p>
@@ -333,7 +347,10 @@ export function MetricCards({
     return null;
   }
   return (
-    <section aria-label="Training state" className="mt-3 grid gap-3">
+    <section
+      aria-label="Training state"
+      className="@container mt-3 flex flex-wrap gap-3"
+    >
       {cards.length > 0 && (
         <FitnessCards section={trainingLoad} today={today} cards={cards} />
       )}

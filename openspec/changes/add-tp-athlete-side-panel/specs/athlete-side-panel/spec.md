@@ -265,6 +265,21 @@ only. The panel SHALL NOT request the data of a hidden section.
 - **WHEN** the panel opens and the stored choice has not been read yet
 - **THEN** no section is shown and no section data is requested
 
+### Requirement: Layout follows the panel's width
+
+The panel SHALL lay its sections out for the width the coach gives it, with no horizontal
+scrolling from 320px upwards.
+
+#### Scenario: Narrow panel
+
+- **WHEN** the panel is at its narrowest
+- **THEN** metric cards stack one per row and each week row shows its bar under its values
+
+#### Scenario: Wide panel
+
+- **WHEN** the coach widens the panel
+- **THEN** metric cards share rows and each week row shows label, values, bar and percent on one line
+
 ### Requirement: Panel follows the tab's athlete
 
 While open, the panel SHALL update when its tab's athlete changes, and SHALL never show data
