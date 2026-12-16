@@ -5,7 +5,7 @@
 - [ ] 1.1 Compare one linked athlete's TrainingPeaks identity, as listed in PlanMyPeak's athlete roster response, with the id in that athlete's TrainingPeaks calendar URL; verify they are equal and record the result in design.md (no endpoint or code needed; if they differ, stop and revisit the design)
 - [ ] 1.2 In a throwaway branch, add the `sidePanel` permission and a blank panel page, send a message from a content-script click on TrainingPeaks and call `sidePanel.open({ tabId })` synchronously in the `onMessage` listener; verify in a built extension that the panel opens, and record the result in design.md (Risks)
 - [ ] 1.3 In the same branch verify and record three behaviours: a fragment change on TrainingPeaks reaches `tabs.onUpdated` with the new URL; a `?tabId=` query on the panel path set through `sidePanel.setOptions` is readable by the panel page; a message sent from the panel page arrives with no `sender.tab`
-- [ ] 1.4 Load the built extension as an update over the current release and note whether Chrome shows a permission prompt for `sidePanel`; record it in design.md
+- [x] 1.4 Load the built extension as an update over the current release and note whether Chrome shows a permission prompt for `sidePanel`; record it in design.md
 
 ## 2. Athlete route helper
 
