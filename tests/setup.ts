@@ -111,6 +111,15 @@ const mockTabs = {
   update: vi.fn(() => Promise.resolve({})),
   reload: vi.fn(() => Promise.resolve()),
   query: vi.fn(() => Promise.resolve([])),
+  get: vi.fn((tabId: number) => Promise.resolve({ id: tabId })),
+  onUpdated: {
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  },
+  onActivated: {
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  },
   onRemoved: {
     addListener: vi.fn(),
     removeListener: vi.fn(),

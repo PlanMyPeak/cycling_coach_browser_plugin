@@ -58,9 +58,13 @@ export interface PlanImportStartEvent {
   failureCode?: ErrorReportFailureCode;
 }
 
+/** Extension pages whose render crashes are reported. */
+export const UI_ERROR_SURFACES = ['popup', 'side-panel'] as const;
+export type UiErrorSurface = (typeof UI_ERROR_SURFACES)[number];
+
 export interface UiErrorEvent {
   name: 'extension_ui_error';
-  surface: 'popup';
+  surface: UiErrorSurface;
 }
 
 /** Which of the athlete side panel's three reads failed. */

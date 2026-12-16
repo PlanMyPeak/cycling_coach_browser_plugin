@@ -89,6 +89,19 @@ describe('requested permissions', () => {
     // Notifications were removed along with the export notifications they
     // served; a permission the code no longer exercises is one the store
     // review and the coach are asked to accept for nothing.
-    expect(manifest.permissions).toEqual(['storage', 'tabs']);
+    // `sidePanel` is the athlete side panel; it shows no permission warning.
+    expect(manifest.permissions).toEqual(['storage', 'tabs', 'sidePanel']);
+  });
+});
+
+describe('side panel registration', () => {
+  it('should declare no default panel, so it is offered on TrainingPeaks tabs only', () => {
+    // A `side_panel.default_path` would offer the panel on every site. The
+    // background enables it per tab instead.
+    expect(manifest).not.toHaveProperty('side_panel');
+  });
+
+  it('should keep the toolbar icon opening the popup', () => {
+    expect(manifest.action.default_popup).toBe('src/popup/index.html');
   });
 });

@@ -32,19 +32,19 @@
 
 ## 4. Side panel page
 
-- [ ] 4.1 Add `src/sidepanel/index.html` and `main.tsx`, the Rollup input in `vite.config.ts`, and the `sidePanel` permission and `minimum_chrome_version` in `public/manifest.json`; verify `make build` emits the page and the manifest validates
-- [ ] 4.2 Write failing hook tests for `useTabAthlete(tabId)`: initial URL, fragment change via `tabs.onUpdated`, navigation to no athlete
-- [ ] 4.3 Implement `src/hooks/useTabAthlete.ts`; verify the tests pass
-- [ ] 4.4 Write failing hook tests for `useAthletePanel`: every state of the design's state machine, including a late answer for a previous athlete not being exposed
-- [ ] 4.5 Implement `src/hooks/useAthletePanel.ts` on a non-persisted `QueryClient`, reusing `usePlanMyPeakAccountMatch` and `useMyPeakAuth`; verify the tests pass
-- [ ] 4.6 Write component tests for the panel: resolved athlete, not linked, unavailable with retry, sign-in, mismatch, no athlete, one section failing while the other renders, warm-up note, training load unavailable
-- [ ] 4.7 Implement `src/sidepanel/` components with display-only rounding and the "Open in PlanMyPeak" link built from `getPlanMyPeakAppUrl()`; verify the component tests pass
-- [ ] 4.8 Add a test that no athlete name, id or data is written to `chrome.storage` during a panel session, and that a session resolved through the dev-only lookup override writes only the typed id and only to `chrome.storage.session`; verify it passes
+- [x] 4.1 Add `src/sidepanel/index.html` and `main.tsx`, the Rollup input in `vite.config.ts`, and the `sidePanel` permission and `minimum_chrome_version` in `public/manifest.json`; verify `make build` emits the page and the manifest validates
+- [x] 4.2 Write failing hook tests for `useTabAthlete(tabId)`: initial URL, fragment change via `tabs.onUpdated`, navigation to no athlete
+- [x] 4.3 Implement `src/hooks/useTabAthlete.ts`; verify the tests pass
+- [x] 4.4 Write failing hook tests for `useAthletePanel`: every state of the design's state machine, including a late answer for a previous athlete not being exposed
+- [x] 4.5 Implement `src/hooks/useAthletePanel.ts` on a non-persisted `QueryClient`, reusing `usePlanMyPeakAccountMatch` and `useMyPeakAuth`; verify the tests pass
+- [x] 4.6 Write component tests for the panel: resolved athlete, not linked, unavailable with retry, sign-in, mismatch, no athlete, one section failing while the other renders, warm-up note, training load unavailable
+- [x] 4.7 Implement `src/sidepanel/` components with display-only rounding and the "Open in PlanMyPeak" link built from `getPlanMyPeakAppUrl()`; verify the component tests pass
+- [x] 4.8 Add a test that no athlete name, id or data is written to `chrome.storage` during a panel session, and that a session resolved through the dev-only lookup override writes only the typed id and only to `chrome.storage.session`; verify it passes
 - [ ] 4.9 Add an "Athlete Side Panel" section to `CLAUDE.md` with the key files and the rules to preserve (extension pages only, no persistence, no data in the TrainingPeaks page, fail closed on resolution, health events without athlete data and none for normal use), and update the project structure listing; verify every named file exists
-- [ ] 4.10 Write failing tests that a panel render crash shows the error state and sends `REPORT_UI_ERROR` with surface `side-panel` and no other field, and that the background accepts `popup` and `side-panel` and ignores any other surface; extend `tests/unit/background/messageHandler.telemetry.test.ts`
-- [ ] 4.11 Wrap the panel in the error boundary, widen the `surface` of `ReportUiErrorMessage` and `UiErrorEvent`, and update the two privacy documents for the widened surface; verify the 4.10 tests pass
-- [ ] 4.12 Write failing component tests for the override field: offered in the not-linked and unavailable states of a local-target build on staging or local, absent on production and in a production build, saving re-resolves the athlete, an overridden athlete shows the placeholder name with a clear control, an invalid id shows an error and saves nothing
-- [ ] 4.13 Implement the override field in `src/sidepanel/`; verify the 4.12 tests pass
+- [x] 4.10 Write failing tests that a panel render crash shows the error state and sends `REPORT_UI_ERROR` with surface `side-panel` and no other field, and that the background accepts `popup` and `side-panel` and ignores any other surface; extend `tests/unit/background/messageHandler.telemetry.test.ts`
+- [x] 4.11 Wrap the panel in the error boundary, widen the `surface` of `ReportUiErrorMessage` and `UiErrorEvent`, and update the two privacy documents for the widened surface; verify the 4.10 tests pass
+- [x] 4.12 Write failing component tests for the override field: offered in the not-linked and unavailable states of a local-target build on staging or local, absent on production and in a production build, saving re-resolves the athlete, an overridden athlete shows the placeholder name with a clear control, an invalid id shows an error and saves nothing
+- [x] 4.13 Implement the override field in `src/sidepanel/`; verify the 4.12 tests pass
 
 ## 5. Availability and opening
 

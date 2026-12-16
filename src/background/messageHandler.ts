@@ -36,6 +36,7 @@ import type {
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeek,
 } from '@/schemas/planMyPeakAthlete.schema';
+import { UI_ERROR_SURFACES } from '@/types/telemetry.types';
 import { classifyErrorMessage } from '@/utils/errorReport';
 import type { ErrorReportFailureCode } from '@/utils/errorReport';
 import {
@@ -1919,8 +1920,13 @@ export async function handleMessage(
     case 'REPORT_UI_ERROR':
       // The message carries no detail on purpose: a crash is reported as
       // having happened, never as what was on screen.
-      if (message.surface === 'popup') {
-        captureTelemetry({ name: 'extension_ui_error', surface: 'popup' });
+      {
+        const surface = UI_ERROR_SURFACES.find(
+          (candidate) => candidate === message.surface
+        );
+        if (surface) {
+          captureTelemetry({ name: 'extension_ui_error', surface });
+        }
       }
       return { success: true };
 

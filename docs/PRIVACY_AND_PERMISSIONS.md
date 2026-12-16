@@ -122,7 +122,7 @@ and a web page cannot trigger it.
 | `extension_api_request_failed`        | A TrainingPeaks request failed                              | operation code, failure code, HTTP status                                    |
 | `extension_upload_finished`           | An export or import to PlanMyPeak or Intervals.icu finished | destination, source kind, outcome, workout count, failed count, failure code |
 | `extension_plan_import_start`         | A training-plan import was started                          | outcome, HTTP status, failure code                                           |
-| `extension_ui_error`                  | The popup crashed                                           | surface (`popup`)                                                            |
+| `extension_ui_error`                  | The popup or the athlete side panel crashed                 | surface (`popup` or `side-panel`)                                            |
 | `extension_athlete_panel_read_failed` | A PlanMyPeak read behind the athlete side panel failed      | which read (`lookup`, `training_load` or `week`), failure code, HTTP status  |
 
 Each event also carries the extension version and a random per-install

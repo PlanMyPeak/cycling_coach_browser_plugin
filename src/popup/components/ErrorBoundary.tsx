@@ -18,6 +18,8 @@ import type { ReportUiErrorMessage } from '@/types';
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallback?: ReactElement;
+  /** Which extension page this boundary guards; reported with a crash. */
+  surface?: ReportUiErrorMessage['surface'];
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
 }
 
@@ -52,7 +54,7 @@ export class ErrorBoundary extends Component<
     try {
       const report: ReportUiErrorMessage = {
         type: 'REPORT_UI_ERROR',
-        surface: 'popup',
+        surface: this.props.surface ?? 'popup',
       };
       void Promise.resolve(chrome.runtime.sendMessage(report)).catch(
         () => undefined

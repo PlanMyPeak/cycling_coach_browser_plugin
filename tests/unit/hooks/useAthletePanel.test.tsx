@@ -1,0 +1,359 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement, ReactNode } from 'react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import { useAthletePanel } from '@/hooks/useAthletePanel';
+
+const authMock = vi.fn();
+const connectionMock = vi.fn();
+const matchMock = vi.fn();
+const environmentMock = vi.fn();
+const tabAthleteMock = vi.fn();
+
+vi.mock('@/hooks/useMyPeakAuth', () => ({
+  useMyPeakAuth: (): unknown => authMock(),
+}));
+vi.mock('@/hooks/useConnectionSettings', () => ({
+  useConnectionSettings: (): unknown => connectionMock(),
+}));
+vi.mock('@/hooks/usePlanMyPeakAccountMatch', () => ({
+  usePlanMyPeakAccountMatch: (): unknown => matchMock(),
+}));
+vi.mock('@/hooks/usePlanMyPeakEnvironment', () => ({
+  usePlanMyPeakEnvironment: (): unknown => environmentMock(),
+}));
+vi.mock('@/hooks/useTabAthlete', () => ({
+  useTabAthlete: (): unknown => tabAthleteMock(),
+}));
+
+const ID_ONE = '00000000-0000-4000-8000-000000000001';
+const ID_TWO = '00000000-0000-4000-8000-000000000002';
+const LOAD = {
+  available: true,
+  date: '2026-12-15',
+  ctl: 61.2,
+  atl: 70.5,
+  tsb: -9.3,
+  warmUp: false,
+};
+const WEEK = {
+  isoWeek: '2026-W51',
+  completedTss: 210,
+  plannedTss: 300,
+  durationSeconds: 14400,
+  activityCount: 3,
+};
+
+type Message = { type: string; tpAthleteId?: string; athleteId?: string };
+type Responder = (message: Message) => unknown;
+
+function respondWith(responder: Responder): void {
+  vi.mocked(chrome.runtime.sendMessage).mockImplementation(((
+    message: Message
+  ) => Promise.resolve(responder(message))) as never);
+}
+
+function sentTypes(): string[] {
+  return vi
+    .mocked(chrome.runtime.sendMessage)
+    .mock.calls.map((call) => (call[0] as Message).type);
+}
+
+function resolved(athleteId: string, displayName: string): unknown {
+  return {
+    success: true,
+    data: { status: 'resolved', athleteId, displayName, source: 'lookup' },
+  };
+}
+
+function linkedAthlete(message: Message): unknown {
+  switch (message.type) {
+    case 'RESOLVE_PLANMYPEAK_ATHLETE':
+      return message.tpAthleteId === '4100001'
+        ? resolved(ID_ONE, 'Athlete One')
+        : resolved(ID_TWO, 'Athlete Two');
+    case 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD':
+      return { success: true, data: LOAD };
+    case 'GET_PLANMYPEAK_ATHLETE_WEEK':
+      return { success: true, data: WEEK };
+    default:
+      return { success: true };
+  }
+}
+
+function showAthlete(tpAthleteId: string | null): void {
+  tabAthleteMock.mockReturnValue({
+    athlete: tpAthleteId ? { tpAthleteId, tpEnvironment: 'production' } : null,
+    isLoading: false,
+  });
+}
+
+function wrapper({ children }: { children: ReactNode }): ReactElement {
+  const client = new QueryClient();
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+describe('useAthletePanel', () => {
+  beforeEach(() => {
+    authMock.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    connectionMock.mockReturnValue({
+      isPlanMyPeakEnabled: true,
+      isLoading: false,
+    });
+    matchMock.mockReturnValue({ status: 'matched' });
+    environmentMock.mockReturnValue({
+      environment: 'production',
+      hostLabel: 'portal.planmypeak.com',
+      isLoading: false,
+    });
+    showAthlete('4100001');
+    respondWith(linkedAthlete);
+  });
+
+  it('should ask the coach to sign in and send nothing without a session', async () => {
+    authMock.mockReturnValue({ isAuthenticated: false, isLoading: false });
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    expect(result.current.state).toEqual({
+      kind: 'sign_in',
+      reason: 'signed_out',
+    });
+    expect(sentTypes()).toEqual([]);
+  });
+
+  it('should send nothing while the PlanMyPeak connection is off', () => {
+    connectionMock.mockReturnValue({
+      isPlanMyPeakEnabled: false,
+      isLoading: false,
+    });
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    expect(result.current.state).toEqual({
+      kind: 'sign_in',
+      reason: 'connection_off',
+    });
+    expect(sentTypes()).toEqual([]);
+  });
+
+  it('should block on a confirmed account mismatch and send nothing', () => {
+    matchMock.mockReturnValue({ status: 'mismatch' });
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    expect(result.current.state).toEqual({ kind: 'mismatch' });
+    expect(sentTypes()).toEqual([]);
+  });
+
+  it.each(['not-linked', 'unknown', 'not-enforced'])(
+    'should not block on the account status %s',
+    async (status) => {
+      matchMock.mockReturnValue({ status });
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      await waitFor(() => expect(result.current.state.kind).toBe('athlete'));
+    }
+  );
+
+  it('should prompt for an athlete and send nothing when the tab shows none', () => {
+    showAthlete(null);
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    expect(result.current.state).toEqual({ kind: 'no_athlete' });
+    expect(sentTypes()).toEqual([]);
+  });
+
+  it('should be loading while auth or the tab is still being read', () => {
+    authMock.mockReturnValue({ isAuthenticated: false, isLoading: true });
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    expect(result.current.state).toEqual({ kind: 'loading' });
+  });
+
+  it('should expose a resolved athlete with both sections', async () => {
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    expect(result.current.state.kind).toBe('resolving');
+    await waitFor(() => {
+      const { state } = result.current;
+      expect(state.kind).toBe('athlete');
+      if (state.kind !== 'athlete') return;
+      expect(state.trainingLoad.status).toBe('ready');
+      expect(state.week.status).toBe('ready');
+    });
+    expect(result.current.state).toMatchObject({
+      kind: 'athlete',
+      athlete: { athleteId: ID_ONE, displayName: 'Athlete One' },
+      trainingLoad: { status: 'ready', data: LOAD },
+      week: { status: 'ready', data: WEEK },
+    });
+    expect(
+      vi.mocked(chrome.runtime.sendMessage).mock.calls.map((call) => call[0])
+    ).toContainEqual({
+      type: 'RESOLVE_PLANMYPEAK_ATHLETE',
+      tpAthleteId: '4100001',
+      tpEnvironment: 'production',
+    });
+  });
+
+  it('should report "not linked" and load no athlete data', async () => {
+    respondWith(() => ({ success: true, data: { status: 'not_linked' } }));
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toEqual({ kind: 'not_linked' })
+    );
+    expect(sentTypes()).toEqual(['RESOLVE_PLANMYPEAK_ATHLETE']);
+  });
+
+  it('should report "unsupported" for a refused TrainingPeaks environment', async () => {
+    respondWith(() => ({ success: true, data: { status: 'unsupported' } }));
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toEqual({ kind: 'unsupported' })
+    );
+  });
+
+  it('should report "unavailable" with a retry when the lookup fails, without retrying itself', async () => {
+    let fail = true;
+    respondWith((message) =>
+      fail
+        ? { success: false, error: { message: 'HTTP 500', status: 500 } }
+        : linkedAthlete(message)
+    );
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() => expect(result.current.state.kind).toBe('unavailable'));
+    expect(sentTypes()).toEqual(['RESOLVE_PLANMYPEAK_ATHLETE']);
+
+    fail = false;
+    const { state } = result.current;
+    if (state.kind !== 'unavailable') throw new Error('expected unavailable');
+    act(() => state.retry());
+
+    await waitFor(() => expect(result.current.state.kind).toBe('athlete'));
+  });
+
+  it('should ask for sign-in when a read is refused for lack of a session', async () => {
+    respondWith(() => ({
+      success: false,
+      error: { message: 'Sign in', code: 'NO_TOKEN' },
+    }));
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toEqual({
+        kind: 'sign_in',
+        reason: 'signed_out',
+      })
+    );
+    expect(sentTypes()).toEqual(['RESOLVE_PLANMYPEAK_ATHLETE']);
+  });
+
+  it('should keep the athlete and the other section when one section fails', async () => {
+    respondWith((message) =>
+      message.type === 'GET_PLANMYPEAK_ATHLETE_WEEK'
+        ? { success: false, error: { message: 'HTTP 500', status: 500 } }
+        : linkedAthlete(message)
+    );
+
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'athlete',
+        athlete: { displayName: 'Athlete One' },
+        trainingLoad: { status: 'ready' },
+        week: { status: 'error' },
+      })
+    );
+  });
+
+  it('should clear the first athlete and load the second when the tab switches', async () => {
+    const { result, rerender } = renderHook(() => useAthletePanel(7), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.state.kind).toBe('athlete'));
+
+    showAthlete('4100002');
+    rerender();
+
+    expect(result.current.state).toEqual({ kind: 'resolving' });
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'athlete',
+        athlete: { athleteId: ID_TWO, displayName: 'Athlete Two' },
+      })
+    );
+    const loadRequests = vi
+      .mocked(chrome.runtime.sendMessage)
+      .mock.calls.map((call) => call[0] as Message)
+      .filter((m) => m.type === 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD');
+    expect(loadRequests.map((m) => m.athleteId)).toEqual([ID_ONE, ID_TWO]);
+  });
+
+  it('should never expose a late answer for the previous athlete', async () => {
+    let releaseFirst: (value: unknown) => void = () => undefined;
+    vi.mocked(chrome.runtime.sendMessage).mockImplementation(((
+      message: Message
+    ) => {
+      if (
+        message.type === 'RESOLVE_PLANMYPEAK_ATHLETE' &&
+        message.tpAthleteId === '4100001'
+      ) {
+        return new Promise((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return Promise.resolve(linkedAthlete(message));
+    }) as never);
+    const { result, rerender } = renderHook(() => useAthletePanel(7), {
+      wrapper,
+    });
+    expect(result.current.state.kind).toBe('resolving');
+
+    showAthlete('4100002');
+    rerender();
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'athlete',
+        athlete: { athleteId: ID_TWO },
+      })
+    );
+
+    await act(async () => {
+      releaseFirst(resolved(ID_ONE, 'Athlete One'));
+    });
+
+    expect(result.current.state).toMatchObject({
+      kind: 'athlete',
+      athlete: { athleteId: ID_TWO, displayName: 'Athlete Two' },
+    });
+    expect(JSON.stringify(result.current.state)).not.toContain('Athlete One');
+  });
+
+  it('should stop showing an athlete when the session ends', async () => {
+    const { result, rerender } = renderHook(() => useAthletePanel(7), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.state.kind).toBe('athlete'));
+
+    authMock.mockReturnValue({ isAuthenticated: false, isLoading: false });
+    rerender();
+
+    expect(result.current.state).toEqual({
+      kind: 'sign_in',
+      reason: 'signed_out',
+    });
+  });
+});

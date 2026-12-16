@@ -26,6 +26,7 @@ import type {
 } from '@/types/intervalsicu.types';
 import type { SiteControlRequest } from '@/types/siteControl.types';
 import type { TrainingPeaksEnvironment } from '@/utils/constants';
+import type { UiErrorSurface } from '@/types/telemetry.types';
 import type {
   CapturedWorkoutRecord,
   CapturedWorkoutStatus,
@@ -576,7 +577,7 @@ export interface GetPlanMyPeakAthleteWeekMessage {
 
 export interface ReportUiErrorMessage {
   type: 'REPORT_UI_ERROR';
-  surface: 'popup';
+  surface: UiErrorSurface;
 }
 
 /**
