@@ -12,6 +12,7 @@ import {
   toAbsoluteUrl,
 } from './requestInfo';
 import {
+  matchTrainingPeaksWorkoutView,
   matchTrainingPeaksWorkoutWrite,
   readJsonBody,
   readWorkoutIdFromResponse,
@@ -120,6 +121,32 @@ function postWorkoutCapture(
   log('  ✅ Posted workout capture to isolated world', context, match.kind);
 }
 
+/**
+ * Tell the isolated world that the page asked TrainingPeaks for one workout,
+ * which is what opening it on the calendar does. Two ids and nothing else:
+ * the response is never read, so no workout content crosses here. Every
+ * failure is swallowed; the page's request is unaffected.
+ */
+function postWorkoutViewed(method: string | undefined, url: string): void {
+  try {
+    const match = matchTrainingPeaksWorkoutView(method, url);
+    if (!match) {
+      return;
+    }
+    window.postMessage(
+      {
+        type: 'TP_WORKOUT_VIEWED',
+        athleteId: match.athleteId,
+        workoutId: match.workoutId,
+        source: 'trainingpeaks-extension-main',
+      },
+      '*'
+    );
+  } catch (error) {
+    log('  ⚠️ Workout view not reported:', error);
+  }
+}
+
 log('🚀 Main world interceptor loading...');
 
 // Store original fetch
@@ -176,10 +203,10 @@ window.fetch = async function (...args) {
 
   maybePostMyPeakSupabaseAuth(urlStr, headers, 'fetch');
 
-  const captureMatch = matchTrainingPeaksWorkoutWrite(
-    extractRequestMethod(args[0], args[1]),
-    urlStr
-  );
+  const requestMethod = extractRequestMethod(args[0], args[1]);
+  postWorkoutViewed(requestMethod, urlStr);
+
+  const captureMatch = matchTrainingPeaksWorkoutWrite(requestMethod, urlStr);
   if (!captureMatch) {
     return originalFetch.apply(this, args);
   }
@@ -282,6 +309,8 @@ XMLHttpRequest.prototype.open = function (
   xhrCount++;
   const xhrUrlAbs = toAbsoluteUrl(url.toString(), document.baseURI);
   log('📡 XHR request #' + xhrCount + ':', method, xhrUrlAbs);
+
+  postWorkoutViewed(method, xhrUrlAbs);
 
   const captureMatch = matchTrainingPeaksWorkoutWrite(method, xhrUrlAbs);
   if (captureMatch) {

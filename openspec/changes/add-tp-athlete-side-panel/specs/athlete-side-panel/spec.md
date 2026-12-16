@@ -319,6 +319,46 @@ scrolling from 320px upwards.
 - **WHEN** the coach widens the panel
 - **THEN** metric cards share rows and each week row shows label, values, bar and percent on one line
 
+### Requirement: Panel follows the workout open on the calendar
+
+While the coach has a workout of the tab's athlete open on the TrainingPeaks calendar, the
+panel SHALL show an activity view in place of the athlete's sections, and SHALL return to the
+athlete view when the workout is closed. Only TrainingPeaks ids SHALL leave the page for
+this, and nothing SHALL be stored.
+
+#### Scenario: Workout opened
+
+- **WHEN** the coach opens workout `9000001` of the athlete the panel is showing
+- **THEN** the panel shows the activity view naming TrainingPeaks workout `9000001`
+
+#### Scenario: Workout closed
+
+- **WHEN** the coach closes the workout in TrainingPeaks
+- **THEN** the panel shows the athlete's sections again
+
+#### Scenario: Back to athlete
+
+- **WHEN** the coach chooses "Back to athlete" while the workout is still open
+- **THEN** the panel shows the athlete's sections until another workout is opened or this
+  one is closed and opened again
+
+#### Scenario: Next workout from the dialog
+
+- **WHEN** the coach moves to workout `9000002` with the dialog's own arrows
+- **THEN** the panel shows the activity view for `9000002`
+
+#### Scenario: Workout cannot be identified
+
+- **WHEN** a workout dialog is on screen but the page asked for no workout just before or
+  since, or the page read a workout with no dialog on screen
+- **THEN** the panel stays on the athlete view
+
+#### Scenario: Another athlete's workout
+
+- **WHEN** the reported workout belongs to an athlete other than the one in the tab URL, or
+  the athlete is not resolved
+- **THEN** no activity view is shown
+
 ### Requirement: Panel follows the tab's athlete
 
 While open, the panel SHALL update when its tab's athlete changes, and SHALL never show data

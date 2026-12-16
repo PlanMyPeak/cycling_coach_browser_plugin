@@ -114,7 +114,11 @@ tabs. It is read-only.
 Once open, the panel follows the tab: switch athletes in TrainingPeaks and it
 shows the new athlete. The TrainingPeaks athlete id from the tab's address is
 shown at the top of the panel, on production and sandbox alike, so you can
-always see which athlete it is answering for. The toolbar icon still opens the popup. The cards use
+always see which athlete it is answering for. Open a workout on the calendar
+and the panel switches to that activity; close it in TrainingPeaks, or choose
+**Back to athlete**, and the athlete view returns. For now the activity view
+only names the TrainingPeaks workout: PlanMyPeak details for an activity are
+not available in the panel yet. The toolbar icon still opens the popup. The cards use
 the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.
 
 **What the states mean**

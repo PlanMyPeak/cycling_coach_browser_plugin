@@ -75,6 +75,9 @@
 - [ ] 5b.12 On staging, with the mocked athlete: confirm the power routes accept the PlanMyPeak athlete id and the five sections match the power analysis page for the same athlete and the last 90 days
 - [x] 5b.13 Show the TrainingPeaks athlete id from the tab URL at the top of the panel in every state, marking the sandbox environment; component tests
 - [x] 5b.14 Replace the typed lookup override with a fixed dev-only lookup mock: one TrainingPeaks/PlanMyPeak athlete pair read from an ignored file at build time, every other athlete "not found"; remove the text field, its session storage and the panel on non-TrainingPeaks tabs; retitle the state "Athlete not found in PlanMyPeak"; service, handler, panel, storage and production-bundle tests; update `README.md`, `CLAUDE.md`, the privacy document, `PLANMYPEAK_INTEGRATION.md`, the design and both specs. Supersedes 3.11 to 3.14, 4.12 to 4.14
+- [x] 5b.15 Follow the workout open on the TrainingPeaks calendar: a workout-view matcher and main-world post (ids only), the `workoutViewWatcher` content script pairing that request with the dialog, a port-based `useTabWorkoutView` hook, and a placeholder activity view with "Back to athlete"; matcher, interceptor, watcher, hook, panel and registration tests; update `README.md`, both privacy documents, `CLAUDE.md`, the design and the spec
+- [ ] 5b.16 On TrainingPeaks: opening a workout switches the panel to the activity view, closing it returns to the athlete, the dialog's arrows follow to the next workout, reopening the same workout is recognised, and strength, note and metric items either follow or are listed as a known limit
+- [ ] 5b.17 Decide what the activity view shows and how PlanMyPeak finds an activity by TrainingPeaks workout id; replace the placeholder
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 
 ## 6. Integration checks

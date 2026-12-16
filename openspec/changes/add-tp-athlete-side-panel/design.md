@@ -448,6 +448,40 @@ Added on request: five more sections, each one the coach can hide.
   staging and production; whether they take the PlanMyPeak athlete id the panel holds is
   checked in task 5b.12. A 404 shows the section's error and no other id is tried.
 
+### 12. Following the workout open on the calendar
+
+TrainingPeaks opens a workout in a dialog and leaves the URL on the athlete's calendar, so
+the tab URL cannot say which workout is open. Observed on 2026-12-17:
+
+- Opening a workout sends `GET /fitness/v6/athletes/{athleteId}/workouts/{workoutId}`
+  (then `…/details` and others). The dialog's own arrows send it again for the next one.
+- Closing the dialog sends nothing.
+- The dialog is rendered inside a `.quickViewContainer` element that stays in the page
+  and is empty while nothing is open.
+
+Decisions:
+
+- **Two signals, both required.** The main-world interceptor posts the two ids of that
+  exact GET (a new matcher beside the capture matcher; the response is never read). A new
+  TrainingPeaks-only isolated content script, `workoutViewWatcher.ts`, watches the dialog.
+  A workout is "open" only while the dialog is on screen and a request for it arrived
+  within 3 seconds before the dialog, or while it is up. A request alone is a background
+  read; a dialog alone is an unknown workout; a dialog reopened later does not reuse the
+  previous workout. Each of those reports nothing, and the panel stays on the athlete.
+- **A port from the panel to its own tab.** The panel calls `tabs.connect(tabId)`; the
+  watcher answers with the current state and each change. No runtime message, nothing in
+  the service worker, nothing stored. The watcher serves a port only when it was opened
+  by this extension from a page that is not a tab's content. When the tab reloads the
+  port closes (nothing open) and the panel connects again once the tab has loaded.
+- **The panel checks the athlete.** A workout is shown only in the `athlete` state and
+  only when its athlete id equals the athlete in the tab URL.
+- **The activity view is a placeholder.** It names the TrainingPeaks workout id and offers
+  "Back to athlete", which holds until that workout is closed. PlanMyPeak has no read for
+  an activity by TrainingPeaks workout id yet; matching by day or title is ambiguous and
+  is not done. What the view shows, and the lookup behind it, are open.
+- **Fragile by nature.** The dialog is recognised by TrainingPeaks' markup. If that
+  changes, the panel no longer follows workouts and stays on the athlete view.
+
 ## Risks / Trade-offs
 
 - **Relayed click may not count as a user gesture** → Task group 1 is a spike that proves

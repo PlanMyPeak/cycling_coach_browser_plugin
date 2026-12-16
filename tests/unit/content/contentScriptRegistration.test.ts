@@ -132,6 +132,19 @@ describe('athlete panel chip registration', () => {
   });
 });
 
+describe('workout view watcher registration', () => {
+  it('should run on TrainingPeaks app origins only', () => {
+    expect(scriptFor('workoutViewWatcher.ts').matches).toEqual([
+      'https://app.trainingpeaks.com/*',
+      'https://app.sandbox.trainingpeaks.com/*',
+    ]);
+  });
+
+  it('should stay out of the page world', () => {
+    expect(scriptFor('workoutViewWatcher.ts').world).toBe('ISOLATED');
+  });
+});
+
 describe('local-target manifest', () => {
   it('should add loopback hosts to PlanMyPeak scripts but never to the chip', async () => {
     const { withLocalDevelopmentHosts } = await import('../../../vite.config');

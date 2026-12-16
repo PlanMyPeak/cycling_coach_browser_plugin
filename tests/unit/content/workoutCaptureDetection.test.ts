@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  matchTrainingPeaksWorkoutView,
   matchTrainingPeaksWorkoutWrite,
   readJsonBody,
   readWorkoutIdFromResponse,
@@ -193,5 +194,70 @@ describe('extractRequestMethod', () => {
       })
     ).toBe('POST');
     expect(extractRequestMethod('https://x')).toBe('GET');
+  });
+});
+
+describe('matchTrainingPeaksWorkoutView', () => {
+  it.each([PROD, SANDBOX])('matches reading one workout on %s', (host) => {
+    expect(
+      matchTrainingPeaksWorkoutView(
+        'GET',
+        `${host}/fitness/v6/athletes/4100001/workouts/9000001`
+      )
+    ).toEqual({ athleteId: '4100001', workoutId: '9000001' });
+  });
+
+  it('treats a missing method as a GET', () => {
+    expect(
+      matchTrainingPeaksWorkoutView(
+        undefined,
+        `${PROD}/fitness/v6/athletes/4100001/workouts/9000001/`
+      )
+    ).toEqual({ athleteId: '4100001', workoutId: '9000001' });
+  });
+
+  it.each([
+    [
+      'the details route',
+      'GET',
+      '/fitness/v6/athletes/4100001/workouts/9000001/details',
+    ],
+    [
+      'the comments route',
+      'GET',
+      '/fitness/v6/athletes/4100001/workouts/9000001/comments',
+    ],
+    [
+      'the date-range listing',
+      'GET',
+      '/fitness/v6/athletes/4100001/workouts/2026-12-01/2026-12-31',
+    ],
+    ['the collection', 'GET', '/fitness/v6/athletes/4100001/workouts'],
+    [
+      'a non-numeric workout',
+      'GET',
+      '/fitness/v6/athletes/4100001/workouts/abc',
+    ],
+    ['an update', 'PUT', '/fitness/v6/athletes/4100001/workouts/9000001'],
+    ['a delete', 'DELETE', '/fitness/v6/athletes/4100001/workouts/9000001'],
+  ])('does not match %s', (_name, method, path) => {
+    expect(matchTrainingPeaksWorkoutView(method, `${PROD}${path}`)).toBeNull();
+  });
+
+  it('does not match another host or an unparseable URL', () => {
+    expect(
+      matchTrainingPeaksWorkoutView(
+        'GET',
+        'https://tpapi.trainingpeaks.com.evil.test/fitness/v6/athletes/1/workouts/2'
+      )
+    ).toBeNull();
+    expect(matchTrainingPeaksWorkoutView('GET', 'not a url')).toBeNull();
+  });
+
+  it('never matches what the write matcher captures', () => {
+    const url = `${PROD}/fitness/v6/athletes/4100001/workouts/9000001`;
+
+    expect(matchTrainingPeaksWorkoutWrite('GET', url)).toBeNull();
+    expect(matchTrainingPeaksWorkoutView('PUT', url)).toBeNull();
   });
 });

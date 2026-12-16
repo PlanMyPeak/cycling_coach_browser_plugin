@@ -868,6 +868,8 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - `src/background/runtimeMessageListener.ts` — opens the panel synchronously,
   ahead of the async router
 - `src/content/athletePanelChip.ts` — the chip on the TrainingPeaks page
+- `src/content/workoutViewWatcher.ts`, `src/hooks/useTabWorkoutView.ts` — which
+  workout is open on the calendar (TrainingPeaks does not put it in the URL)
 - `src/hooks/useTabAthlete.ts`, `src/hooks/useAthletePanel.ts` — the panel's
   tab tracking and state machine
 - `src/sidepanel/` — the page (`SidePanelApp`, `AthletePanel`, own QueryClient)
@@ -972,7 +974,25 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   from the training-load answer, so a forecast cannot be shown as a
   measurement.
 
-**Known limits**: only the `{view}/athletes/{id}` route is recognised; the chip
+- **An open workout needs two signals, and only ids leave the page.**
+  TrainingPeaks opens a workout in a dialog without changing the URL. The
+  main-world interceptor reports the ids of
+  `GET …/athletes/{id}/workouts/{id}` (`matchTrainingPeaksWorkoutView`, exact
+  path, response never read, separate from the capture matcher), and
+  `workoutViewWatcher.ts` reports a workout only while the dialog is also on
+  screen (`.quickViewContainer` is empty when closed; closing sends no
+  request). A request with no dialog, a dialog with no fresh request, or a
+  workout of an athlete other than the tab's is "nothing open": the wrong
+  activity is the failure to avoid. The panel connects to its tab with a
+  port, so the service worker and storage are not involved; the watcher
+  serves extension pages only, imports nothing and adds nothing to the page.
+  The activity view names the TrainingPeaks workout id only. Do not match a
+  PlanMyPeak activity by day or title; that needs a lookup by id from
+  PlanMyPeak.
+
+**Known limits**: the workout dialog is recognised by TrainingPeaks' own
+markup and can stop being recognised when they change it (the panel then
+stays on the athlete view); only the `{view}/athletes/{id}` route is recognised; the chip
 hides while the panel is open only where the browser reports panel open/close;
 the keyboard command ships without a default key.
 

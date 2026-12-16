@@ -45,6 +45,9 @@ Used to:
 - Read the URL of a TrainingPeaks tab so the athlete side panel knows which
   athlete's calendar is open (`#calendar/athletes/{id}`), and enable the panel
   on TrainingPeaks tabs only
+- Let the open side panel ask its own TrainingPeaks tab which workout is open
+  on the calendar. The answer is two TrainingPeaks ids (athlete and workout),
+  goes to the side panel only, is not stored and is not sent anywhere
 
 ### `sidePanel`
 

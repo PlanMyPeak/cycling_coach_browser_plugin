@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import {
   useAthletePanel,
@@ -6,6 +6,7 @@ import {
 } from '@/hooks/useAthletePanel';
 import { useAthletePanelSections } from '@/hooks/useAthletePanelSections';
 import { usePlanMyPeakAppUrl } from '@/hooks/usePlanMyPeakAppUrl';
+import { useTabWorkoutView } from '@/hooks/useTabWorkoutView';
 import { PlanMyPeakEnvironmentIndicator } from '@/popup/components/PlanMyPeakEnvironmentIndicator';
 import { effectiveAthletePanelSections } from '@/utils/athletePanelSections';
 import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
@@ -122,6 +123,42 @@ function StateNotice({
 }
 
 /**
+ * Shown in place of the athlete's sections while the coach has one of that
+ * athlete's workouts open on the TrainingPeaks calendar. It names the workout
+ * by its TrainingPeaks id only: PlanMyPeak has no read for an activity by
+ * that id yet, and nothing is matched by day or title in its place.
+ */
+function ActivityView({
+  tpWorkoutId,
+  onBack,
+}: {
+  tpWorkoutId: string;
+  onBack: () => void;
+}): ReactElement {
+  return (
+    <section
+      data-testid="activity-view"
+      className="mt-3 rounded-lg border border-gray-200 bg-white p-4"
+    >
+      <h2 className="text-sm font-semibold text-gray-900">Activity</h2>
+      <p className="mt-1 text-xs tabular-nums text-[#4b5563]">
+        TrainingPeaks workout {tpWorkoutId}
+      </p>
+      <p className="mt-2 text-xs text-gray-600">
+        PlanMyPeak details for this activity are not available here yet.
+      </p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="mt-3 rounded border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-800 hover:bg-gray-50"
+      >
+        Back to athlete
+      </button>
+    </section>
+  );
+}
+
+/**
  * Read-only PlanMyPeak summary of the athlete shown in a TrainingPeaks tab.
  *
  * Renders athlete data only in the `athlete` state; every other state is an
@@ -145,6 +182,25 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
       fatigueResistance: sections.isLoaded && show.fatigueResistance,
     });
   const appUrl = usePlanMyPeakAppUrl(environment);
+
+  // The workout open on the calendar, when it belongs to the athlete the
+  // panel resolved. A workout of any other athlete is ignored, and closing
+  // the dialog in TrainingPeaks brings the athlete view back by itself.
+  const tabWorkout = useTabWorkoutView(tabId);
+  const [dismissedWorkoutId, setDismissedWorkoutId] = useState<string | null>(
+    null
+  );
+  const openWorkoutId =
+    state.kind === 'athlete' &&
+    tabWorkout !== null &&
+    tabWorkout.tpAthleteId === tabAthlete?.tpAthleteId &&
+    tabWorkout.tpWorkoutId !== dismissedWorkoutId
+      ? tabWorkout.tpWorkoutId
+      : null;
+  // "Back to athlete" holds only until that workout is closed.
+  if (dismissedWorkoutId !== null && tabWorkout === null) {
+    setDismissedWorkoutId(null);
+  }
 
   return (
     <main className="mx-auto min-h-screen max-w-[960px] bg-white p-3 text-[#1b2540] sm:p-4">
@@ -189,7 +245,14 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
               </p>
             )}
 
-          {sections.isLoaded && (
+          {openWorkoutId !== null && (
+            <ActivityView
+              tpWorkoutId={openWorkoutId}
+              onBack={() => setDismissedWorkoutId(openWorkoutId)}
+            />
+          )}
+
+          {openWorkoutId === null && sections.isLoaded && (
             <MetricCards
               trainingLoad={state.trainingLoad}
               wellness={state.wellness}
@@ -198,30 +261,32 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
             />
           )}
 
-          {sections.isLoaded && show.thisWeek && (
+          {openWorkoutId === null && sections.isLoaded && show.thisWeek && (
             <ThisWeekCard
               section={state.week}
               loadCheck={show.loadCheck ? state.loadCheck : null}
             />
           )}
 
-          {sections.isLoaded && show.rangePeaks && (
+          {openWorkoutId === null && sections.isLoaded && show.rangePeaks && (
             <RangePeaksCard section={state.peakPower} />
           )}
-          {sections.isLoaded && show.dailyPeaks && (
+          {openWorkoutId === null && sections.isLoaded && show.dailyPeaks && (
             <DailyPeaksCard section={state.peakPower} />
           )}
-          {sections.isLoaded && show.powerLevels && (
+          {openWorkoutId === null && sections.isLoaded && show.powerLevels && (
             <PowerLevelsCard section={state.powerModel} />
           )}
-          {sections.isLoaded && show.powerCurve && (
+          {openWorkoutId === null && sections.isLoaded && show.powerCurve && (
             <PowerCurveCard section={state.powerModel} />
           )}
-          {sections.isLoaded && show.fatigueResistance && (
-            <FatigueResistanceCard section={state.fatigueResistance} />
-          )}
+          {openWorkoutId === null &&
+            sections.isLoaded &&
+            show.fatigueResistance && (
+              <FatigueResistanceCard section={state.fatigueResistance} />
+            )}
 
-          {nothingShown && (
+          {openWorkoutId === null && nothingShown && (
             <p className="mt-3 text-xs text-[#4b5563]">
               {ATHLETE_PANEL_STRINGS.ALL_SECTIONS_HIDDEN}
             </p>

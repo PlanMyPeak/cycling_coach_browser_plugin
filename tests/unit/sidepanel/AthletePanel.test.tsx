@@ -26,6 +26,10 @@ vi.mock('@/hooks/useAthletePanel', () => ({
 vi.mock('@/hooks/useAthletePanelSections', () => ({
   useAthletePanelSections: (): unknown => sectionsMock(),
 }));
+const workoutViewMock = vi.fn();
+vi.mock('@/hooks/useTabWorkoutView', () => ({
+  useTabWorkoutView: (): unknown => workoutViewMock(),
+}));
 vi.mock('@/hooks/usePlanMyPeakAppUrl', () => ({
   usePlanMyPeakAppUrl: (): string | null => 'https://portal.planmypeak.com',
 }));
@@ -246,6 +250,7 @@ function showSections(
 describe('AthletePanel', () => {
   beforeEach(() => {
     showSections();
+    workoutViewMock.mockReturnValue(null);
   });
 
   it('should show the athlete, the link and the training state as the dashboard does', () => {
@@ -743,6 +748,102 @@ describe('AthletePanel', () => {
     render(<AthletePanel tabId={7} />);
 
     expect(screen.getByText(/staging planmypeak target/i)).toBeInTheDocument();
+  });
+
+  describe('workout open on the TrainingPeaks calendar', () => {
+    const OPEN = { tpAthleteId: '4100001', tpWorkoutId: '9000001' };
+
+    it('should show the activity in place of the athlete sections', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('activity-view')).toHaveTextContent(
+        'TrainingPeaks workout 9000001'
+      );
+      expect(screen.queryByTestId('card-this-week')).not.toBeInTheDocument();
+      expect(screen.queryByText('Form (TSB)')).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Example Athlete' })
+      ).toBeInTheDocument();
+    });
+
+    it('should go back to the athlete when the workout is closed', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+      const { rerender } = render(<AthletePanel tabId={7} />);
+
+      workoutViewMock.mockReturnValue(null);
+      rerender(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByTestId('activity-view')).not.toBeInTheDocument();
+      expect(screen.getByTestId('card-this-week')).toBeInTheDocument();
+    });
+
+    it('should go back to the athlete on request and stay there for that workout', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+      const { rerender } = render(<AthletePanel tabId={7} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back to athlete' }));
+      rerender(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByTestId('activity-view')).not.toBeInTheDocument();
+      expect(screen.getByTestId('card-this-week')).toBeInTheDocument();
+    });
+
+    it('should show the next workout after going back from the previous one', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+      const { rerender } = render(<AthletePanel tabId={7} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Back to athlete' }));
+
+      workoutViewMock.mockReturnValue({ ...OPEN, tpWorkoutId: '9000002' });
+      rerender(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('activity-view')).toHaveTextContent('9000002');
+    });
+
+    it('should show the same workout again once it was closed and reopened', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+      const { rerender } = render(<AthletePanel tabId={7} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Back to athlete' }));
+
+      workoutViewMock.mockReturnValue(null);
+      rerender(<AthletePanel tabId={7} />);
+      workoutViewMock.mockReturnValue(OPEN);
+      rerender(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('activity-view')).toBeInTheDocument();
+    });
+
+    it('should ignore a workout of an athlete the tab is not showing', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue({ ...OPEN, tpAthleteId: '4100002' });
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByTestId('activity-view')).not.toBeInTheDocument();
+      expect(screen.getByTestId('card-this-week')).toBeInTheDocument();
+    });
+
+    it.each([
+      { kind: 'not_linked' } as AthletePanelState,
+      { kind: 'sign_in', reason: 'signed_out' } as AthletePanelState,
+      { kind: 'mismatch' } as AthletePanelState,
+    ])(
+      'should show no activity when the athlete is not resolved ($kind)',
+      (state) => {
+        show(state);
+        workoutViewMock.mockReturnValue(OPEN);
+
+        render(<AthletePanel tabId={7} />);
+
+        expect(screen.queryByTestId('activity-view')).not.toBeInTheDocument();
+      }
+    );
   });
 
   describe('dev-only lookup mock', () => {
