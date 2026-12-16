@@ -91,6 +91,8 @@ tabs. It is read-only.
   when the athlete records them
 - this week against its plan: TSS, duration and sessions with a bar and a
   percentage, then distance, work, 28-day compliance and the 4-week average
+- the next week load check: a score out of 100 for next week's planned load
+  against recent training, or why there is no score yet
 - an **Open in PlanMyPeak** link to the athlete's page
 
 **How to open it** (on a TrainingPeaks tab; it never opens by itself)

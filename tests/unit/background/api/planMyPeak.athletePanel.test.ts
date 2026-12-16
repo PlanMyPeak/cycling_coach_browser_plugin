@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  fetchPlanMyPeakAthleteLoadCheck,
   fetchPlanMyPeakAthleteProfile,
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
@@ -457,6 +458,118 @@ describe('PlanMyPeak athlete panel reads', () => {
       expect(result.success).toBe(false);
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  describe('fetchPlanMyPeakAthleteLoadCheck', () => {
+    it('should read the score and the first line of evidence for the week', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          isoWeek: '2026-W51',
+          components: {
+            loadProgression: {
+              available: true,
+              score: 82.4,
+              evidence: [' Next week is a sensible step. ', 'More detail'],
+            },
+            sleep: { available: false, suppressedReason: 'no_wellness_data' },
+          },
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteLoadCheck(
+        ATHLETE_ID,
+        '2026-W51'
+      );
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${API}/backend/athletes/${ATHLETE_ID}/weeks/2026-W51/absorption`
+      );
+      expect((fetchMock.mock.calls[0][1] as RequestInit).method ?? 'GET').toBe(
+        'GET'
+      );
+      expect(result).toEqual({
+        success: true,
+        data: {
+          available: true,
+          score: 82.4,
+          headline: 'Next week is a sensible step.',
+        },
+      });
+    });
+
+    it.each([
+      ['insufficient_chronic_history', 'insufficient_history'],
+      ['no_planned_next_week', 'no_planned_next_week'],
+      ['not_implemented', 'other'],
+      ['something_new', 'other'],
+    ])('should map the reason %s to %s', async (suppressedReason, reason) => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          components: {
+            loadProgression: { available: false, suppressedReason },
+          },
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteLoadCheck(
+        ATHLETE_ID,
+        '2026-W51'
+      );
+
+      expect(result).toEqual({
+        success: true,
+        data: { available: false, reason },
+      });
+    });
+
+    it('should accept a score without evidence', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          components: { loadProgression: { available: true, score: 40 } },
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteLoadCheck(
+        ATHLETE_ID,
+        '2026-W51'
+      );
+
+      expect(result).toEqual({
+        success: true,
+        data: { available: true, score: 40, headline: null },
+      });
+    });
+
+    it('should fail as a validation error without the component', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { components: {} }));
+
+      const result = await fetchPlanMyPeakAthleteLoadCheck(
+        ATHLETE_ID,
+        '2026-W51'
+      );
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    });
+
+    it.each([
+      ['../me', '2026-W51'],
+      [ATHLETE_ID, '../2026-W51'],
+      [ATHLETE_ID, '2026-51'],
+    ])(
+      'should refuse athlete %s and week %s without sending anything',
+      async (athleteId, isoWeek) => {
+        const result = await fetchPlanMyPeakAthleteLoadCheck(
+          athleteId,
+          isoWeek
+        );
+
+        expect(result.success).toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('credential policy', () => {

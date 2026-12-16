@@ -68,6 +68,7 @@
 - [x] 5b.4 Name an overridden athlete from their record and date "today" in the athlete's time zone, with hook tests for the fallbacks
 - [x] 5b.5 Build the metric cards with trend lines and the This week card to match the PlanMyPeak athlete dashboard, with component tests; extend the storage test to the new data
 - [x] 5b.6 Update `README.md`, both privacy documents, `CLAUDE.md` and `PLANMYPEAK_INTEGRATION.md` for the new reads, the new data and the new health operations
+- [x] 5b.8 Add the next-week load check to the This week card (read, handler, hook query keyed by the current week, score tile and reasons), with tests at every layer
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 
 ## 6. Integration checks

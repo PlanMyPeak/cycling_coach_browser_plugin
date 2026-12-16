@@ -587,6 +587,14 @@ export interface GetPlanMyPeakAthleteWellnessMessage {
   athleteId: string;
 }
 
+/** Extension pages only: next week's load checked against recent training. */
+export interface GetPlanMyPeakAthleteLoadCheckMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK';
+  athleteId: string;
+  /** The athlete's current ISO week, e.g. `2026-W51`. */
+  isoWeek: string;
+}
+
 export interface ReportUiErrorMessage {
   type: 'REPORT_UI_ERROR';
   surface: UiErrorSurface;
@@ -670,6 +678,7 @@ export type RuntimeMessage =
   | GetPlanMyPeakAthleteWeekMessage
   | GetPlanMyPeakAthleteProfileMessage
   | GetPlanMyPeakAthleteWellnessMessage
+  | GetPlanMyPeakAthleteLoadCheckMessage
   | SiteControlRequestMessage;
 
 export interface FindIntervalsPlanFolderByNameResponse {

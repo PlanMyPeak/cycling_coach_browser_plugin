@@ -352,8 +352,8 @@ the athlete dashboard in PlanMyPeak, so a coach sees the same numbers in both pl
 - **What is shown.** Four stacked cards (fitness, fatigue, form, resting HR 7D) with a
   28-day trend line each, then a "This week" card: TSS, duration and sessions against plan
   with a bar and percentage, then distance, work, 28-day compliance and the 4-week average.
-  The dashboard's "next week load check" is not shown: it is produced by a compute request,
-  and the panel sends reads only.
+  Inside that card, the "next week load check": a score out of 100 with PlanMyPeak's own
+  one-line explanation, or the reason there is none.
 - **Reads.** Training load now asks for 45 days (28 for the trend, 7 more for the change,
   slack for time zones) and returns every completed day; projected days are dropped in the
   background so the panel cannot show a forecast as a measurement. The weekly summary asks
@@ -362,7 +362,12 @@ the athlete dashboard in PlanMyPeak, so a coach sees the same numbers in both pl
   (`GET /backend/athletes/{id}`, of which only `athlete.firstName`, `lastName` and
   `timeZone` are parsed) and daily wellness
   (`GET /backend/athletes/{id}/daily-wellness?from&to`, resting heart rate and sleep per
-  day). The health event's operation enum gains `profile` and `wellness`.
+  day). A third, the load check, is `GET /backend/athletes/{id}/weeks/{isoWeek}/absorption`,
+  of which only `components.loadProgression` is parsed; it is asked for the week the
+  weekly summary calls current, so it waits for that read, and the week is validated as an
+  ISO week before it is put in a path. (An earlier note here said the check was a compute
+  request the read-only panel could not send; the route is a plain `GET`.) The health
+  event's operation enum gains `profile`, `wellness` and `load_check`.
 - **One model, UI-free.** `src/utils/athletePanelModel.ts` holds the rules: which day is
   "today", the change over 7 days, the form zones, the resting-HR average, the trend path,
   the progress rows, compliance and the week's date range. `src/sidepanel/format.ts` holds

@@ -92,6 +92,11 @@ function respond(message: { type: string }): unknown {
         success: true,
         data: { displayName: PROFILE_NAME, timeZone: 'Australia/Sydney' },
       };
+    case 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK':
+      return {
+        success: true,
+        data: { available: true, score: 82, headline: 'Headline text' },
+      };
     case 'GET_PLANMYPEAK_ATHLETE_WELLNESS':
       return {
         success: true,
@@ -153,6 +158,7 @@ describe('athlete panel storage', () => {
       '61.25',
       '46.5',
       '73912',
+      'Headline text',
       '2026-W51',
     ]) {
       expect(writes('local')).not.toContain(fragment);

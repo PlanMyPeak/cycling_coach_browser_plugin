@@ -113,6 +113,10 @@ function athleteState(
         ],
       },
     },
+    loadCheck: {
+      status: 'ready',
+      data: { available: false, reason: 'no_planned_next_week' },
+    },
     wellness: {
       status: 'ready',
       data: {
@@ -227,6 +231,67 @@ describe('AthletePanel', () => {
     expect(screen.getByTestId('week-work')).toHaveTextContent('1,300 kJ');
     expect(screen.getByTestId('week-compliance')).toHaveTextContent('90%');
     expect(screen.getByTestId('week-average')).toHaveTextContent('284 TSS');
+  });
+
+  it('should explain why next week has no load score', () => {
+    show(athleteState());
+
+    render(<AthletePanel tabId={7} />);
+
+    const panel = screen.getByTestId('load-check');
+    expect(panel).toHaveTextContent('Next week load check');
+    expect(panel).toHaveTextContent(
+      "No planned workouts next week. Schedule next week's plan to see how it stacks up against recent training."
+    );
+    expect(screen.queryByTestId('load-score')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [42.4, '42', '#fee2e2'],
+    [60, '60', '#fef3c7'],
+    [82.6, '83', '#dcfce7'],
+  ])(
+    'should show a load score of %f as %s with its tone',
+    (score, shown, tone) => {
+      show(
+        athleteState({
+          loadCheck: {
+            status: 'ready',
+            data: { available: true, score, headline: 'A sensible step up.' },
+          },
+        })
+      );
+
+      render(<AthletePanel tabId={7} />);
+
+      const tile = screen.getByRole('img', {
+        name: `Load progression ${shown} out of 100`,
+      });
+      expect(tile).toHaveTextContent(`${shown}/ 100`);
+      expect(tile.className).toContain(tone);
+      expect(screen.getByTestId('load-check')).toHaveTextContent(
+        'A sensible step up.'
+      );
+    }
+  );
+
+  it('should keep the week when the load check fails, with a retry', () => {
+    const retry = vi.fn();
+    show(athleteState({ loadCheck: { status: 'error', retry } }));
+
+    render(<AthletePanel tabId={7} />);
+
+    expect(screen.getByTestId('progress-tss')).toHaveTextContent('146');
+    fireEvent.click(screen.getByRole('button', { name: /retry load check/i }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not show the load check until the week itself is shown', () => {
+    show(athleteState({ week: { status: 'loading' } }));
+
+    render(<AthletePanel tabId={7} />);
+
+    expect(screen.queryByTestId('load-check')).not.toBeInTheDocument();
   });
 
   it('should show zeros and dashes for an empty week, not an error', () => {

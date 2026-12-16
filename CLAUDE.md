@@ -855,7 +855,8 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - `src/background/athletePanel/handlers.ts` — the reads
   (`RESOLVE_PLANMYPEAK_ATHLETE`, `GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD`,
   `GET_PLANMYPEAK_ATHLETE_WEEK`, `GET_PLANMYPEAK_ATHLETE_PROFILE`,
-  `GET_PLANMYPEAK_ATHLETE_WELLNESS`) and their health event
+  `GET_PLANMYPEAK_ATHLETE_WELLNESS`, `GET_PLANMYPEAK_ATHLETE_LOAD_CHECK`)
+  and their health event
 - `src/utils/athletePanelModel.ts`, `src/sidepanel/format.ts` — the UI-free
   rules and rounding behind every number the panel shows
 - `src/background/api/planMyPeak.ts` — `lookupPlanMyPeakAthlete`,
@@ -942,9 +943,7 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   from the training-load answer, so a forecast cannot be shown as a
   measurement.
 
-**Known limits**: only the `{view}/athletes/{id}` route is recognised; the
-dashboard's next-week load check is not shown (it is a compute request, and
-the panel only reads); the chip
+**Known limits**: only the `{view}/athletes/{id}` route is recognised; the chip
 hides while the panel is open only where the browser reports panel open/close;
 the keyboard command ships without a default key.
 

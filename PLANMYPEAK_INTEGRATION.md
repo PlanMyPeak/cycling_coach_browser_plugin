@@ -587,7 +587,7 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 ## Athlete Side Panel Reads
 
 The athlete side panel (an extension page shown beside TrainingPeaks) reads
-five PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
+six PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
 All are `GET` requests sent by the background worker with the signed-in
 coach's stored session; the panel never writes. They are served to the
 extension's own pages only and are **not** site-control request types, so a
@@ -628,6 +628,7 @@ GET /api/backend/athletes/{athleteId}/training-load?startDate=YYYY-MM-DD&endDate
 GET /api/backend/athletes/{athleteId}/weekly-summary?weeks=5
 GET /api/backend/athletes/{athleteId}
 GET /api/backend/athletes/{athleteId}/daily-wellness?from=YYYY-MM-DD&to=YYYY-MM-DD
+GET /api/backend/athletes/{athleteId}/weeks/{isoWeek}/absorption
 ```
 
 - **Training load** is requested from 45 days ago through tomorrow (UTC).
@@ -652,6 +653,12 @@ GET /api/backend/athletes/{athleteId}/daily-wellness?from=YYYY-MM-DD&to=YYYY-MM-
   and `sleepHours` (each number or `null`). The resting heart rate card
   averages the last 7 days that have a reading and is left out when the last
   28 days have none.
+
+- **Load check** is requested for the current week named by the weekly
+  summary (`YYYY-Www`). Only `components.loadProgression` is parsed: with
+  `available: true` the panel shows `score` out of 100 and the first entry of
+  `evidence`; with `available: false` it explains `suppressedReason`
+  (`insufficient_chronic_history`, `no_planned_next_week`, anything else).
 
 The figures, rounding and wording match the athlete dashboard in PlanMyPeak.
 

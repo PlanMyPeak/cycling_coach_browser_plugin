@@ -187,6 +187,27 @@ before it and their average TSS. A figure PlanMyPeak did not send SHALL be shown
 - **WHEN** the current week has no completed or planned work
 - **THEN** the panel shows zeros and dashes, not an error
 
+### Requirement: Next week's load check is shown with the current week
+
+The This week card SHALL show PlanMyPeak's check of next week's planned load against recent
+training: a score out of 100 with PlanMyPeak's one-line explanation, or the reason no score
+exists. It SHALL be requested for the week PlanMyPeak reports as current.
+
+#### Scenario: Score available
+
+- **WHEN** the check has a score of 82
+- **THEN** the card shows 82 out of 100 with the explanation, toned green
+
+#### Scenario: Nothing planned next week
+
+- **WHEN** the check has no score because nothing is planned next week
+- **THEN** the card says so and suggests scheduling next week's plan
+
+#### Scenario: Check fails
+
+- **WHEN** the check cannot be read
+- **THEN** the rest of the This week card stays and a retry is offered
+
 ### Requirement: An overridden athlete is named from their own record
 
 The panel SHALL show the name the lookup returns for a linked athlete. For an athlete

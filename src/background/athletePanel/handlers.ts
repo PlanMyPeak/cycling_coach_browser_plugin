@@ -19,6 +19,7 @@
  */
 
 import {
+  fetchPlanMyPeakAthleteLoadCheck,
   fetchPlanMyPeakAthleteProfile,
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
@@ -27,6 +28,7 @@ import {
 } from '@/background/api/planMyPeak';
 import type {
   PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteLoadCheck,
   PlanMyPeakAthleteProfile,
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeeks,
@@ -201,5 +203,30 @@ export async function handleGetPlanMyPeakAthleteWellness(
 
   const result = await fetchPlanMyPeakAthleteWellness(message.athleteId);
   reportReadFailure('wellness', result);
+  return result;
+}
+
+export async function handleGetPlanMyPeakAthleteLoadCheck(
+  message: { athleteId: unknown; isoWeek: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthleteLoadCheck>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+  if (
+    typeof message.isoWeek !== 'string' ||
+    !/^\d{4}-W\d{2}$/.test(message.isoWeek)
+  ) {
+    return refused('Invalid week');
+  }
+
+  const result = await fetchPlanMyPeakAthleteLoadCheck(
+    message.athleteId,
+    message.isoWeek
+  );
+  reportReadFailure('load_check', result);
   return result;
 }

@@ -71,9 +71,11 @@ import {
   PlanMyPeakAthleteLookupResponseSchema,
   PlanMyPeakDailyWellnessResponseSchema,
   PlanMyPeakTrainingLoadResponseSchema,
+  PlanMyPeakWeeklyAbsorptionResponseSchema,
   PlanMyPeakWeeklySummaryResponseSchema,
   isPlanMyPeakAthleteId,
   type PlanMyPeakAthleteResolution,
+  type PlanMyPeakAthleteLoadCheck,
   type PlanMyPeakAthleteProfile,
   type PlanMyPeakAthleteTrainingLoad,
   type PlanMyPeakAthleteWeeks,
@@ -1314,6 +1316,57 @@ export async function fetchPlanMyPeakAthleteProfile(
   return {
     success: true,
     data: { displayName, timeZone: timeZone?.trim() || null },
+  };
+}
+
+/**
+ * Next week's planned load checked against recent training, for the given
+ * (current) ISO week. A read: PlanMyPeak answers from what it already holds.
+ */
+export async function fetchPlanMyPeakAthleteLoadCheck(
+  athleteId: string,
+  isoWeek: string
+): Promise<ApiResponse<PlanMyPeakAthleteLoadCheck>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!/^\d{4}-W\d{2}$/.test(isoWeek)) {
+    return invalidRequest('Invalid week');
+  }
+
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/weeks/${isoWeek}/absorption`,
+    PlanMyPeakWeeklyAbsorptionResponseSchema,
+    'Fetching PlanMyPeak athlete load check'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  const check = result.data.components.loadProgression;
+  if (check.available) {
+    return {
+      success: true,
+      data: {
+        available: true,
+        score: check.score,
+        headline: check.evidence[0]?.trim() || null,
+      },
+    };
+  }
+
+  return {
+    success: true,
+    data: {
+      available: false,
+      reason:
+        check.suppressedReason === 'insufficient_chronic_history'
+          ? 'insufficient_history'
+          : check.suppressedReason === 'no_planned_next_week'
+            ? 'no_planned_next_week'
+            : 'other',
+    },
   };
 }
 

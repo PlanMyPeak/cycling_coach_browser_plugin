@@ -191,7 +191,7 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
             today={state.today}
           />
 
-          <ThisWeekCard section={state.week} />
+          <ThisWeekCard section={state.week} loadCheck={state.loadCheck} />
 
           {appUrl && (
             <a

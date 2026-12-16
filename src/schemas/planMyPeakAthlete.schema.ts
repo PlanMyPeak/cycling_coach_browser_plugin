@@ -122,6 +122,27 @@ export type PlanMyPeakDailyWellnessResponse = z.infer<
   typeof PlanMyPeakDailyWellnessResponseSchema
 >;
 
+const LoadProgressionSchema = z.discriminatedUnion('available', [
+  z.object({
+    available: z.literal(true),
+    score: z.number(),
+    evidence: z.array(z.string()).default([]),
+  }),
+  z.object({
+    available: z.literal(false),
+    suppressedReason: z.string(),
+  }),
+]);
+
+/** A week's absorption check: only the load-progression component is read. */
+export const PlanMyPeakWeeklyAbsorptionResponseSchema = z.object({
+  components: z.object({ loadProgression: LoadProgressionSchema }),
+});
+
+export type PlanMyPeakWeeklyAbsorptionResponse = z.infer<
+  typeof PlanMyPeakWeeklyAbsorptionResponseSchema
+>;
+
 /** What the panel is told about an athlete resolution. */
 export type PlanMyPeakAthleteResolution =
   | {
@@ -185,3 +206,17 @@ export interface PlanMyPeakAthleteWellnessDay {
 export interface PlanMyPeakAthleteWellness {
   days: PlanMyPeakAthleteWellnessDay[];
 }
+
+/** Why next week's load has no score, in the terms the panel explains. */
+export type PlanMyPeakLoadCheckSuppressedReason =
+  | 'insufficient_history'
+  | 'no_planned_next_week'
+  | 'other';
+
+/**
+ * Next week's planned load against recent training: a score out of 100 with
+ * PlanMyPeak's own one-line explanation, or the reason there is none.
+ */
+export type PlanMyPeakAthleteLoadCheck =
+  | { available: true; score: number; headline: string | null }
+  | { available: false; reason: PlanMyPeakLoadCheckSuppressedReason };

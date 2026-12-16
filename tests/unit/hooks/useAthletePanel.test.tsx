@@ -38,17 +38,26 @@ const LOAD = {
   warmUp: false,
 };
 const WEEK = {
-  isoWeek: '2026-W51',
-  completedTss: 210,
-  plannedTss: 300,
-  durationSeconds: 14400,
-  activityCount: 3,
+  weeks: [
+    {
+      isoWeek: '2026-W51',
+      completedTss: 210,
+      plannedTss: 300,
+      durationSeconds: 14400,
+      plannedDurationSeconds: null,
+      activityCount: 3,
+      plannedActivityCount: null,
+      distanceMeters: null,
+      energyKilojoules: null,
+    },
+  ],
 };
 
 const PROFILE = { displayName: 'Recorded Name', timeZone: 'Australia/Sydney' };
 const WELLNESS = {
   days: [{ date: '2026-12-15', restingHeartRateBpm: 46, sleepHours: 8 }],
 };
+const LOAD_CHECK = { available: false, reason: 'no_planned_next_week' };
 
 type Message = { type: string; tpAthleteId?: string; athleteId?: string };
 type Responder = (message: Message) => unknown;
@@ -86,6 +95,8 @@ function linkedAthlete(message: Message): unknown {
       return { success: true, data: PROFILE };
     case 'GET_PLANMYPEAK_ATHLETE_WELLNESS':
       return { success: true, data: WELLNESS };
+    case 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK':
+      return { success: true, data: LOAD_CHECK };
     default:
       return { success: true };
   }
@@ -390,6 +401,43 @@ describe('useAthletePanel', () => {
         'GET_PLANMYPEAK_ATHLETE_WELLNESS',
       ])
     );
+  });
+
+  it('should ask for the load check of the week PlanMyPeak calls current, after the week is read', async () => {
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        loadCheck: { status: 'ready', data: LOAD_CHECK },
+      })
+    );
+    const sent = vi
+      .mocked(chrome.runtime.sendMessage)
+      .mock.calls.map((call) => call[0] as Message & { isoWeek?: string })
+      .filter(
+        (message) => message.type === 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK'
+      );
+    expect(sent).toEqual([
+      {
+        type: 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK',
+        athleteId: ID_ONE,
+        isoWeek: '2026-W51',
+      },
+    ]);
+  });
+
+  it('should not ask for the load check when the week cannot be read', async () => {
+    respondWith((message) =>
+      message.type === 'GET_PLANMYPEAK_ATHLETE_WEEK'
+        ? { success: false, error: { message: 'HTTP 500' } }
+        : linkedAthlete(message)
+    );
+    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({ week: { status: 'error' } })
+    );
+    expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_LOAD_CHECK');
   });
 
   it('should keep the name the lookup gave a linked athlete', async () => {

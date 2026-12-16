@@ -58,6 +58,11 @@ const WELLNESS: RuntimeMessage = {
   type: 'GET_PLANMYPEAK_ATHLETE_WELLNESS',
   athleteId: ATHLETE_ID,
 };
+const LOAD_CHECK: RuntimeMessage = {
+  type: 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK',
+  athleteId: ATHLETE_ID,
+  isoWeek: '2026-W51',
+};
 
 const fetchMock = vi.fn();
 
@@ -120,6 +125,7 @@ describe('athlete side panel messages', () => {
       ['GET_PLANMYPEAK_ATHLETE_WEEK', WEEK],
       ['GET_PLANMYPEAK_ATHLETE_PROFILE', PROFILE],
       ['GET_PLANMYPEAK_ATHLETE_WELLNESS', WELLNESS],
+      ['GET_PLANMYPEAK_ATHLETE_LOAD_CHECK', LOAD_CHECK],
     ])(
       'should refuse %s from a tab without calling PlanMyPeak',
       async (_n, message) => {
@@ -202,6 +208,32 @@ describe('athlete side panel messages', () => {
       expect(captureTelemetry).not.toHaveBeenCalled();
     });
 
+    it('should serve the load check and refuse a malformed week', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          components: {
+            loadProgression: {
+              available: false,
+              suppressedReason: 'no_planned_next_week',
+            },
+          },
+        })
+      );
+
+      expect(await handleMessage(LOAD_CHECK, panelSender)).toEqual({
+        success: true,
+        data: { available: false, reason: 'no_planned_next_week' },
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      const refused = await handleMessage(
+        { ...LOAD_CHECK, isoWeek: '../coaches' } as RuntimeMessage,
+        panelSender
+      );
+      expect(refused).toMatchObject({ success: false });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('should send only read requests', async () => {
       fetchMock.mockImplementation(async () => jsonResponse(200, WEEK_BODY));
 
@@ -210,6 +242,7 @@ describe('athlete side panel messages', () => {
       await handleMessage(WEEK, panelSender);
       await handleMessage(PROFILE, panelSender);
       await handleMessage(WELLNESS, panelSender);
+      await handleMessage(LOAD_CHECK, panelSender);
 
       for (const call of fetchMock.mock.calls) {
         const init = call[1] as RequestInit;

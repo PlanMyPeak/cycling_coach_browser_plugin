@@ -1,7 +1,11 @@
 import type { ReactElement } from 'react';
 
 import type { AthletePanelSection } from '@/hooks/useAthletePanel';
-import type { PlanMyPeakAthleteWeeks } from '@/schemas/planMyPeakAthlete.schema';
+import type {
+  PlanMyPeakAthleteLoadCheck,
+  PlanMyPeakAthleteWeeks,
+  PlanMyPeakLoadCheckSuppressedReason,
+} from '@/schemas/planMyPeakAthlete.schema';
 import {
   CARD_CLASS,
   ERROR_CLASS,
@@ -136,11 +140,114 @@ function WeekBody({ data }: { data: PlanMyPeakAthleteWeeks }): ReactElement {
   );
 }
 
+const LOAD_CHECK_LABEL = 'Next week load check';
+
+const SUPPRESSED_COPY: Record<PlanMyPeakLoadCheckSuppressedReason, string> = {
+  insufficient_history:
+    'Not enough recent history yet. Sync three weeks of activities to start tracking whether next week is a sensible step.',
+  no_planned_next_week:
+    "No planned workouts next week. Schedule next week's plan to see how it stacks up against recent training.",
+  other:
+    'We need a little more data to score this week. Check back after the next sync.',
+};
+
+/** The score tile's tone: red below 50, amber from 50 to 74, green from 75. */
+function loadScoreToneClass(score: number): string {
+  if (score < 50) {
+    return 'bg-[#fee2e2] text-[#7f1d1d]';
+  }
+  if (score < 75) {
+    return 'bg-[#fef3c7] text-[#92400e]';
+  }
+  return 'bg-[#dcfce7] text-[#166534]';
+}
+
+function LoadCheckBody({
+  section,
+}: {
+  section: AthletePanelSection<PlanMyPeakAthleteLoadCheck>;
+}): ReactElement {
+  if (section.status === 'loading') {
+    return (
+      <div>
+        <p className={MONO_LABEL_CLASS}>{LOAD_CHECK_LABEL}</p>
+        <p className={`mt-1 ${QUIET_CLASS}`}>Checking next week's load…</p>
+      </div>
+    );
+  }
+  if (section.status === 'error') {
+    return (
+      <div>
+        <p className={MONO_LABEL_CLASS}>{LOAD_CHECK_LABEL}</p>
+        <p role="alert" className={`mt-1 ${ERROR_CLASS}`}>
+          Could not check next week's load. Try again in a moment.
+        </p>
+        <button
+          type="button"
+          onClick={section.retry}
+          className={RETRY_BUTTON_CLASS}
+        >
+          Retry load check
+        </button>
+      </div>
+    );
+  }
+  if (!section.data.available) {
+    return (
+      <div>
+        <p className={MONO_LABEL_CLASS}>{LOAD_CHECK_LABEL}</p>
+        <p className="mt-1 text-sm text-[#1b2540]">
+          {SUPPRESSED_COPY[section.data.reason]}
+        </p>
+      </div>
+    );
+  }
+
+  const score = formatWhole(section.data.score);
+  return (
+    <>
+      <div
+        role="img"
+        aria-label={`Load progression ${score} out of 100`}
+        data-testid="load-score"
+        className={`grid h-14 w-14 shrink-0 place-content-center rounded-xl text-center leading-none ${loadScoreToneClass(section.data.score)}`}
+      >
+        <span className="text-[22px] font-bold">{score}</span>
+        <span className="mt-1 text-[11px]">/ 100</span>
+      </div>
+      <div>
+        <p className={MONO_LABEL_CLASS}>{LOAD_CHECK_LABEL}</p>
+        {section.data.headline && (
+          <p className="mt-1 text-sm text-[#1b2540]">{section.data.headline}</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Next week's planned load against recent training, in a recessed panel. */
+function LoadCheckPanel({
+  section,
+}: {
+  section: AthletePanelSection<PlanMyPeakAthleteLoadCheck>;
+}): ReactElement {
+  return (
+    <div
+      data-testid="load-check"
+      className="mt-[18px] flex items-start gap-3 rounded-xl bg-white p-3.5"
+    >
+      <LoadCheckBody section={section} />
+    </div>
+  );
+}
+
 /** The current week against its plan, with recent load figures. */
 export function ThisWeekCard({
   section,
+  loadCheck,
 }: {
   section: AthletePanelSection<PlanMyPeakAthleteWeeks>;
+  loadCheck: AthletePanelSection<PlanMyPeakAthleteLoadCheck>;
 }): ReactElement {
   const current =
     section.status === 'ready'
@@ -181,6 +288,7 @@ export function ThisWeekCard({
       ) : (
         <WeekBody data={section.data} />
       )}
+      {section.status === 'ready' && <LoadCheckPanel section={loadCheck} />}
     </section>
   );
 }

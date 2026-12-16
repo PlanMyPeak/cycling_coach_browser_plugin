@@ -36,6 +36,7 @@ import { usePlanMyPeakEnvironment } from '@/hooks/usePlanMyPeakEnvironment';
 import { useTabAthlete } from '@/hooks/useTabAthlete';
 import type {
   PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteLoadCheck,
   PlanMyPeakAthleteProfile,
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeeks,
@@ -43,6 +44,7 @@ import type {
 } from '@/schemas/planMyPeakAthlete.schema';
 import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import type {
+  GetPlanMyPeakAthleteLoadCheckMessage,
   GetPlanMyPeakAthleteProfileMessage,
   GetPlanMyPeakAthleteTrainingLoadMessage,
   GetPlanMyPeakAthleteWellnessMessage,
@@ -92,6 +94,7 @@ export type AthletePanelState =
       trainingLoad: AthletePanelSection<PlanMyPeakAthleteTrainingLoad>;
       week: AthletePanelSection<PlanMyPeakAthleteWeeks>;
       wellness: AthletePanelSection<PlanMyPeakAthleteWellness>;
+      loadCheck: AthletePanelSection<PlanMyPeakAthleteLoadCheck>;
     };
 
 export interface UseAthletePanelResult {
@@ -295,6 +298,26 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
     refetchOnMount: true,
   });
 
+  // Asked for the week PlanMyPeak itself calls current, so it waits for the
+  // weekly read instead of guessing the week from the clock.
+  const currentIsoWeek = week.data?.weeks[week.data.weeks.length - 1]?.isoWeek;
+  const loadCheck = useQuery<PlanMyPeakAthleteLoadCheck, Error>({
+    queryKey: [...lookupKey, athleteId, 'loadCheck', currentIsoWeek ?? null],
+    queryFn: () =>
+      panelRead<
+        GetPlanMyPeakAthleteLoadCheckMessage,
+        PlanMyPeakAthleteLoadCheck
+      >({
+        type: 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK',
+        athleteId: athleteId as string,
+        isoWeek: currentIsoWeek as string,
+      }),
+    enabled: athleteId !== null && currentIsoWeek !== undefined,
+    retry: false,
+    staleTime: PANEL_STALE_MS,
+    refetchOnMount: true,
+  });
+
   const [now, setNow] = useState(() => new Date());
   const today = localToday(now, profile.data?.timeZone ?? null);
   const sections = {
@@ -302,6 +325,7 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
     trainingLoad: section(trainingLoad),
     week: section(week),
     wellness: section(wellness),
+    loadCheck: section(loadCheck),
   };
 
   const refresh = useCallback((): void => {
