@@ -149,7 +149,7 @@ export type PlanMyPeakAthleteResolution =
       status: 'resolved';
       athleteId: string;
       displayName: string;
-      /** `override` only in local-target builds; see athleteLookupOverride. */
+      /** `override` only in local-target builds; see athleteLookupMock. */
       source: 'lookup' | 'override';
     }
   | { status: 'not_linked' }

@@ -119,7 +119,7 @@ the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.
 
 **What the states mean**
 
-- _This athlete is not linked in PlanMyPeak_: PlanMyPeak does not know this
+- _Athlete not found in PlanMyPeak_: PlanMyPeak does not know this
   TrainingPeaks athlete for the signed-in coach. No data is shown; the
   extension never guesses a match.
 - _PlanMyPeak could not be reached_: the lookup failed. Use **Try again**.
@@ -142,7 +142,7 @@ TrainingPeaks**. The panel needs Chrome 116 or newer (or a Chromium browser
 with a side panel); elsewhere the button and the popup entry are not shown.
 
 > The athlete lookup this depends on is not available in PlanMyPeak yet, so in
-> a released build every athlete currently reads "not linked". See
+> a released build every athlete currently reads "not found". See
 > `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 ## Development

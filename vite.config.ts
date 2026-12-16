@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { crx } from '@crxjs/vite-plugin';
 import rawManifest from './public/manifest.json';
+import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 
 // Loopback patterns for local-target builds only; production builds never see
@@ -43,16 +44,46 @@ export function withLocalDevelopmentHosts(): typeof rawManifest {
   };
 }
 
+/**
+ * Where a developer keeps the one athlete pair the dev-only lookup mock
+ * answers for (see `src/services/athleteLookupMock.ts`). The directory is
+ * ignored by git: the pair names a real athlete and must not be committed.
+ *
+ *   { "tpAthleteId": "<digits>", "planMyPeakAthleteId": "<id>" }
+ */
+const ATHLETE_LOOKUP_MOCK_FILE = '.tmp/athlete-lookup-mock.json';
+
+/** The pair for a local-target build or dev server; null for every other. */
+function readAthleteLookupMock(enabled: boolean): unknown {
+  const file = path.resolve(import.meta.dirname, ATHLETE_LOOKUP_MOCK_FILE);
+  if (!enabled || !existsSync(file)) {
+    return null;
+  }
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 // https://vitejs.dev/config/
-export default defineConfig(() => {
-  const isLocalPlanMyPeakTarget =
-    process.env.VITE_PLANMYPEAK_TARGET === 'local';
+export default defineConfig(({ command }) => {
+  const target = process.env.VITE_PLANMYPEAK_TARGET;
+  const isLocalPlanMyPeakTarget = target === 'local';
   const manifest = isLocalPlanMyPeakTarget
     ? withLocalDevelopmentHosts()
     : rawManifest;
 
   return {
     plugins: [react(), crx({ manifest })],
+    define: {
+      __ATHLETE_LOOKUP_MOCK__: JSON.stringify(
+        readAthleteLookupMock(
+          isLocalPlanMyPeakTarget ||
+            (command === 'serve' && target !== 'production')
+        )
+      ),
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),

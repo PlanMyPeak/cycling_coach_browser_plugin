@@ -28,7 +28,7 @@
 - [x] 3.12 Implement `src/services/athleteLookupOverride.ts` and the availability constant in `src/utils/constants.ts`; verify the 3.11 tests pass
 - [x] 3.13 Write failing handler tests: with a typed id `RESOLVE_PLANMYPEAK_ATHLETE` resolves without a fetch, with the placeholder display name and `source: 'override'`; an athlete without one reaches the real lookup; the sender gate and the sandbox × production refusal still win over a typed id; a production build with a stale mapping still calls the real lookup
 - [x] 3.14 Apply the override in the `RESOLVE_PLANMYPEAK_ATHLETE` handler immediately before the lookup call; verify the 3.13 tests pass
-- [ ] 3.15 Document the override for developers in `PLANMYPEAK_INTEGRATION.md` using an invented id; verify the steps against a local-target build
+- [ ] 3.15 Document the lookup mock for developers in `PLANMYPEAK_INTEGRATION.md` using an invented id; verify the steps against a local-target build
 
 ## 4. Side panel page
 
@@ -72,19 +72,20 @@
 - [x] 5b.9 Add the "Athlete panel contents" Settings card: a UI-free section model, the stored list of hidden sections, the panel hiding and not requesting hidden sections, with tests for the model, the card, the panel and the skipped reads; update `README.md`, both privacy documents and `CLAUDE.md`
 - [x] 5b.10 Make the panel layout follow its width (container queries on the cards); verify by rendering the built panel at 320, 420, 620 and 1000px with no horizontal overflow
 - [x] 5b.11 Add five power sections from PlanMyPeak's power analysis (peaks, daily peaks, power levels, power-duration curve, fatigue resistance): three reads with schema, API, handler, site-control and storage tests, a UI-free power model, formatters, cards and charts with tests, each section in the Settings card; update `README.md`, both privacy documents, `CLAUDE.md` and `PLANMYPEAK_INTEGRATION.md`
-- [ ] 5b.12 On staging, with a typed athlete id: confirm the power routes accept the PlanMyPeak athlete id and the five sections match the power analysis page for the same athlete and the last 90 days
+- [ ] 5b.12 On staging, with the mocked athlete: confirm the power routes accept the PlanMyPeak athlete id and the five sections match the power analysis page for the same athlete and the last 90 days
 - [x] 5b.13 Show the TrainingPeaks athlete id from the tab URL at the top of the panel in every state, marking the sandbox environment; component tests
+- [x] 5b.14 Replace the typed lookup override with a fixed dev-only lookup mock: one TrainingPeaks/PlanMyPeak athlete pair read from an ignored file at build time, every other athlete "not found"; remove the text field, its session storage and the panel on non-TrainingPeaks tabs; retitle the state "Athlete not found in PlanMyPeak"; service, handler, panel, storage and production-bundle tests; update `README.md`, `CLAUDE.md`, the privacy document, `PLANMYPEAK_INTEGRATION.md`, the design and both specs. Supersedes 3.11 to 3.14, 4.12 to 4.14
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 
 ## 6. Integration checks
 
 - [x] 6.1 Run `make check` and `make test-unit`; verify both pass
-- [ ] 6.2 Run `make build-local`, select PlanMyPeak staging, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, an athlete with no typed id shows "not linked" with the override field, typing a real staging athlete's id shows data that matches the athlete's PlanMyPeak page, switching athletes updates the panel, the toolbar icon still opens the popup
+- [ ] 6.2 Run `make build-local`, select PlanMyPeak staging, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, with the ignored pair file in place the mocked athlete shows data that matches the athlete's PlanMyPeak page and any other athlete shows "Athlete not found in PlanMyPeak" with no field, switching athletes updates the panel, the toolbar icon still opens the popup
 - [ ] 6.3 Verify on a PlanMyPeak page that the import overlay and site-control `PING` behave as before
 - [x] 6.4 Run `openspec validate add-tp-athlete-side-panel --strict`; verify it passes
-- [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "not linked", no override field), and remove the "provisional" note from `PLANMYPEAK_INTEGRATION.md`
+- [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "Athlete not found in PlanMyPeak", no mock mark), and remove the "provisional" note from `PLANMYPEAK_INTEGRATION.md`
 
 ## Workflow follow-up
 
-- The extension is built and verified against the dev-only lookup override. Release it only once the real PlanMyPeak lookup endpoint is in production and task 6.5 has passed.
+- The extension is built and verified against the dev-only lookup mock. Release it only once the real PlanMyPeak lookup endpoint is in production and task 6.5 has passed.
 - Archive the change once released.

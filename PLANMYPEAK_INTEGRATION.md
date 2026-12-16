@@ -610,7 +610,7 @@ GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
 | Answer | Body                                                                  | Meaning for the panel                           |
 | ------ | --------------------------------------------------------------------- | ----------------------------------------------- |
 | `200`  | `{ "athleteId": "<PlanMyPeak athlete id>", "displayName": "<name>" }` | Athlete resolved                                |
-| `404`  | any                                                                   | "Not linked in PlanMyPeak"                      |
+| `404`  | any                                                                   | "Athlete not found in PlanMyPeak"               |
 | other  | any                                                                   | "PlanMyPeak could not be reached", with a retry |
 
 - `athleteId` must be 1 to 64 letters, digits and hyphens; `displayName` must
@@ -646,8 +646,8 @@ GET /api/backend/athletes/{athleteId}/weeks/{isoWeek}/absorption
   optional figures are shown as a dash.
 - **Athlete record**: only `athlete.firstName`, `athlete.lastName` and
   `athlete.timeZone` are parsed. The time zone decides which day is "today";
-  the name is used only for an athlete resolved by the development override
-  below (a linked athlete keeps the lookup's `displayName`).
+  the name is used only for an athlete resolved by the development lookup
+  mock below (a linked athlete keeps the lookup's `displayName`).
 - **Daily wellness** is requested for the last 30 days through tomorrow
   (UTC). Per entry of `days` the panel reads `date`, `restingHeartRateBpm`
   and `sleepHours` (each number or `null`). The resting heart rate card
@@ -701,32 +701,40 @@ never tries another id.
 ### Developing before the lookup exists (local-target builds only)
 
 Until the lookup endpoint is available, a **local-target build**
-(`make dev` or `make build-local`) offers a development-only field in the
-panel in its place:
+(`make dev` or `make build-local`) can stand in for it with one fixed athlete:
 
-1. In Settings, select the PlanMyPeak **Staging** or **Local** environment and
-   sign in to it. The field is never offered against production.
-2. Open an athlete's calendar on TrainingPeaks and open the side panel. It
-   shows "not linked" with a field labelled "PlanMyPeak athlete id
-   (development only)".
-3. Paste the PlanMyPeak id of a real athlete of the signed-in coach on that
-   environment, for example `00000000-0000-4000-8000-000000000001`, and save.
-   The panel shows that athlete's name from their PlanMyPeak record (or
-   `Athlete {id} (lookup override)` if it cannot be read), marked as a
-   development override, with their real training state and week.
-4. Click **Clear override** under the athlete's name to go back to the real
-   lookup.
+1. Create `.tmp/athlete-lookup-mock.json` in your checkout. The `.tmp/`
+   directory is ignored by git, and the file must stay out of the repository
+   because it names a real athlete:
 
-**Without TrainingPeaks.** A local-target build also offers the panel on any
-tab, so no TrainingPeaks session is needed: open any web page, open the
-extension popup and choose **Open athlete panel**. The panel says "Open an
-athlete's calendar" and shows the same field; the id typed there is shown
-directly and kept in memory until the panel closes.
+   ```json
+   {
+     "tpAthleteId": "4100001",
+     "planMyPeakAthleteId": "00000000-0000-4000-8000-000000000001"
+   }
+   ```
 
-The typed id applies to that one TrainingPeaks athlete on that pair of
-environments, is kept in `chrome.storage.session` (gone when the browser
-restarts), and cannot be set by a web page. Distribution builds are compiled
-without the field and the code behind it.
+   `tpAthleteId` is the number in the athlete's TrainingPeaks calendar address;
+   `planMyPeakAthleteId` is the id of the same athlete of the signed-in coach
+   on the PlanMyPeak environment you test against. Add
+   `"tpEnvironment": "sandbox"` when the athlete is on the TrainingPeaks
+   sandbox.
+
+2. Build. The pair is read when the bundle is built, so rebuild after
+   changing the file.
+3. In Settings, select the PlanMyPeak **Staging** or **Local** environment and
+   sign in to it. The mock never answers against production.
+4. Open that athlete's calendar on TrainingPeaks and open the side panel. It
+   shows the athlete's name from their PlanMyPeak record (or
+   `Athlete {id} (lookup mock)` if it cannot be read), marked "Development
+   lookup mock", with their real data.
+5. Open any other athlete: the panel says "Athlete not found in PlanMyPeak",
+   without sending a lookup request.
+
+Without the file, the real lookup is called. The panel has no field to type an
+id in, the pair is not written to extension storage, and a web page cannot
+set it. Distribution builds are compiled without the mock and never read the
+file.
 
 ## Real API Integration (Future)
 

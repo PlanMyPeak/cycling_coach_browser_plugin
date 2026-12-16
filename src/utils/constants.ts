@@ -628,15 +628,15 @@ export const PLANMYPEAK_ATHLETE_LOOKUP_PATH = (tpAthleteId: string): string =>
   `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
 
 /**
- * Whether this build has the dev-only athlete lookup override at all.
+ * Whether this build has the dev-only athlete lookup mock at all (see
+ * `src/services/athleteLookupMock.ts`).
  *
  * True in local-target builds only, like the `local` PlanMyPeak environment.
- * With it false the override service returns nothing whatever storage holds
- * and refuses to save, and the side panel renders no field.
+ * With it false the mock answers for no athlete, whatever it is handed.
  *
  * Written as a bare comparison of build-time values, not derived from
  * `IS_LOCAL_PLANMYPEAK_TARGET`, on purpose: the bundler can fold this to
- * `false` in a distribution build and drop the override's code and strings
+ * `false` in a distribution build and drop the mock's code and strings
  * from the output (it cannot see through `resolvePlanMyPeakTarget`).
  * `tests/unit/build/athleteLookupOverrideBundle.test.ts` builds the
  * production bundle and asserts they are gone. Use this constant directly in

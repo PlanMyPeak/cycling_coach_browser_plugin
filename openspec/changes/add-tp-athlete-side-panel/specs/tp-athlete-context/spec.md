@@ -61,7 +61,7 @@ page load.
 The extension SHALL resolve a TrainingPeaks athlete id to a PlanMyPeak athlete only by asking
 PlanMyPeak, using the stored PlanMyPeak session of the selected environment. A resolved
 athlete consists of the PlanMyPeak athlete id and a display name. The single exception is the
-developer lookup override, which exists in local development builds only.
+developer lookup mock, which exists in local development builds only.
 
 #### Scenario: Athlete is linked
 
@@ -73,59 +73,52 @@ developer lookup override, which exists in local development builds only.
 - **WHEN** PlanMyPeak answers the lookup with "not found"
 - **THEN** the athlete is unresolved with the reason "not linked"
 
-### Requirement: Developer lookup override exists in local development builds only
+### Requirement: Developer lookup mock exists in local development builds only
 
-A local development build SHALL let the developer type the PlanMyPeak athlete id for the
-TrainingPeaks athlete on screen and SHALL use it in place of the lookup request on the
-staging and local PlanMyPeak environments. A build made for distribution SHALL NOT offer the
-field. A typed id SHALL apply only to the athlete and environments it was typed for, SHALL
-last only until the browser restarts, and SHALL NOT be reachable from a web page.
+A local development build MAY be given one fixed pair of a TrainingPeaks athlete id and a
+PlanMyPeak athlete id, from a file outside the repository, and SHALL then answer in place of
+the lookup on staging and local PlanMyPeak: that athlete resolves, every other is not found.
+A distribution build SHALL NOT contain the mock. No id can be typed, nothing about the pair
+is stored, and a web page cannot reach it.
 
-#### Scenario: Typed id in a local development build
+#### Scenario: The mocked athlete
 
-- **WHEN** a local development build on PlanMyPeak staging resolves athlete `4100001` and the
-  developer has typed a PlanMyPeak athlete id for it
-- **THEN** the athlete is resolved to the typed id without a lookup request, and the panel
-  shows that the override is in use
+- **WHEN** a local development build on PlanMyPeak staging, given a pair for athlete
+  `4100001`, resolves athlete `4100001`
+- **THEN** the athlete is resolved to the pair's PlanMyPeak id without a lookup request, and
+  the panel shows that the mock is in use
 
-#### Scenario: Athlete without a typed id
+#### Scenario: Any other athlete
 
-- **WHEN** a local development build resolves athlete `4100002` and no id was typed for it
-- **THEN** the lookup request is sent as usual and no other athlete's typed id is used
+- **WHEN** the same build resolves athlete `4100002`
+- **THEN** the athlete is not found, without a lookup request
+
+#### Scenario: Same number on the other TrainingPeaks environment
+
+- **WHEN** the same build resolves sandbox athlete `4100001` and the pair names production
+- **THEN** the athlete is not found
 
 #### Scenario: Production PlanMyPeak
 
-- **WHEN** a local development build has a typed id and the selected PlanMyPeak environment
-  is production
-- **THEN** the field is not offered, the typed id is ignored and the lookup request is sent
+- **WHEN** a local development build has a pair and the selected PlanMyPeak environment is
+  production
+- **THEN** the pair is ignored and the lookup request is sent
+
+#### Scenario: No pair
+
+- **WHEN** a local development build was given no pair, or a malformed one
+- **THEN** every athlete is resolved through the lookup request
 
 #### Scenario: Distribution build
 
-- **WHEN** a build made for distribution runs with a typed id left in storage
-- **THEN** the field is not offered and every athlete is resolved through the lookup request
+- **WHEN** a build made for distribution runs
+- **THEN** every athlete is resolved through the lookup request, and its bundle contains
+  neither the mock's code nor any id of a developer's pair
 
-#### Scenario: No TrainingPeaks athlete in a local development build
+#### Scenario: Panel availability
 
-- **WHEN** a local development build on PlanMyPeak staging or local opens the panel on a
-  tab that names no TrainingPeaks athlete, and the developer types a PlanMyPeak athlete id
-- **THEN** the panel shows that athlete's data, marked as an override, the id is kept in
-  memory only, and it is dropped as soon as the tab names a TrainingPeaks athlete
-
-#### Scenario: Panel availability in a distribution build
-
-- **WHEN** a build made for distribution runs on a tab that is not a TrainingPeaks tab
+- **WHEN** any build runs on a tab that is not a TrainingPeaks tab
 - **THEN** the panel is not offered there and no athlete id can be typed
-
-#### Scenario: Invalid typed id
-
-- **WHEN** the developer types an id that is empty or contains characters other than letters,
-  digits and hyphens
-- **THEN** nothing is saved and resolution is unchanged
-
-#### Scenario: Browser restart
-
-- **WHEN** the browser is restarted
-- **THEN** no typed id remains
 
 ### Requirement: An unresolved athlete is never guessed
 
@@ -175,9 +168,8 @@ that comes from a web page.
 ### Requirement: Resolved athletes are not persisted
 
 The extension SHALL keep resolved athletes and their PlanMyPeak data in memory only. It
-SHALL NOT write an athlete's name, PlanMyPeak id or data to extension storage. The only
-exception is the id a developer types into the lookup override of a local development build,
-which is held in session storage until the browser restarts.
+SHALL NOT write an athlete's name, PlanMyPeak id or data to extension storage, in any
+build.
 
 #### Scenario: Browser restart
 

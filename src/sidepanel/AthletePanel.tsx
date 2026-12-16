@@ -1,6 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import { useAthleteLookupOverride } from '@/hooks/useAthleteLookupOverride';
 import {
   useAthletePanel,
   type AthletePanelState,
@@ -11,7 +10,6 @@ import { PlanMyPeakEnvironmentIndicator } from '@/popup/components/PlanMyPeakEnv
 import { effectiveAthletePanelSections } from '@/utils/athletePanelSections';
 import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
 import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
-import { LookupOverrideField } from '@/sidepanel/LookupOverrideField';
 import { MetricCards } from '@/sidepanel/MetricCards';
 import {
   DailyPeaksCard,
@@ -97,7 +95,7 @@ function StateNotice({
       );
     case 'not_linked':
       return (
-        <Notice title="This athlete is not linked in PlanMyPeak">
+        <Notice title="Athlete not found in PlanMyPeak">
           PlanMyPeak does not know this TrainingPeaks athlete for the signed-in
           coach.
         </Notice>
@@ -134,41 +132,19 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
   const sections = useAthletePanelSections();
   const show = effectiveAthletePanelSections(sections.visibility);
   const nothingShown = sections.isLoaded && !Object.values(show).some(Boolean);
-  const {
-    state,
-    tabAthlete,
-    environment,
-    hostLabel,
-    refresh,
-    setTypedAthleteId,
-  } = useAthletePanel(tabId, {
-    trainingLoad:
-      sections.isLoaded && (show.fitness || show.fatigue || show.form),
-    week: sections.isLoaded && show.thisWeek,
-    wellness: sections.isLoaded && show.restingHr,
-    loadCheck: sections.isLoaded && show.loadCheck,
-    // One read feeds both peak sections, and one both model sections.
-    peakPower: sections.isLoaded && (show.rangePeaks || show.dailyPeaks),
-    powerModel: sections.isLoaded && (show.powerLevels || show.powerCurve),
-    fatigueResistance: sections.isLoaded && show.fatigueResistance,
-  });
-  const override = useAthleteLookupOverride(tabAthlete, environment);
+  const { state, tabAthlete, environment, hostLabel, refresh } =
+    useAthletePanel(tabId, {
+      trainingLoad:
+        sections.isLoaded && (show.fitness || show.fatigue || show.form),
+      week: sections.isLoaded && show.thisWeek,
+      wellness: sections.isLoaded && show.restingHr,
+      loadCheck: sections.isLoaded && show.loadCheck,
+      // One read feeds both peak sections, and one both model sections.
+      peakPower: sections.isLoaded && (show.rangePeaks || show.dailyPeaks),
+      powerModel: sections.isLoaded && (show.powerLevels || show.powerCurve),
+      fatigueResistance: sections.isLoaded && show.fatigueResistance,
+    });
   const appUrl = usePlanMyPeakAppUrl(environment);
-
-  const showOverrideField =
-    override.offered &&
-    (tabAthlete !== null
-      ? state.kind === 'not_linked' || state.kind === 'unavailable'
-      : state.kind === 'no_athlete');
-  // With a TrainingPeaks athlete in the tab the id is saved for that athlete;
-  // with none it is only shown, and kept in memory.
-  const saveTypedId = async (athleteId: string): Promise<void> => {
-    if (tabAthlete !== null) {
-      await override.save(athleteId);
-    } else {
-      setTypedAthleteId(athleteId);
-    }
-  };
 
   return (
     <main className="mx-auto min-h-screen max-w-[960px] bg-white p-3 text-[#1b2540] sm:p-4">
@@ -190,9 +166,6 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
       )}
 
       <StateNotice state={state} />
-      {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE && showOverrideField && (
-        <LookupOverrideField onSave={saveTypedId} />
-      )}
 
       {state.kind === 'athlete' && (
         <div>
@@ -210,15 +183,10 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
           </header>
 
           {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
-            state.athlete.source === 'override' &&
-            override.offered && (
-              <button
-                type="button"
-                onClick={() => void saveTypedId('').catch(() => undefined)}
-                className="mt-1 text-xs font-medium text-amber-700 underline"
-              >
-                Development override · Clear override
-              </button>
+            state.athlete.source === 'override' && (
+              <p className="mt-1 text-xs font-medium text-amber-700">
+                Development lookup mock
+              </p>
             )}
 
           {sections.isLoaded && (

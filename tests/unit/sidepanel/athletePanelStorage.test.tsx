@@ -1,11 +1,11 @@
 /**
  * Nothing about a resolved athlete is written to extension storage during a
- * panel session. The one deliberate exception is the id a developer types
- * into the dev-only lookup override, which goes to session storage only.
+ * panel session, in local or session storage, for a looked-up athlete or
+ * for the one the dev-only lookup mock resolves.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AthletePanel } from '@/sidepanel/AthletePanel';
@@ -38,7 +38,7 @@ function respond(message: { type: string }): unknown {
           data: {
             status: 'resolved',
             athleteId: typedId,
-            displayName: 'Athlete 4100001 (lookup override)',
+            displayName: 'Athlete 4100001 (lookup mock)',
             source: 'override',
           },
         };
@@ -223,42 +223,16 @@ describe('athlete panel storage', () => {
     }
   });
 
-  it('should write only the typed id, and only to session storage, for an override', async () => {
-    const typed = '00000000-0000-4000-8000-000000000009';
+  it('should write nothing for the athlete the dev-only mock resolves', async () => {
+    typedId = '00000000-0000-4000-8000-000000000009';
     renderPanel();
-    await screen.findByRole('heading', { name: NAME });
 
-    // The panel offers the field once the athlete is unresolved.
-    vi.mocked(chrome.runtime.sendMessage).mockImplementation(((message: {
-      type: string;
-    }) =>
-      Promise.resolve(
-        message.type === 'RESOLVE_PLANMYPEAK_ATHLETE' && typedId === null
-          ? { success: true, data: { status: 'not_linked' } }
-          : respond(message)
-      )) as never);
-    fireEvent.click(screen.getByRole('button', { name: /refresh/i }));
-    const field = await screen.findByLabelText(/development only/i);
-    fireEvent.change(field, { target: { value: typed } });
-    typedId = typed;
-    fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
-
-    // An overridden athlete is named from their own PlanMyPeak record.
+    // A mocked athlete is named from their own PlanMyPeak record.
     await screen.findByRole('heading', { name: PROFILE_NAME });
-    await waitFor(() =>
-      expect(chrome.storage.session.set).toHaveBeenCalledTimes(1)
-    );
-    expect(chrome.storage.session.set).toHaveBeenCalledWith({
-      athlete_lookup_override: { 'staging:production:4100001': typed },
-    });
-    for (const fragment of [
-      typed,
-      'lookup override',
-      PROFILE_NAME,
-      '61.25',
-      '46.5',
-      '2026-W51',
-    ]) {
+    await screen.findByText('61');
+
+    expect(chrome.storage.session.set).not.toHaveBeenCalled();
+    for (const fragment of [typedId, 'lookup mock', PROFILE_NAME, '61.25']) {
       expect(writes('local')).not.toContain(fragment);
     }
   });

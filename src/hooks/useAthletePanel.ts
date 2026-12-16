@@ -45,7 +45,6 @@ import type {
   PlanMyPeakAthleteWeeks,
   PlanMyPeakAthleteWellness,
 } from '@/schemas/planMyPeakAthlete.schema';
-import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import type {
   GetPlanMyPeakAthleteFatigueResistanceMessage,
   GetPlanMyPeakAthleteLoadCheckMessage,
@@ -61,10 +60,7 @@ import type { ApiResponse } from '@/types/api.types';
 import { accountMatchBlocksImport } from '@/utils/accountMatch';
 import { localToday } from '@/utils/athletePanelModel';
 import { POWER_ANALYSIS_DAYS, trailingRange } from '@/utils/athletePowerModel';
-import {
-  ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
-  type PlanMyPeakEnvironment,
-} from '@/utils/constants';
+import type { PlanMyPeakEnvironment } from '@/utils/constants';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import type { TrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRoute';
 
@@ -124,13 +120,6 @@ export interface UseAthletePanelResult {
   hostLabel: string;
   /** Re-read everything shown for the current athlete. */
   refresh: () => void;
-  /**
-   * Dev only: show the athlete with this PlanMyPeak id when the tab names no
-   * TrainingPeaks athlete; null clears it. A no-op in distribution builds.
-   *
-   * @throws when the id is not a valid PlanMyPeak athlete id
-   */
-  setTypedAthleteId: (athleteId: string | null) => void;
 }
 
 class PanelReadError extends Error {
@@ -226,31 +215,6 @@ export function useAthletePanel(
               ? { kind: 'no_athlete' }
               : null;
 
-  // Dev only, compiled out of distribution builds: with no TrainingPeaks
-  // athlete in the tab, a developer may type a PlanMyPeak athlete id and see
-  // that athlete. Held in memory, never on production PlanMyPeak, and only
-  // ever in the `no_athlete` state, so it cannot stand in for a real athlete
-  // the tab is showing.
-  const [typedAthleteId, setTypedId] = useState<string | null>(null);
-  const setTypedAthleteId = useCallback((value: string | null): void => {
-    if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
-      return;
-    }
-    const trimmed = value?.trim() ?? '';
-    if (trimmed !== '' && !isPlanMyPeakAthleteId(trimmed)) {
-      throw new Error(
-        'A PlanMyPeak athlete id is 1 to 64 letters, digits and hyphens'
-      );
-    }
-    setTypedId(trimmed === '' ? null : trimmed);
-  }, []);
-  const typedAthlete =
-    ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
-    gate?.kind === 'no_athlete' &&
-    environment !== 'production'
-      ? typedAthleteId
-      : null;
-
   const tpAthleteId = tabAthlete?.tpAthleteId ?? null;
   const tpEnvironment = tabAthlete?.tpEnvironment ?? null;
   const lookupKey = [
@@ -279,7 +243,7 @@ export function useAthletePanel(
     gate === null && !lookup.isError && lookup.data?.status === 'resolved'
       ? lookup.data
       : null;
-  const athleteId = resolved?.athleteId ?? typedAthlete;
+  const athleteId = resolved?.athleteId ?? null;
 
   const trainingLoad = useQuery<PlanMyPeakAthleteTrainingLoad, Error>({
     queryKey: [...lookupKey, athleteId, 'load'],
@@ -450,19 +414,7 @@ export function useAthletePanel(
   }, [refetchLookup]);
 
   let state: AthletePanelState;
-  if (typedAthlete !== null) {
-    state = {
-      kind: 'athlete',
-      athlete: {
-        athleteId: typedAthlete,
-        displayName:
-          profile.data?.displayName ??
-          `Athlete ${typedAthlete} (lookup override)`,
-        source: 'override',
-      },
-      ...sections,
-    };
-  } else if (gate !== null) {
+  if (gate !== null) {
     state = gate;
   } else if (lookup.isError) {
     state = isSessionError(lookup.error)
@@ -479,7 +431,7 @@ export function useAthletePanel(
       kind: 'athlete',
       athlete: {
         athleteId: lookup.data.athleteId,
-        // The lookup's name is the answer for a linked athlete. An override
+        // The lookup's name is the answer for a linked athlete. The dev mock
         // has only a placeholder, so the athlete's own record names them.
         displayName:
           lookup.data.source === 'override'
@@ -491,12 +443,5 @@ export function useAthletePanel(
     };
   }
 
-  return {
-    state,
-    tabAthlete,
-    environment,
-    hostLabel,
-    refresh,
-    setTypedAthleteId,
-  };
+  return { state, tabAthlete, environment, hostLabel, refresh };
 }

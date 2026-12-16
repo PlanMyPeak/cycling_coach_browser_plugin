@@ -48,8 +48,8 @@ const mockStorage = {
   }),
 };
 
-// chrome.storage.session: in memory, cleared on browser restart. Used only by
-// the dev-only athlete lookup override.
+// chrome.storage.session: in memory, cleared on browser restart. Nothing in
+// the extension writes it; tests assert that.
 const sessionMap = new Map<string, unknown>();
 const mockSessionStorage = {
   get: vi.fn((keys: string | string[]) => {

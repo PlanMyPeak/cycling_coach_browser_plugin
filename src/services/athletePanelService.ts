@@ -22,7 +22,6 @@
  */
 
 import {
-  ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
   STORAGE_KEYS,
   originFromUrl,
   trainingPeaksEnvironmentForAppOrigin,
@@ -78,15 +77,9 @@ export function isTrainingPeaksAppUrl(url: string | null | undefined): boolean {
 /**
  * Whether the panel is offered on a tab.
  *
- * TrainingPeaks tabs only. Local-target builds also offer it on every other
- * tab, so the panel can be developed with a typed PlanMyPeak athlete id and
- * no TrainingPeaks session; that branch is compiled out of distribution
- * builds together with the lookup override.
+ * TrainingPeaks tabs only.
  */
 export function isAthletePanelTabUrl(url: string | null | undefined): boolean {
-  if (ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
-    return true;
-  }
   return isTrainingPeaksAppUrl(url);
 }
 

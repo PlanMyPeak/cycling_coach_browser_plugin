@@ -13,7 +13,7 @@
 - The only athlete-related PlanMyPeak call today is a write (the athlete-groups ingest).
   There is no read by TrainingPeaks athlete id yet. A PlanMyPeak change adds one, and it
   is built **after** the extension side: the extension is developed against the dev-only
-  lookup override of decision 8 and released only once the real endpoint is in production
+  lookup mock of decision 8 and released only once the real endpoint is in production
   (see Impact in the proposal).
 - The account-match rule lives UI-free in `src/utils/accountMatch.ts` and is consumed
   through `usePlanMyPeakAccountMatch`.
@@ -200,11 +200,11 @@ _As built:_
   `src/background/runtimeMessageListener.ts`, which `src/background/index.ts` registers.
 - The read handlers live in `src/background/athletePanel/handlers.ts`; only their
   routing is in `src/background/messageHandler.ts`.
-- The lookup override is compiled out of distribution builds, not switched off in them:
+- The lookup mock is compiled out of distribution builds, not switched off in them:
   `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` is a bare comparison of build-time values that the
   bundler folds to `false`, every use site tests it directly, and
   `tests/unit/build/athleteLookupOverrideBundle.test.ts` builds the production bundle and
-  asserts that the override's storage key and strings are not in any emitted file.
+  asserts that the mock's code and strings are not in any emitted file.
 - A content script cannot see `chrome.sidePanel`, so the background writes one more
   boolean, `athlete_panel_supported`, at startup and the chip reads it. With the
   dismissal flag that makes two booleans in `chrome.storage.local`; neither says anything
@@ -226,9 +226,9 @@ _As built:_
 | Capture flow, New Workouts tab                | none                                             |
 | Credential recovery                           | panel reads use the passive credential only      |
 | `captured_workouts` and other storage keys    | one new boolean key for chip dismissal           |
-| `chrome.storage.session`                      | dev-only typed athlete ids; see 8                |
+| `chrome.storage.session`                      | none                                             |
 | Health telemetry                              | one new event, one widened `surface`; see 7      |
-| Production bundles                            | carry no lookup override; see 8                  |
+| Production bundles                            | carry no lookup mock; see 8                      |
 
 ### 7. Health telemetry for the panel
 
@@ -279,70 +279,55 @@ failures was confirmed by Eduardo on 2026-12-16.
   none: the reads go to PlanMyPeak origins already granted. Whether the `sidePanel`
   API permission prompts is the spike's task 1.4.
 
-### 8. Dev-only lookup override
+### 8. Dev-only lookup mock
 
 The lookup endpoint is built last, so until it exists the extension needs another way to
-turn a TrainingPeaks athlete id into a PlanMyPeak athlete id. That is a text field in the
-panel where the developer types the PlanMyPeak athlete id, used **in place of the lookup
-call** and nowhere else. Decided by Eduardo on 2026-12-16: a typed field rather than a
-build-time value, kept in session storage, usable against PlanMyPeak staging and local.
+turn a TrainingPeaks athlete id into a PlanMyPeak athlete id. That is one fixed pair, a
+TrainingPeaks athlete id and the PlanMyPeak athlete id it stands for, answered **in place
+of the lookup call** and nowhere else. Decided by Eduardo on 2026-12-17, replacing the
+typed field of 2026-12-16: the mocked athlete resolves, every other athlete is "not found",
+and the panel has no field to type an id in.
 
-- **Where it is offered.** Only when both hold: the build is a local-target build
-  (`IS_LOCAL_PLANMYPEAK_TARGET`), and the selected PlanMyPeak environment is `staging` or
+- **The pair is not in the repository.** It names a real athlete, and this repository is
+  public. It lives in an ignored file on the developer's machine
+  (`.tmp/athlete-lookup-mock.json`, with `tpAthleteId`, `planMyPeakAthleteId` and an
+  optional `tpEnvironment` that defaults to production). `vite.config.ts` reads it for a
+  local-target build or dev server and injects it as a build constant; every other build
+  is given `null`. Tests and documents use invented ids.
+- **Where it answers.** Only when all hold: the build is a local-target build, it was
+  given a well-formed pair, and the selected PlanMyPeak environment is `staging` or
   `local`. Never on production, even in a local-target build: production is where a wrong
-  mapping would put a real athlete's data under another athlete's name.
+  pair would put a real athlete's data under another athlete's name. Without a pair the
+  real lookup is called, so a checkout with no file behaves like a released build.
 - **Excluded from distribution builds the way the `local` environment is.** One constant
-  in `src/utils/constants.ts` derived from the build target says whether the override
-  exists. With it off, the service returns no mapping whatever storage holds, refuses to
-  save one, and the panel renders no field. A test loads the modules as a production
-  build with a stale mapping in storage and asserts the real lookup is still called, the
-  same shape as `tests/unit/services/distributionConnections.test.ts`.
-- **The field.** Shown in the panel when the tab has an athlete and the override is
-  offered: in the "not linked" and "unavailable" states as "PlanMyPeak athlete id
-  (development only)", and beside the name when the current resolution came from it, with
-  a control to clear it. The value is trimmed and must be 1 to 64 characters of letters,
-  digits and hyphens, because it becomes a URL path segment. Saving an empty field removes
-  the mapping.
-- **Where it is kept.** `chrome.storage.session`, under one key, as a map from
-  `{planMyPeakEnvironment}:{tpEnvironment}:{tpAthleteId}` to the typed id. Session storage
-  is held in memory, is cleared when the browser restarts and is not exposed to content
-  scripts. The key includes both environments so an id typed for staging is never applied
-  to local or to the other TrainingPeaks deployment. This is the one deliberate exception
-  to "resolved athletes are not persisted", it is dev-only, and nothing but the typed id
-  is stored: no name and no athlete data.
-- **Not reachable from a web page.** The panel (an extension page) writes the mapping
-  through `src/services/athleteLookupOverride.ts`; there is no runtime message and no
-  site-control request for it, and content scripts cannot read session storage. The
-  background only reads it.
+  in `src/utils/constants.ts` derived from the build target says whether the mock
+  exists. A test loads the modules as a production build, hands it a pair and asserts the
+  real lookup is still called; the bundle test asserts the code, the strings and the ids
+  of the developer's own pair file are absent from a production bundle.
+- **While it is on it answers for every athlete.** The athlete of the pair resolves;
+  any other athlete, and a sandbox athlete with the same number, is "not found" without a
+  request. The TrainingPeaks environment is part of the match. One pair serves exactly
+  one athlete, with no default and no fallback to another.
+- **Nothing is stored and nothing is typed.** There is no field, no storage key, no
+  runtime message and no site-control request for it, so it cannot be set by a web page.
+  "Resolved athletes are not persisted" has no exception any more.
 - **Where it applies.** Inside the `RESOLVE_PLANMYPEAK_ATHLETE` handler, after the sender
   gate and after the sandbox × production refusal, immediately before the lookup call.
   The state machine and the "extension pages only" rule are unchanged. The resolved
   answer carries a `source` of `'lookup'` or `'override'` so the panel can show that the
-  override is in effect.
-- **Unmapped id.** An athlete with no typed id goes to the real lookup call. Until the
-  endpoint exists that call fails with 404 and the panel shows "not linked" with the
-  field. The override never widens a match: one typed id serves exactly one TrainingPeaks
-  athlete on one pair of environments, with no default and no fallback to another athlete.
-- **Display name.** The real lookup supplies the name; the field does not. An overridden
-  resolution uses the fixed placeholder `Athlete {tpAthleteId} (lookup override)`.
-- **Everything else is real.** Training load and the weekly summary are the real calls,
-  so the typed id has to be a real athlete of the signed-in coach on the selected
+  mock is in effect ("Development lookup mock").
+- **Display name.** The real lookup supplies the name; the pair does not. A mocked
+  resolution uses the fixed placeholder `Athlete {tpAthleteId} (lookup mock)` until the
+  athlete's own record names them (decision 9).
+- **Everything else is real.** Training load and the other reads are the real calls, so
+  the mocked id has to be a real athlete of the signed-in coach on the selected
   PlanMyPeak environment. A wrong or foreign id produces the same section errors a real
   failure would.
-- **Telemetry.** An overridden resolution makes no lookup request, so it can report no
-  lookup failure. Local-target builds send no health events in any case.
-- **Without TrainingPeaks.** Added so the panel can be developed with no TrainingPeaks
-  session at all. In a local-target build the panel is enabled on every tab, not only
-  TrainingPeaks tabs, and the popup entry is shown on every tab. When the tab names no
-  TrainingPeaks athlete (the `no_athlete` state) on staging or local PlanMyPeak, the same
-  field is shown and the typed id is displayed directly: no lookup message is sent, the id
-  lives in the panel's React state (not in session storage, since there is no
-  TrainingPeaks athlete to key it by) and is gone when the panel closes. It applies only
-  in the `no_athlete` state, so it can never stand in for an athlete the tab is showing,
-  and the sign-in, connection and account-mismatch gates still come first. Both branches
-  test `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` directly and are covered by the production
-  bundle test, so a distribution build still offers the panel on TrainingPeaks tabs only.
-  The chip and the keyboard command are unchanged: TrainingPeaks tabs only in every build.
+- **Telemetry.** A mocked answer makes no lookup request, so it can report no lookup
+  failure. Local-target builds send no health events in any case.
+- **Removed with the typed field:** the panel and the popup entry on non-TrainingPeaks
+  tabs in local-target builds, and the id typed with no TrainingPeaks athlete in the tab.
+  The panel is offered on TrainingPeaks tabs only in every build.
 
 ### 9. Content follows the PlanMyPeak athlete dashboard
 
@@ -375,11 +360,11 @@ the athlete dashboard in PlanMyPeak, so a coach sees the same numbers in both pl
 - **"Today" is the athlete's.** The dashboard dates today in the athlete's time zone. The
   panel reads the zone from the athlete's record and falls back to the viewer's zone when
   it is missing or the read fails, so coach and athlete in different zones still agree.
-- **Name.** A linked athlete keeps the name the lookup returns. An overridden athlete has
-  only a placeholder, so its name comes from the athlete's record; the override stays
-  marked ("Development override · Clear override").
-- **Failure.** The profile read never surfaces an error: it only refines the date and an
-  override's name. The resting-HR card is left out on a failed read as it is when nothing
+- **Name.** A linked athlete keeps the name the lookup returns. A mocked athlete has
+  only a placeholder, so its name comes from the athlete's record; the mock stays
+  marked ("Development lookup mock").
+- **Failure.** The profile read never surfaces an error: it only refines the date and a
+  mocked athlete's name. The resting-HR card is left out on a failed read as it is when nothing
   was recorded, because many athletes record none.
 - **Look.** The dashboard's light theme, with colours written as values (the extension has
   no token layer), system fonts, and trend lines and bars drawn as inline SVG: no chart
@@ -476,8 +461,8 @@ Added on request: five more sections, each one the coach can hide.
   `tabs.onUpdated` in the background with the new URL. Two routes were seen that carry no
   athlete: `#calendar/blank` and a transient `#calendar/athletes/undefined` during
   start-up. Not yet observed: the chip click opening the panel (1.2), and the id
-  comparison (1.1), which moves to the release gate now that development uses the typed
-  override.
+  comparison (1.1), which moves to the release gate now that development uses the lookup
+  mock.
 - **Three browser behaviours were assumed** → the same spike checks that
   a fragment change reaches `tabs.onUpdated` with the new URL, that a `?tabId=` query on
   the panel path survives `setOptions`, and that a message sent from the side-panel page
@@ -504,18 +489,18 @@ Added on request: five more sections, each one the coach can hide.
 - **Chip sits in TrainingPeaks' page** → it is one fixed-position element in a shadow root
   with no data; if TrainingPeaks' layout makes it obstructive, the coach can dismiss it
   for good.
-- **Built against the override, released only once the real endpoint is in production**
+- **Built against the mock, released only once the real endpoint is in production**
   → released earlier, every athlete reads "not linked". The extension treats a 404 from a
   missing route the same as an unlinked athlete, so the release order is a usefulness
   concern, not a safety one.
 - **The real lookup is exercised late** → everything before release is verified against
-  the override, which never sends the lookup request. The lookup's parsing is covered by
+  the mock, which never sends the lookup request. The lookup's parsing is covered by
   unit tests against the documented shape, the path sits in one constant, and the manual
   integration check is repeated against the real endpoint before release (task 6.5). If
   the final response shape differs, the schema and that constant are the only edits.
-- **A dev override is a way to show a chosen athlete** → it exists only in local-target
-  builds against the staging and local environments, is typed by the developer into the
-  panel, and cannot be set by a message or a page. PlanMyPeak still scopes the two data reads to
+- **A dev mock is a way to show a chosen athlete** → it exists only in local-target
+  builds against the staging and local environments, is fixed when the bundle is built,
+  and cannot be set by a message or a page. PlanMyPeak still scopes the two data reads to
   the signed-in coach, so a mapped id the coach cannot see yields errors, not data.
 
 ## Open Questions

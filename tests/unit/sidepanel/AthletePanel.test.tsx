@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { AthletePanel } from '@/sidepanel/AthletePanel';
 import type {
@@ -18,14 +18,10 @@ import {
 } from '@/utils/athletePanelSections';
 
 const panelMock = vi.fn();
-const overrideMock = vi.fn();
 const sectionsMock = vi.fn();
 
 vi.mock('@/hooks/useAthletePanel', () => ({
   useAthletePanel: (...args: unknown[]): unknown => panelMock(...args),
-}));
-vi.mock('@/hooks/useAthleteLookupOverride', () => ({
-  useAthleteLookupOverride: (): unknown => overrideMock(),
 }));
 vi.mock('@/hooks/useAthletePanelSections', () => ({
   useAthletePanelSections: (): unknown => sectionsMock(),
@@ -36,7 +32,6 @@ vi.mock('@/hooks/usePlanMyPeakAppUrl', () => ({
 
 const ATHLETE_ID = '00000000-0000-4000-8000-000000000001';
 const refresh = vi.fn();
-const saveOverride = vi.fn();
 
 function show(
   state: AthletePanelState,
@@ -250,8 +245,6 @@ function showSections(
 
 describe('AthletePanel', () => {
   beforeEach(() => {
-    overrideMock.mockReturnValue({ offered: false, save: saveOverride });
-    saveOverride.mockResolvedValue(undefined);
     showSections();
   });
 
@@ -631,12 +624,14 @@ describe('AthletePanel', () => {
     });
   });
 
-  it('should say the athlete is not linked and show no athlete data', () => {
+  it('should say the athlete was not found and show no athlete data', () => {
     show({ kind: 'not_linked' });
 
     render(<AthletePanel tabId={7} />);
 
-    expect(screen.getByText(/not linked in planmypeak/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/athlete not found in planmypeak/i)
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByTestId('load-ctl')).not.toBeInTheDocument();
   });
@@ -750,118 +745,13 @@ describe('AthletePanel', () => {
     expect(screen.getByText(/staging planmypeak target/i)).toBeInTheDocument();
   });
 
-  describe('dev-only lookup override field', () => {
-    const LABEL = /planmypeak athlete id \(development only\)/i;
-
-    it.each([
-      ['not linked', { kind: 'not_linked' } as AthletePanelState],
-      [
-        'unavailable',
-        { kind: 'unavailable', retry: vi.fn() } as AthletePanelState,
-      ],
-    ])('should be offered when the athlete is %s', (_name, state) => {
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
-      show(state);
-
-      render(<AthletePanel tabId={7} />);
-
-      expect(screen.getByLabelText(LABEL)).toBeInTheDocument();
-    });
-
-    it('should be absent when the build or environment does not offer it', () => {
-      show({ kind: 'not_linked' });
-
-      render(<AthletePanel tabId={7} />);
-
-      expect(screen.queryByLabelText(LABEL)).not.toBeInTheDocument();
-    });
-
-    it('should be absent with no athlete in the tab when it is not offered', () => {
-      show({ kind: 'no_athlete' }, { tabAthlete: null });
-
-      render(<AthletePanel tabId={7} />);
-
-      expect(screen.queryByLabelText(LABEL)).not.toBeInTheDocument();
-    });
-
-    it('should show a typed id without saving it when the tab shows no athlete', async () => {
-      const setTypedAthleteId = vi.fn();
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
-      show({ kind: 'no_athlete' }, { tabAthlete: null, setTypedAthleteId });
-      render(<AthletePanel tabId={7} />);
-
-      fireEvent.change(screen.getByLabelText(LABEL), {
-        target: { value: ATHLETE_ID },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
-
-      await waitFor(() =>
-        expect(setTypedAthleteId).toHaveBeenCalledWith(ATHLETE_ID)
-      );
-      expect(saveOverride).not.toHaveBeenCalled();
-    });
-
-    it('should show the error when a typed id is refused', async () => {
-      const setTypedAthleteId = vi.fn(() => {
-        throw new Error('not a valid id');
-      });
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
-      show({ kind: 'no_athlete' }, { tabAthlete: null, setTypedAthleteId });
-      render(<AthletePanel tabId={7} />);
-
-      fireEvent.change(screen.getByLabelText(LABEL), {
-        target: { value: 'bad id' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'not a valid id'
-      );
-    });
-
-    it('should save the typed id', async () => {
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
-      show({ kind: 'not_linked' });
-
-      render(<AthletePanel tabId={7} />);
-      fireEvent.change(screen.getByLabelText(LABEL), {
-        target: { value: ATHLETE_ID },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
-
-      await waitFor(() =>
-        expect(saveOverride).toHaveBeenCalledWith(ATHLETE_ID)
-      );
-    });
-
-    it('should show the error and keep the state when the id is refused', async () => {
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
-      saveOverride.mockRejectedValue(
-        new Error(
-          'A PlanMyPeak athlete id is 1 to 64 letters, digits and hyphens'
-        )
-      );
-      show({ kind: 'not_linked' });
-
-      render(<AthletePanel tabId={7} />);
-      fireEvent.change(screen.getByLabelText(LABEL), {
-        target: { value: 'a/b' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: /use this id/i }));
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /letters, digits and hyphens/
-      );
-      expect(screen.getByText(/not linked in planmypeak/i)).toBeInTheDocument();
-    });
-
-    it('should mark an overridden athlete and let the developer clear it', async () => {
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
+  describe('dev-only lookup mock', () => {
+    it('should mark the athlete the mock resolved', () => {
       show(
         athleteState({
           athlete: {
             athleteId: ATHLETE_ID,
-            displayName: 'Athlete 4100001 (lookup override)',
+            displayName: 'Recorded Name',
             source: 'override',
           },
         })
@@ -869,24 +759,28 @@ describe('AthletePanel', () => {
 
       render(<AthletePanel tabId={7} />);
 
-      expect(
-        screen.getByRole('heading', {
-          name: 'Athlete 4100001 (lookup override)',
-        })
-      ).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /clear override/i }));
-      await waitFor(() => expect(saveOverride).toHaveBeenCalledWith(''));
+      expect(screen.getByText('Development lookup mock')).toBeInTheDocument();
     });
 
-    it('should offer no clear control for an athlete resolved by the lookup', () => {
-      overrideMock.mockReturnValue({ offered: true, save: saveOverride });
+    it('should not mark an athlete resolved by the lookup', () => {
       show(athleteState());
 
       render(<AthletePanel tabId={7} />);
 
       expect(
-        screen.queryByRole('button', { name: /clear override/i })
+        screen.queryByText('Development lookup mock')
       ).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { kind: 'not_linked' } as AthletePanelState,
+      { kind: 'no_athlete' } as AthletePanelState,
+    ])('should offer no field to type an athlete id in ($kind)', (state) => {
+      show(state);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     });
   });
 });

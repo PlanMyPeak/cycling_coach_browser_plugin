@@ -136,10 +136,7 @@ on top of `chrome.storage.local`.
 athlete's name, PlanMyPeak id, time zone, training load, weekly summary,
 resting heart rate, sleep and cycling power figures are read from
 PlanMyPeak with the coach's own session, held in memory while the panel is
-open, and never written to extension storage. (Local development builds have
-one developer-only exception, described in `PLANMYPEAK_INTEGRATION.md`: an
-athlete id typed by the developer is kept in session storage until the browser
-restarts. Released builds do not contain that field.)
+open, and never written to extension storage.
 
 ## Data That Is Not Collected
 

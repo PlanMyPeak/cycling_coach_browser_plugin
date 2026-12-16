@@ -871,8 +871,8 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - `src/hooks/useTabAthlete.ts`, `src/hooks/useAthletePanel.ts` — the panel's
   tab tracking and state machine
 - `src/sidepanel/` — the page (`SidePanelApp`, `AthletePanel`, own QueryClient)
-- `src/services/athleteLookupOverride.ts`, `src/sidepanel/LookupOverrideField.tsx`
-  — the dev-only stand-in for the lookup
+- `src/services/athleteLookupMock.ts` — the dev-only stand-in for the lookup
+  (its athlete pair is injected by `vite.config.ts` from an ignored file)
 - `src/utils/athletePanelSections.ts`, `src/hooks/useAthletePanelSections.ts`,
   `src/popup/components/AthletePanelSectionsCard.tsx` — the coach's choice of
   what the panel shows
@@ -882,7 +882,7 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 **Rules — do not weaken these when extending the panel**:
 
 - **Fail closed on resolution.** An athlete is resolved only by a successful
-  lookup answer. A 404 is "not linked"; every other failure, including a 200
+  lookup answer. A 404 is "not found"; every other failure, including a 200
   with a malformed body, is "unavailable". Nothing is inferred from a name, a
   previous answer or a failure. Being wrong here shows one athlete's data
   under another athlete's name, and nothing downstream would catch it.
@@ -932,21 +932,23 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   reports the `side-panel` surface only.
 - **The lookup path is not final and lives in one constant**
   (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`). Do not spell it anywhere else.
-- **The lookup override is dev-only.** It exists while the lookup endpoint
-  does not: a field in the panel where a developer types a PlanMyPeak athlete
-  id. It is offered only in local-target builds on the staging and local
-  environments (`ATHLETE_LOOKUP_OVERRIDE_AVAILABLE`), keeps only the typed id
-  in `chrome.storage.session`, applies to exactly one TrainingPeaks athlete,
-  and has no message or site-control request. A distribution build does not
-  contain it: `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` folds to `false` at build
-  time and `tests/unit/build/athleteLookupOverrideBundle.test.ts` asserts the
-  production bundle carries none of its code or strings. Test that constant
-  directly at each use site; a wrapper function defeats the folding. The same
-  constant lets a local-target build offer the panel on any tab and show a
-  typed id when the tab names no TrainingPeaks athlete (in memory only, only
-  in the `no_athlete` state), so the panel can be developed without a
-  TrainingPeaks session. Do not widen it to production PlanMyPeak and do not
-  give it a runtime message.
+- **The lookup mock is dev-only, and its ids are not in this repository.** It
+  exists while the lookup endpoint does not: one fixed pair of a TrainingPeaks
+  athlete id and the PlanMyPeak athlete id it stands for. That athlete
+  resolves; every other athlete is "not found", with no lookup request. The
+  pair names a real athlete, so it lives in the ignored
+  `.tmp/athlete-lookup-mock.json` and `vite.config.ts` injects it into
+  local-target builds only; never write it into source, tests, docs or a
+  commit message (tests use invented ids). The mock answers only on the
+  staging and local environments (`ATHLETE_LOOKUP_OVERRIDE_AVAILABLE`), stores
+  nothing, and has no field, message or site-control request. A distribution
+  build does not contain it: `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` folds to
+  `false` at build time and
+  `tests/unit/build/athleteLookupOverrideBundle.test.ts` asserts the
+  production bundle carries none of its code, strings or ids. Test that
+  constant directly at each use site; a wrapper function defeats the folding.
+  Do not widen it to production PlanMyPeak, do not give it a runtime message,
+  and do not bring back a field to type an id in.
 
 - **Same numbers as the PlanMyPeak athlete dashboard.** Which day is today
   (the athlete's time zone), the change over 7 days, the form zones, the

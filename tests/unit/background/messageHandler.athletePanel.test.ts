@@ -13,7 +13,6 @@ vi.mock('@/services/authRefreshService', () => ({
 }));
 
 import { handleMessage } from '@/background/messageHandler';
-import { setAthleteLookupOverride } from '@/services/athleteLookupOverride';
 import { captureTelemetry } from '@/services/telemetryService';
 import { STORAGE_KEYS } from '@/utils/constants';
 import type { RuntimeMessage } from '@/types';
@@ -384,16 +383,16 @@ describe('athlete side panel messages', () => {
     });
   });
 
-  describe('dev-only lookup override', () => {
+  describe('dev-only lookup mock', () => {
+    // What a local-target build is given by its ignored pair file.
+    const PAIR = { tpAthleteId: '4100001', planMyPeakAthleteId: ATHLETE_ID };
+
     beforeEach(async () => {
       await useEnvironment('staging');
     });
 
-    it('should resolve a typed id without a fetch', async () => {
-      await setAthleteLookupOverride(
-        { tpAthleteId: '4100001', tpEnvironment: 'production' },
-        ATHLETE_ID
-      );
+    it('should resolve the mocked athlete without a fetch', async () => {
+      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
 
       const response = await handleMessage(RESOLVE, panelSender);
 
@@ -402,18 +401,46 @@ describe('athlete side panel messages', () => {
         data: {
           status: 'resolved',
           athleteId: ATHLETE_ID,
-          displayName: 'Athlete 4100001 (lookup override)',
+          displayName: 'Athlete 4100001 (lookup mock)',
           source: 'override',
         },
       });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('should send the real lookup for an athlete without a typed id', async () => {
-      await setAthleteLookupOverride(
-        { tpAthleteId: '4100002', tpEnvironment: 'production' },
-        ATHLETE_ID
+    it('should answer not found for any other athlete without a fetch', async () => {
+      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
+
+      const response = await handleMessage(
+        { ...RESOLVE, tpAthleteId: '4100002' } as RuntimeMessage,
+        panelSender
       );
+
+      expect(response).toEqual({
+        success: true,
+        data: { status: 'not_linked' },
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should answer not found for a sandbox athlete with the same number', async () => {
+      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
+
+      const response = await handleMessage(
+        { ...RESOLVE, tpEnvironment: 'sandbox' } as RuntimeMessage,
+        panelSender
+      );
+
+      expect(response).toEqual({
+        success: true,
+        data: { status: 'not_linked' },
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should send the real lookup on production PlanMyPeak', async () => {
+      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
+      await useEnvironment('production');
       fetchMock.mockResolvedValue(jsonResponse(404, {}));
 
       const response = await handleMessage(RESOLVE, panelSender);
@@ -425,11 +452,20 @@ describe('athlete side panel messages', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('should still refuse a tab when a typed id exists', async () => {
-      await setAthleteLookupOverride(
-        { tpAthleteId: '4100001', tpEnvironment: 'production' },
-        ATHLETE_ID
-      );
+    it.each([
+      ['no pair', null],
+      ['a pair with a malformed id', { ...PAIR, tpAthleteId: 'abc' }],
+    ])('should send the real lookup with %s', async (_name, pair) => {
+      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', pair);
+      fetchMock.mockResolvedValue(jsonResponse(404, {}));
+
+      await handleMessage(RESOLVE, panelSender);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should still refuse a tab', async () => {
+      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
 
       const response = await handleMessage(RESOLVE, trainingPeaksTab);
 
@@ -437,11 +473,11 @@ describe('athlete side panel messages', () => {
       expect(JSON.stringify(response)).not.toContain(ATHLETE_ID);
     });
 
-    it('should still refuse sandbox against production when a typed id exists', async () => {
-      await setAthleteLookupOverride(
-        { tpAthleteId: '4100001', tpEnvironment: 'sandbox' },
-        ATHLETE_ID
-      );
+    it('should still refuse sandbox against production', async () => {
+      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', {
+        ...PAIR,
+        tpEnvironment: 'sandbox',
+      });
       await useEnvironment('production');
 
       const response = await handleMessage(

@@ -208,16 +208,16 @@ exists. It SHALL be requested for the week PlanMyPeak reports as current.
 - **WHEN** the check cannot be read
 - **THEN** the rest of the This week card stays and a retry is offered
 
-### Requirement: An overridden athlete is named from their own record
+### Requirement: A mocked athlete is named from their own record
 
 The panel SHALL show the name the lookup returns for a linked athlete. For an athlete
-resolved by the developer override, which has no name, the panel SHALL show the name from
-the athlete's own PlanMyPeak record and SHALL keep marking the override as in use.
+resolved by the developer lookup mock, which has no name, the panel SHALL show the name from
+the athlete's own PlanMyPeak record and SHALL keep marking the mock as in use.
 
-#### Scenario: Override with a readable record
+#### Scenario: Mock with a readable record
 
-- **WHEN** a developer's typed id resolves the athlete and the athlete's record is read
-- **THEN** the panel shows the athlete's name and still shows that an override is in use
+- **WHEN** the developer lookup mock resolves the athlete and the athlete's record is read
+- **THEN** the panel shows the athlete's name and still shows that the mock is in use
 
 #### Scenario: Record cannot be read
 
@@ -376,7 +376,7 @@ When the tab's athlete is unresolved, the panel SHALL say why and SHALL show no 
 #### Scenario: Not linked
 
 - **WHEN** the athlete is unresolved because PlanMyPeak does not know it for this coach
-- **THEN** the panel says the athlete is not linked in PlanMyPeak
+- **THEN** the panel says the athlete was not found in PlanMyPeak
 
 #### Scenario: Lookup unavailable
 

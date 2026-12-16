@@ -1,6 +1,6 @@
 /**
- * A distribution build has no lookup override: a typed id left in session
- * storage is ignored and the real lookup is called.
+ * A distribution build has no lookup mock: even handed a pair, it calls the
+ * real lookup.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,13 +19,11 @@ afterEach(() => {
 });
 
 describe('RESOLVE_PLANMYPEAK_ATHLETE in a production build', () => {
-  it('should call the real lookup even with a stale typed id in storage', async () => {
+  it('should call the real lookup even when a pair is present', async () => {
     vi.resetModules();
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_PLANMYPEAK_TARGET', 'production');
     const { STORAGE_KEYS } = await import('@/utils/constants');
-    const { ATHLETE_LOOKUP_OVERRIDE_SESSION_KEY } =
-      await import('@/services/athleteLookupOverride');
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const token = `${btoa('{"alg":"HS256"}')}.${btoa(JSON.stringify({ sub: 'c', exp })).replace(/=+$/, '')}.sig`;
     await chrome.storage.local.set({
@@ -35,12 +33,9 @@ describe('RESOLVE_PLANMYPEAK_ATHLETE in a production build', () => {
       // Ignored by a production build, which offers production only.
       [STORAGE_KEYS.PLANMYPEAK_ENVIRONMENT]: 'staging',
     });
-    await chrome.storage.session.set({
-      [ATHLETE_LOOKUP_OVERRIDE_SESSION_KEY]: {
-        'production:production:4100001': ATHLETE_ID,
-        'staging:production:4100001': ATHLETE_ID,
-        'local:production:4100001': ATHLETE_ID,
-      },
+    vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', {
+      tpAthleteId: '4100001',
+      planMyPeakAthleteId: ATHLETE_ID,
     });
     const fetchMock = vi.fn(async () => new Response('{}', { status: 404 }));
     vi.stubGlobal('fetch', fetchMock);
