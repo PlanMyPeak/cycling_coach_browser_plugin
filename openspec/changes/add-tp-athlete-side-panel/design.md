@@ -58,7 +58,7 @@ but **no** `side_panel.default_path`: with a default path the panel would be off
 every site. Instead the background enables it per tab:
 
 ```
-tabs.onUpdated / tabs.onActivated / startup sweep
+tabs.onUpdated (status "loading") / startup sweep
         │
         ▼
   TrainingPeaks app origin?
@@ -67,6 +67,14 @@ tabs.onUpdated / tabs.onActivated / startup sweep
 ```
 
 `openPanelOnActionClick` is never set, so the toolbar icon keeps opening the popup.
+
+_As built:_ availability is re-decided when a tab starts loading (`tabs.onUpdated` with
+`status: 'loading'`) and once for every open tab at startup. `tabs.onActivated` is not
+used: options are per tab, so switching tabs changes nothing that has to be set again.
+Fragment changes are ignored on purpose, because calling `setOptions` with a path on a
+tab whose panel is open would reload the panel on every athlete switch. The page and the
+routing live in `src/services/athletePanelService.ts` and
+`src/background/runtimeMessageListener.ts`; `src/background/index.ts` only registers them.
 
 _Alternative considered:_ an in-page panel on TrainingPeaks reusing the overlay pattern.
 Rejected: it would be the first place PlanMyPeak athlete data sits in a third-party page's
@@ -184,6 +192,19 @@ Values are kept at full precision and rounded only in the component.
 - Dismissal is stored as a boolean in `chrome.storage.local` and surfaced as a toggle in
   the Settings page.
 - All three entry points are hidden when `chrome.sidePanel` is undefined.
+
+_As built:_
+
+- The chip's label is "PlanMyPeak panel".
+- A content script cannot see `chrome.sidePanel`, so the background writes one more
+  boolean, `athlete_panel_supported`, at startup and the chip reads it. With the
+  dismissal flag that makes two booleans in `chrome.storage.local`; neither says anything
+  about an athlete.
+- The command (`open-athlete-panel`) ships without a suggested key, so it cannot collide
+  with a browser or TrainingPeaks shortcut; the coach assigns one under the browser's
+  extension shortcuts.
+- Local-target builds add loopback hosts to the PlanMyPeak content scripts. The chip is
+  excluded from that: it matches TrainingPeaks origins in every build.
 
 ### 6. What does not change
 

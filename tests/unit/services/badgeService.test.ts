@@ -96,6 +96,42 @@ describe('badgeService', () => {
     vi.clearAllMocks();
   });
 
+  it('is not changed by the athlete side panel being registered or opened', async () => {
+    const { registerAthletePanel, openAthletePanelFromMessage } =
+      await import('@/services/athletePanelService');
+    const browser = chrome as typeof chrome & { sidePanel?: unknown };
+    browser.sidePanel = {
+      setOptions: vi.fn(() => Promise.resolve()),
+      open: vi.fn(() => Promise.resolve()),
+      setPanelBehavior: vi.fn(() => Promise.resolve()),
+    };
+    try {
+      await seedPending(2);
+      await refreshBadge();
+      const before = [badgeText(), badgeColor()];
+      vi.mocked(chrome.action.setBadgeText).mockClear();
+      vi.mocked(chrome.action.setBadgeBackgroundColor).mockClear();
+
+      await registerAthletePanel();
+      openAthletePanelFromMessage({ type: 'OPEN_ATHLETE_PANEL' }, {
+        tab: {
+          id: 7,
+          url: 'https://app.trainingpeaks.com/#calendar/athletes/4100001',
+        },
+        origin: 'https://app.trainingpeaks.com',
+      } as chrome.runtime.MessageSender);
+
+      // The panel paints nothing on the badge...
+      expect(chrome.action.setBadgeText).not.toHaveBeenCalled();
+      expect(chrome.action.setBadgeBackgroundColor).not.toHaveBeenCalled();
+      // ...and a refresh afterwards decides exactly what it decided before.
+      await refreshBadge();
+      expect([badgeText(), badgeColor()]).toEqual(before);
+    } finally {
+      delete browser.sidePanel;
+    }
+  });
+
   it('formats the pending count with a 99+ cap', () => {
     expect(formatPendingBadgeText(0)).toBe('');
     expect(formatPendingBadgeText(1)).toBe('1');

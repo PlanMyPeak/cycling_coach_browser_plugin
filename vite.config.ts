@@ -22,17 +22,24 @@ const LOCAL_CONTENT_SCRIPT_MATCHES = LOCAL_LOOPBACK_MATCHES;
 // web_accessible_resources is not declared here: @crxjs/vite-plugin derives it
 // from the content scripts' own chunk graph and matches, which covers the
 // import overlay's lazily-imported chunk on both production and local origins.
-function withLocalDevelopmentHosts(): typeof rawManifest {
+export function withLocalDevelopmentHosts(): typeof rawManifest {
   return {
     ...rawManifest,
     host_permissions: [
       ...(rawManifest.host_permissions ?? []),
       ...LOCAL_HOST_PERMISSIONS,
     ],
-    content_scripts: (rawManifest.content_scripts ?? []).map((script) => ({
-      ...script,
-      matches: [...script.matches, ...LOCAL_CONTENT_SCRIPT_MATCHES],
-    })),
+    // Loopback hosts stand in for PlanMyPeak, so only scripts that already
+    // run on a PlanMyPeak origin gain them. A TrainingPeaks-only script (the
+    // athlete panel chip) must not start running on the local PlanMyPeak app.
+    content_scripts: (rawManifest.content_scripts ?? []).map((script) =>
+      script.matches.some((match) => match.includes('planmypeak.com'))
+        ? {
+            ...script,
+            matches: [...script.matches, ...LOCAL_CONTENT_SCRIPT_MATCHES],
+          }
+        : script
+    ),
   };
 }
 

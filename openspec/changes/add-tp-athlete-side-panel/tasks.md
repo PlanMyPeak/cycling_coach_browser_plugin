@@ -40,7 +40,7 @@
 - [x] 4.6 Write component tests for the panel: resolved athlete, not linked, unavailable with retry, sign-in, mismatch, no athlete, one section failing while the other renders, warm-up note, training load unavailable
 - [x] 4.7 Implement `src/sidepanel/` components with display-only rounding and the "Open in PlanMyPeak" link built from `getPlanMyPeakAppUrl()`; verify the component tests pass
 - [x] 4.8 Add a test that no athlete name, id or data is written to `chrome.storage` during a panel session, and that a session resolved through the dev-only lookup override writes only the typed id and only to `chrome.storage.session`; verify it passes
-- [ ] 4.9 Add an "Athlete Side Panel" section to `CLAUDE.md` with the key files and the rules to preserve (extension pages only, no persistence, no data in the TrainingPeaks page, fail closed on resolution, health events without athlete data and none for normal use), and update the project structure listing; verify every named file exists
+- [x] 4.9 Add an "Athlete Side Panel" section to `CLAUDE.md` with the key files and the rules to preserve (extension pages only, no persistence, no data in the TrainingPeaks page, fail closed on resolution, health events without athlete data and none for normal use), and update the project structure listing; verify every named file exists
 - [x] 4.10 Write failing tests that a panel render crash shows the error state and sends `REPORT_UI_ERROR` with surface `side-panel` and no other field, and that the background accepts `popup` and `side-panel` and ignores any other surface; extend `tests/unit/background/messageHandler.telemetry.test.ts`
 - [x] 4.11 Wrap the panel in the error boundary, widen the `surface` of `ReportUiErrorMessage` and `UiErrorEvent`, and update the two privacy documents for the widened surface; verify the 4.10 tests pass
 - [x] 4.12 Write failing component tests for the override field: offered in the not-linked and unavailable states of a local-target build on staging or local, absent on production and in a production build, saving re-resolves the athlete, an overridden athlete shows the placeholder name with a clear control, an invalid id shows an error and saves nothing
@@ -48,23 +48,23 @@
 
 ## 5. Availability and opening
 
-- [ ] 5.1 Write failing tests for a background `athletePanelService`: enables the panel with a per-tab path on TrainingPeaks origins, disables it elsewhere, sweeps open tabs on startup, and is a no-op when `chrome.sidePanel` is undefined
-- [ ] 5.2 Implement the service and register it in `src/background/index.ts`; verify the tests pass
-- [ ] 5.3 Write failing tests for `OPEN_ATHLETE_PANEL`: accepted only from a tab on a TrainingPeaks app origin, `sidePanel.open` is called in the same tick as the listener (before `handleMessage` is entered), ignored otherwise
-- [ ] 5.4 Handle the message in the `onMessage` listener of `src/background/index.ts` ahead of the async router; verify the tests pass
-- [ ] 5.5 Add `src/content/athletePanelChip.ts` (no imports) and its manifest entry for TrainingPeaks origins only, with tests: shown on an athlete route, hidden otherwise, hidden when dismissed, contains no athlete id or name, its route test agrees with the shared helper on the task 2.1 cases; extend `tests/unit/content/contentScriptRegistration.test.ts`
-- [ ] 5.6 Add the "Open athlete panel" popup entry and the Settings toggle for the chip, with component tests for visible-on-TrainingPeaks-tab, hidden-otherwise and hidden-without-`sidePanel`; verify they pass
-- [ ] 5.7 Add the `commands` entry and its listener; verify by test that it opens the panel for the active TrainingPeaks tab and does nothing on other tabs
-- [ ] 5.8 Add tests that `badgeService.refreshBadge()` output is unchanged and that `openPanelOnActionClick` is never set; verify they pass
-- [ ] 5.9 Add an "Athlete side panel" section to `README.md` covering what it shows, how to open it and the "not linked" state; verify the described steps against the built extension
-- [ ] 5.10 Update `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` for the `sidePanel` permission, the chip content script on TrainingPeaks, and what the panel reads from PlanMyPeak and keeps in memory only; verify each statement against the built manifest and the task 4.8 test
+- [x] 5.1 Write failing tests for a background `athletePanelService`: enables the panel with a per-tab path on TrainingPeaks origins, disables it elsewhere, sweeps open tabs on startup, and is a no-op when `chrome.sidePanel` is undefined
+- [x] 5.2 Implement the service and register it in `src/background/index.ts`; verify the tests pass
+- [x] 5.3 Write failing tests for `OPEN_ATHLETE_PANEL`: accepted only from a tab on a TrainingPeaks app origin, `sidePanel.open` is called in the same tick as the listener (before `handleMessage` is entered), ignored otherwise
+- [x] 5.4 Handle the message in the `onMessage` listener of `src/background/index.ts` ahead of the async router; verify the tests pass
+- [x] 5.5 Add `src/content/athletePanelChip.ts` (no imports) and its manifest entry for TrainingPeaks origins only, with tests: shown on an athlete route, hidden otherwise, hidden when dismissed, contains no athlete id or name, its route test agrees with the shared helper on the task 2.1 cases; extend `tests/unit/content/contentScriptRegistration.test.ts`
+- [x] 5.6 Add the "Open athlete panel" popup entry and the Settings toggle for the chip, with component tests for visible-on-TrainingPeaks-tab, hidden-otherwise and hidden-without-`sidePanel`; verify they pass
+- [x] 5.7 Add the `commands` entry and its listener; verify by test that it opens the panel for the active TrainingPeaks tab and does nothing on other tabs
+- [x] 5.8 Add tests that `badgeService.refreshBadge()` output is unchanged and that `openPanelOnActionClick` is never set; verify they pass
+- [x] 5.9 Add an "Athlete side panel" section to `README.md` covering what it shows, how to open it and the "not linked" state; verify the described steps against the built extension
+- [x] 5.10 Update `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` for the `sidePanel` permission, the chip content script on TrainingPeaks, and what the panel reads from PlanMyPeak and keeps in memory only; verify each statement against the built manifest and the task 4.8 test
 
 ## 6. Integration checks
 
-- [ ] 6.1 Run `make check` and `make test-unit`; verify both pass
+- [x] 6.1 Run `make check` and `make test-unit`; verify both pass
 - [ ] 6.2 Run `make build-local`, select PlanMyPeak staging, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, an athlete with no typed id shows "not linked" with the override field, typing a real staging athlete's id shows data that matches the athlete's PlanMyPeak page, switching athletes updates the panel, the toolbar icon still opens the popup
 - [ ] 6.3 Verify on a PlanMyPeak page that the import overlay and site-control `PING` behave as before
-- [ ] 6.4 Run `openspec validate add-tp-athlete-side-panel --strict`; verify it passes
+- [x] 6.4 Run `openspec validate add-tp-athlete-side-panel --strict`; verify it passes
 - [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "not linked", no override field), and remove the "provisional" note from `PLANMYPEAK_INTEGRATION.md`
 
 ## Workflow follow-up

@@ -549,6 +549,13 @@ export const STORAGE_KEYS = {
   TELEMETRY_INSTALL_ID: 'telemetry_install_id',
   /** When each once-a-day health signal was last delivered. */
   TELEMETRY_THROTTLE: 'telemetry_throttle',
+  /**
+   * Whether this browser has a side panel. Written by the background on every
+   * start; read by the TrainingPeaks chip, which cannot see `chrome.sidePanel`.
+   */
+  ATHLETE_PANEL_SUPPORTED: 'athlete_panel_supported',
+  /** True once the coach dismissed the TrainingPeaks chip. A boolean only. */
+  ATHLETE_PANEL_CHIP_DISMISSED: 'athlete_panel_chip_dismissed',
 } as const;
 
 /**

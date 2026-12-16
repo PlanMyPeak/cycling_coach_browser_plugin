@@ -15,6 +15,7 @@ import { PlanMyPeakEnvironmentIndicator } from './components/PlanMyPeakEnvironme
 import { ExportProgressBanner } from './components/ExportProgressBanner';
 import { ApiErrorNotification } from './components/ApiErrorNotification';
 import { AccountMismatchBanner } from './components/AccountMismatchBanner';
+import { OpenAthletePanelButton } from './components/OpenAthletePanelButton';
 import { useAuth } from '@/hooks/useAuth';
 import { useMyPeakAuth } from '@/hooks/useMyPeakAuth';
 import { useIntervalsConnection } from '@/hooks/useIntervalsConnection';
@@ -178,6 +179,8 @@ function App(): ReactElement {
           />
 
           <AccountMismatchBanner />
+
+          <OpenAthletePanelButton />
 
           {!canAccessTrainingPeaksData ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">

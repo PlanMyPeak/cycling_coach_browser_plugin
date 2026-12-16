@@ -18,6 +18,8 @@ Intervals.icu, or PlanMyPeak.
 - Exports workout libraries and full training plans to PlanMyPeak
 - Exports workout libraries and reusable PLAN folders to Intervals.icu
 - Tracks export progress with extension badge updates and an in-popup progress banner
+- Shows a read-only PlanMyPeak summary of the athlete you are viewing on
+  TrainingPeaks, in the browser's side panel
 
 ## Supported Platforms
 
@@ -72,6 +74,52 @@ full details.
 5. Optionally connect PlanMyPeak or add an Intervals.icu API key in Settings.
 
 For a more detailed guide, see [INSTALL.md](./INSTALL.md).
+
+### Athlete side panel
+
+While you plan on an athlete's TrainingPeaks calendar, the browser's side panel
+can show that athlete as PlanMyPeak knows them, so you do not have to switch
+tabs. It is read-only.
+
+**What it shows**
+
+- the athlete's name in PlanMyPeak
+- current training load: CTL, ATL and TSB for the athlete's most recent
+  completed day
+- the current week: completed and planned TSS, duration and activity count
+- an **Open in PlanMyPeak** link to the athlete's page
+
+**How to open it** (on a TrainingPeaks tab; it never opens by itself)
+
+- click the **PlanMyPeak panel** button at the bottom right of an athlete's
+  calendar, or
+- open the extension popup and choose **Open athlete panel**, or
+- use the keyboard command, after assigning a key under your browser's
+  extension shortcuts
+
+Once open, the panel follows the tab: switch athletes in TrainingPeaks and it
+shows the new athlete. The toolbar icon still opens the popup.
+
+**What the states mean**
+
+- _This athlete is not linked in PlanMyPeak_: PlanMyPeak does not know this
+  TrainingPeaks athlete for the signed-in coach. No data is shown; the
+  extension never guesses a match.
+- _PlanMyPeak could not be reached_: the lookup failed. Use **Try again**.
+- _Sign in to PlanMyPeak_ / _connection is turned off_: connect PlanMyPeak in
+  the popup's Settings.
+- _Accounts do not match_: the TrainingPeaks account in the browser is not the
+  one linked to your PlanMyPeak coach profile.
+- _Open an athlete's calendar_: the tab is not showing an athlete.
+
+The button on the TrainingPeaks page contains no athlete data. Hide it with
+its **×**; turn it back on in Settings under **PlanMyPeak button on
+TrainingPeaks**. The panel needs Chrome 116 or newer (or a Chromium browser
+with a side panel); elsewhere the button and the popup entry are not shown.
+
+> The athlete lookup this depends on is not available in PlanMyPeak yet, so in
+> a released build every athlete currently reads "not linked". See
+> `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 ## Development
 

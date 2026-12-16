@@ -76,7 +76,9 @@ cycling_coach_browser_plugin/
 │   │   ├── isolatedWorldBridge.ts
 │   │   ├── workoutCaptureDetection.ts  # Pure TP calendar-write matcher
 │   │   ├── siteControlBridge.ts   # PlanMyPeak site-control channel
+│   │   ├── athletePanelChip.ts    # TrainingPeaks chip that opens the side panel
 │   │   └── overlay/               # In-page import overlay (lazy-loaded)
+│   ├── sidepanel/          # Athlete side panel page (chrome.sidePanel)
 │   ├── popup/              # Extension popup UI
 │   │   ├── components/
 │   │   ├── App.tsx
@@ -837,6 +839,93 @@ TrainingPeaks API hosts, via `fetch` and XHR. Full design:
 library item to the calendar, copy/paste and plan application use other
 routes and are out of scope until observed); athlete names are not available,
 so rows show the athlete id and workout day.
+
+## Athlete Side Panel (PlanMyPeak data beside TrainingPeaks)
+
+A native `chrome.sidePanel`, enabled on TrainingPeaks tabs only, that shows a
+read-only PlanMyPeak summary (name, CTL/ATL/TSB, current week, "Open in
+PlanMyPeak") of the athlete in the tab URL (`#calendar/athletes/{id}`). Full
+design: `openspec/changes/add-tp-athlete-side-panel/design.md`. Request and
+response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
+
+**Key files**:
+
+- `src/utils/trainingPeaksAthleteRoute.ts` — the one rule for "which athlete
+  is this tab showing" (exact fragment match, digits only)
+- `src/background/athletePanel/handlers.ts` — the three reads
+  (`RESOLVE_PLANMYPEAK_ATHLETE`, `GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD`,
+  `GET_PLANMYPEAK_ATHLETE_WEEK`) and their health event
+- `src/background/api/planMyPeak.ts` — `lookupPlanMyPeakAthlete`,
+  `fetchPlanMyPeakAthleteTrainingLoad`, `fetchPlanMyPeakAthleteWeek`
+- `src/schemas/planMyPeakAthlete.schema.ts` — response schemas and result types
+- `src/services/athletePanelService.ts` — per-tab availability and opening
+- `src/background/runtimeMessageListener.ts` — opens the panel synchronously,
+  ahead of the async router
+- `src/content/athletePanelChip.ts` — the chip on the TrainingPeaks page
+- `src/hooks/useTabAthlete.ts`, `src/hooks/useAthletePanel.ts` — the panel's
+  tab tracking and state machine
+- `src/sidepanel/` — the page (`SidePanelApp`, `AthletePanel`, own QueryClient)
+- `src/services/athleteLookupOverride.ts`, `src/sidepanel/LookupOverrideField.tsx`
+  — the dev-only stand-in for the lookup
+- `src/popup/components/OpenAthletePanelButton.tsx`,
+  `AthletePanelChipSettingCard.tsx` — popup entry and chip setting
+
+**Rules — do not weaken these when extending the panel**:
+
+- **Fail closed on resolution.** An athlete is resolved only by a successful
+  lookup answer. A 404 is "not linked"; every other failure, including a 200
+  with a malformed body, is "unavailable". Nothing is inferred from a name, a
+  previous answer or a failure. Being wrong here shows one athlete's data
+  under another athlete's name, and nothing downstream would catch it.
+- **Extension pages only.** The three read messages are refused for any sender
+  with a `tab`, before anything else. They are `RuntimeMessage` types only: not
+  site-control request types, not in `PING.supports`, and the site-control
+  test asserts it. A PlanMyPeak or TrainingPeaks page cannot resolve an
+  athlete or read athlete data.
+- **No PlanMyPeak data in the TrainingPeaks page.** The chip has a fixed
+  label and carries no data, name or id; it imports nothing and sends one
+  payload-free message. Data is rendered only in the side panel page.
+- **Nothing about an athlete is persisted.** Names, PlanMyPeak ids and data
+  live in the panel's in-memory QueryClient. The only storage this feature
+  writes is two booleans (`athlete_panel_supported`,
+  `athlete_panel_chip_dismissed`).
+- **Data is addressed by athlete.** Every query key carries the PlanMyPeak
+  environment, the TrainingPeaks environment and athlete id, and the resolved
+  athlete id; no previous data is kept as a placeholder. That is what keeps a
+  late answer for a previous athlete from rendering under the current one.
+- **Read-only and passive.** The panel sends `GET`s only, with no auth run: a
+  missing or rejected session never opens a sign-in tab, and there is no retry
+  loop.
+- **Same gates as imports.** No data without a PlanMyPeak session, with the
+  connection off, or on a confirmed account mismatch
+  (`usePlanMyPeakAccountMatch` + `accountMatchBlocksImport`; do not add a
+  second comparison). A sandbox TrainingPeaks id is never looked up against
+  production PlanMyPeak.
+- **Opened only on a user gesture, on TrainingPeaks tabs only.** No
+  `side_panel.default_path` in the manifest; the background enables the panel
+  per tab. `sidePanel.open()` is called in the same tick as the click message,
+  the popup click or the command, with nothing awaited first. The tab is the
+  sender's, never one named by a message. `setPanelBehavior` is never called:
+  the toolbar icon keeps opening the popup, and the badge is untouched.
+- **Health events carry no athlete information and none for normal use.**
+  `extension_athlete_panel_read_failed` has an operation enum, a failure code
+  and an HTTP status. A lookup 404, a missing session, opening the panel,
+  switching athletes and successful reads are not reported. A render crash
+  reports the `side-panel` surface only.
+- **The lookup path is not final and lives in one constant**
+  (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`). Do not spell it anywhere else.
+- **The lookup override is dev-only.** It exists while the lookup endpoint
+  does not: a field in the panel where a developer types a PlanMyPeak athlete
+  id. It is offered only in local-target builds on the staging and local
+  environments (`ATHLETE_LOOKUP_OVERRIDE_AVAILABLE`), keeps only the typed id
+  in `chrome.storage.session`, applies to exactly one TrainingPeaks athlete,
+  and has no message or site-control request. A distribution build ignores any
+  stored value and renders no field. Do not widen it to production PlanMyPeak
+  and do not give it a runtime message.
+
+**Known limits**: only the `{view}/athletes/{id}` route is recognised; the chip
+hides while the panel is open only where the browser reports panel open/close;
+the keyboard command ships without a default key.
 
 ## Health Telemetry (PostHog)
 

@@ -105,3 +105,51 @@ describe('side panel registration', () => {
     expect(manifest.action.default_popup).toBe('src/popup/index.html');
   });
 });
+
+describe('athlete panel chip registration', () => {
+  it('should run on TrainingPeaks app origins only', () => {
+    expect(scriptFor('athletePanelChip.ts').matches).toEqual([
+      'https://app.trainingpeaks.com/*',
+      'https://app.sandbox.trainingpeaks.com/*',
+    ]);
+  });
+
+  it('should stay out of the page world', () => {
+    expect(scriptFor('athletePanelChip.ts').world).toBe('ISOLATED');
+  });
+
+  it('should declare the keyboard command without a default key', () => {
+    const commands = (
+      manifest as unknown as {
+        commands: Record<
+          string,
+          { description: string; suggested_key?: unknown }
+        >;
+      }
+    ).commands;
+    expect(commands['open-athlete-panel'].description).toBeTruthy();
+    expect(commands['open-athlete-panel'].suggested_key).toBeUndefined();
+  });
+});
+
+describe('local-target manifest', () => {
+  it('should add loopback hosts to PlanMyPeak scripts but never to the chip', async () => {
+    const { withLocalDevelopmentHosts } = await import('../../../vite.config');
+    const local = withLocalDevelopmentHosts()
+      .content_scripts as ContentScript[];
+    const find = (source: string): ContentScript =>
+      local.find((script) =>
+        script.js.some((file) => file.endsWith(source))
+      ) as ContentScript;
+
+    expect(find('siteControlBridge.ts').matches).toContain(
+      'https://localhost/*'
+    );
+    expect(find('isolatedWorldBridge.ts').matches).toContain(
+      'https://localhost/*'
+    );
+    expect(find('athletePanelChip.ts').matches).toEqual(
+      scriptFor('athletePanelChip.ts').matches
+    );
+  });
+});

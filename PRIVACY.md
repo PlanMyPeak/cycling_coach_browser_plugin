@@ -23,6 +23,12 @@ Depending on which features you use, the extension may store the following in
 - Debug logs that you explicitly generate while troubleshooting
 - A random identifier for anonymous health reports, your health-report
   preference, and when each daily report was last sent
+- Whether your browser supports the athlete side panel, and whether you hid
+  the PlanMyPeak button on TrainingPeaks (two yes/no values)
+
+The athlete side panel stores nothing about an athlete: the athlete's name,
+PlanMyPeak id, training load and weekly summary are held in memory while the
+panel is open and are gone when it closes.
 
 This data is stored in the extension's local browser storage within your Chrome
 profile. The extension does not add a separate application-level encryption
@@ -34,7 +40,10 @@ The extension makes direct requests to the following services:
 
 - TrainingPeaks web and API endpoints to capture auth and read workout data
 - `api.peakswaresb.com` (sandbox: `api.uat.peakswaresb.com`) for TrainingPeaks RxBuilder structured workout data
-- PlanMyPeak APIs when PlanMyPeak features or auth validation are used
+- PlanMyPeak APIs when PlanMyPeak features or auth validation are used. This
+  includes the athlete side panel, which reads (and never changes) the name,
+  current training load and current week of the athlete whose TrainingPeaks
+  calendar you have open, using your own PlanMyPeak sign-in
 - PlanMyPeak Supabase auth endpoint to validate PlanMyPeak auth state
 - Intervals.icu APIs when that integration is enabled and an API key is present
 
@@ -96,13 +105,25 @@ reports.
 - We do not send your training data, account details or credentials to any
   service other than the providers you connect
 
+## On the TrainingPeaks Page
+
+While an athlete's calendar is open, the extension adds one small button to
+the TrainingPeaks page that opens the athlete side panel. The button has a
+fixed label and contains no PlanMyPeak data, no athlete name and no athlete
+id. PlanMyPeak data is shown only in the browser's side panel, which is an
+extension page that TrainingPeaks cannot read. You can hide the button for
+good from the button itself and bring it back in Settings.
+
 ## Permissions
 
 The extension requests:
 
 - `storage` to persist credentials, settings, and export progress locally
-- `tabs` to find and focus TrainingPeaks or PlanMyPeak tabs for re-auth flows
-- `notifications` to show export progress and completion state
+- `tabs` to find and focus TrainingPeaks or PlanMyPeak tabs for re-auth flows,
+  and to read which athlete a TrainingPeaks tab is showing for the athlete
+  side panel
+- `sidePanel` to show the athlete side panel beside TrainingPeaks. It is
+  offered on TrainingPeaks tabs only and opens only when you ask for it
 - Host permissions for TrainingPeaks, PlanMyPeak, Intervals.icu, Supabase, and
   local development endpoints used by the app
 

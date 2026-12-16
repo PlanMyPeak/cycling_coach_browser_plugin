@@ -42,6 +42,32 @@ Used to:
   brought forward is when no sign-in was found, so the user can sign in there.
 - Find and reload the PlanMyPeak tab only when the user explicitly asks to see
   freshly imported data in PlanMyPeak
+- Read the URL of a TrainingPeaks tab so the athlete side panel knows which
+  athlete's calendar is open (`#calendar/athletes/{id}`), and enable the panel
+  on TrainingPeaks tabs only
+
+### `sidePanel`
+
+Used to show the **athlete side panel**: a read-only PlanMyPeak summary (name,
+current training load, current week, a link to the athlete's PlanMyPeak page)
+of the athlete whose TrainingPeaks calendar is open.
+
+- The manifest declares no default panel, so the panel is not offered on other
+  sites. The background enables it per TrainingPeaks tab and disables it
+  everywhere else.
+- It opens only on a user action: the button on the TrainingPeaks page, the
+  **Open athlete panel** entry in the popup, or the keyboard command (unbound
+  by default; assign one under the browser's extension shortcuts). The toolbar
+  icon keeps opening the popup.
+- Chrome shows no permission warning for `sidePanel`.
+
+### Content script on TrainingPeaks (the panel button)
+
+Besides the scripts that observe sign-in and calendar writes, one small script
+runs on TrainingPeaks app origins only and draws the button that opens the
+panel. It has a fixed label, carries no PlanMyPeak data, no athlete name and
+no athlete id, sends a single payload-free message when clicked, and can be
+hidden for good. PlanMyPeak data never enters the TrainingPeaks page.
 
 ## Host Permissions
 
@@ -98,6 +124,16 @@ on top of `chrome.storage.local`.
 | Health-report id       | Generated randomly on the first health report      | Count installs without identifying anyone       |
 | Health-report setting  | Set in Settings                                    | Let users turn health reports off               |
 | Health-report throttle | Written after a daily report is delivered          | Send repeating signals at most once a day       |
+| Side-panel support     | Written by the extension when it starts            | Hide the TrainingPeaks button where unsupported |
+| Panel button hidden    | Set from the button or in Settings                 | Keep a dismissed button hidden                  |
+
+**Not stored:** anything about an athlete shown in the side panel. The
+athlete's name, PlanMyPeak id, training load and weekly summary are read from
+PlanMyPeak with the coach's own session, held in memory while the panel is
+open, and never written to extension storage. (Local development builds have
+one developer-only exception, described in `PLANMYPEAK_INTEGRATION.md`: an
+athlete id typed by the developer is kept in session storage until the browser
+restarts. Released builds do not contain that field.)
 
 ## Data That Is Not Collected
 
