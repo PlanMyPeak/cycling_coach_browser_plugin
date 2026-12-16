@@ -119,11 +119,11 @@ id. PlanMyPeak data is shown only in the browser's side panel, which is an
 extension page that TrainingPeaks cannot read. You can hide the button for
 good from the button itself and bring it back in Settings.
 
-While the side panel is open, the extension also notices which workout you
-have open on the TrainingPeaks calendar, so the panel can follow it. Only the
-TrainingPeaks ids of the athlete and the workout are passed to the side
-panel. The workout's content is not read for this, and the ids are not stored
-or sent anywhere.
+On TrainingPeaks pages the extension also notices which workout you have
+open on the calendar, so the side panel can follow it. It keeps only the
+TrainingPeaks ids of the athlete and the workout, in the page's memory, and
+passes them to the side panel while the panel is open. The workout's content
+is not read for this, and the ids are not stored or sent anywhere else.
 
 ## Permissions
 

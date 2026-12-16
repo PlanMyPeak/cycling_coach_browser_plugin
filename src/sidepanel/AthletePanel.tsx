@@ -197,8 +197,12 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
     tabWorkout.tpWorkoutId !== dismissedWorkoutId
       ? tabWorkout.tpWorkoutId
       : null;
-  // "Back to athlete" holds only until that workout is closed.
-  if (dismissedWorkoutId !== null && tabWorkout === null) {
+  // "Back to athlete" holds only while that same workout stays open: closing
+  // it, or moving to another one, ends it.
+  if (
+    dismissedWorkoutId !== null &&
+    tabWorkout?.tpWorkoutId !== dismissedWorkoutId
+  ) {
     setDismissedWorkoutId(null);
   }
 

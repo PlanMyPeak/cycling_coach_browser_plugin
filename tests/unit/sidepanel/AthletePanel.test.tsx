@@ -805,6 +805,20 @@ describe('AthletePanel', () => {
       expect(screen.getByTestId('activity-view')).toHaveTextContent('9000002');
     });
 
+    it('should show a workout again after moving to another one and back', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+      const { rerender } = render(<AthletePanel tabId={7} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Back to athlete' }));
+
+      workoutViewMock.mockReturnValue({ ...OPEN, tpWorkoutId: '9000002' });
+      rerender(<AthletePanel tabId={7} />);
+      workoutViewMock.mockReturnValue(OPEN);
+      rerender(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('activity-view')).toHaveTextContent('9000001');
+    });
+
     it('should show the same workout again once it was closed and reopened', () => {
       show(athleteState());
       workoutViewMock.mockReturnValue(OPEN);
