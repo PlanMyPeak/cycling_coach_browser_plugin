@@ -651,12 +651,13 @@ panel in its place:
    environment, for example `00000000-0000-4000-8000-000000000001`, and save.
    The panel resolves to `Athlete {id} (lookup override)` and loads that
    athlete's real training load and week.
-4. Clear the field to go back to the real lookup.
+4. Click **Clear override** under the athlete's name to go back to the real
+   lookup.
 
 The typed id applies to that one TrainingPeaks athlete on that pair of
 environments, is kept in `chrome.storage.session` (gone when the browser
-restarts), and cannot be set by a web page. Distribution builds contain no
-field and ignore any stored value.
+restarts), and cannot be set by a web page. Distribution builds are compiled
+without the field and the code behind it.
 
 ## Real API Integration (Future)
 
