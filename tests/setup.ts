@@ -48,8 +48,8 @@ const mockStorage = {
   }),
 };
 
-// chrome.storage.session: in memory, cleared on browser restart. Nothing in
-// the extension writes it; tests assert that.
+// chrome.storage.session: in memory, cleared on browser restart. The athlete
+// panel writes nothing to it; its storage test asserts that.
 const sessionMap = new Map<string, unknown>();
 const mockSessionStorage = {
   get: vi.fn((keys: string | string[]) => {
