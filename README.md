@@ -121,6 +121,11 @@ the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.
 - _Not supported for this TrainingPeaks environment_: a TrainingPeaks sandbox
   athlete is never looked up against production PlanMyPeak.
 
+Choose what the panel shows in Settings under **Athlete panel contents**:
+Fitness, Fatigue, Form, Resting HR, This week and the next week load check
+can each be hidden. The choice applies to every athlete, an open panel
+follows it at once, and a hidden section is not requested from PlanMyPeak.
+
 The button on the TrainingPeaks page contains no athlete data. Hide it with
 its **×**; turn it back on in Settings under **PlanMyPeak button on
 TrainingPeaks**. The panel needs Chrome 116 or newer (or a Chromium browser

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  ALL_ATHLETE_PANEL_SECTIONS_VISIBLE,
+  ATHLETE_PANEL_SECTIONS,
+  ATHLETE_PANEL_SECTION_LABELS,
+  athletePanelSectionVisibility,
+  effectiveAthletePanelSections,
+  parseHiddenAthletePanelSections,
+} from '@/utils/athletePanelSections';
+
+describe('athletePanelSections', () => {
+  it('should show every section by default', () => {
+    expect(Object.values(ALL_ATHLETE_PANEL_SECTIONS_VISIBLE)).toEqual(
+      ATHLETE_PANEL_SECTIONS.map(() => true)
+    );
+  });
+
+  it('should label every section', () => {
+    for (const key of ATHLETE_PANEL_SECTIONS) {
+      expect(ATHLETE_PANEL_SECTION_LABELS[key]).toBeTruthy();
+    }
+  });
+
+  it('should hide only the listed sections', () => {
+    expect(athletePanelSectionVisibility(['form', 'restingHr'])).toEqual({
+      fitness: true,
+      fatigue: true,
+      form: false,
+      restingHr: false,
+      thisWeek: true,
+      loadCheck: true,
+    });
+  });
+
+  it.each([undefined, null, 'form', 7, { form: true }])(
+    'should treat the stored value %j as nothing hidden',
+    (stored) => {
+      expect(parseHiddenAthletePanelSections(stored)).toEqual([]);
+    }
+  );
+
+  it('should ignore unknown and duplicate entries and keep a stable order', () => {
+    expect(
+      parseHiddenAthletePanelSections([
+        'loadCheck',
+        'retired-section',
+        42,
+        'fitness',
+        'loadCheck',
+      ])
+    ).toEqual(['fitness', 'loadCheck']);
+  });
+
+  it('should not draw the load check when its week is hidden', () => {
+    const effective = effectiveAthletePanelSections(
+      athletePanelSectionVisibility(['thisWeek'])
+    );
+
+    expect(effective.thisWeek).toBe(false);
+    expect(effective.loadCheck).toBe(false);
+    expect(effective.fitness).toBe(true);
+  });
+});

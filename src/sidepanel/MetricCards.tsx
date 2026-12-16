@@ -28,6 +28,7 @@ import {
   trendPath,
   type FitnessKey,
 } from '@/utils/athletePanelModel';
+import type { AthletePanelSectionVisibility } from '@/utils/athletePanelSections';
 
 type Tone = 'fitness' | 'fatigue' | 'form' | 'restingHr';
 
@@ -40,23 +41,32 @@ const TONE_STROKE: Record<Tone, string> = {
 
 const FITNESS_CARDS: ReadonlyArray<{
   key: FitnessKey;
+  section: 'fitness' | 'fatigue' | 'form';
   label: string;
   tone: Tone;
   caption: string | null;
 }> = [
   {
     key: 'ctl',
+    section: 'fitness',
     label: 'Fitness (CTL)',
     tone: 'fitness',
     caption: '42-day training load · vs last week',
   },
   {
     key: 'atl',
+    section: 'fatigue',
     label: 'Fatigue (ATL)',
     tone: 'fatigue',
     caption: '7-day training load · vs last week',
   },
-  { key: 'tsb', label: 'Form (TSB)', tone: 'form', caption: null },
+  {
+    key: 'tsb',
+    section: 'form',
+    label: 'Form (TSB)',
+    tone: 'form',
+    caption: null,
+  },
 ];
 
 const RESTING_HR_LABEL = 'Resting HR 7D';
@@ -169,14 +179,16 @@ function ValueCard({
 function FitnessCards({
   section,
   today,
+  cards,
 }: {
   section: AthletePanelSection<PlanMyPeakAthleteTrainingLoad>;
   today: string;
+  cards: typeof FITNESS_CARDS;
 }): ReactElement {
   if (section.status === 'loading') {
     return (
       <>
-        {FITNESS_CARDS.map((card) => (
+        {cards.map((card) => (
           <CardFrame
             key={card.key}
             label={card.label}
@@ -211,7 +223,7 @@ function FitnessCards({
   if (!section.data.available) {
     return (
       <>
-        {FITNESS_CARDS.map((card) => (
+        {cards.map((card) => (
           <CardFrame
             key={card.key}
             label={card.label}
@@ -231,7 +243,7 @@ function FitnessCards({
   const point = summary.today;
   return (
     <>
-      {FITNESS_CARDS.map((card) => {
+      {cards.map((card) => {
         const base =
           card.caption ??
           (point
@@ -305,15 +317,29 @@ export function MetricCards({
   trainingLoad,
   wellness,
   today,
+  show,
 }: {
   trainingLoad: AthletePanelSection<PlanMyPeakAthleteTrainingLoad>;
   wellness: AthletePanelSection<PlanMyPeakAthleteWellness>;
   today: string;
-}): ReactElement {
+  /** The coach's choice of cards. */
+  show: Pick<
+    AthletePanelSectionVisibility,
+    'fitness' | 'fatigue' | 'form' | 'restingHr'
+  >;
+}): ReactElement | null {
+  const cards = FITNESS_CARDS.filter((card) => show[card.section]);
+  if (cards.length === 0 && !show.restingHr) {
+    return null;
+  }
   return (
     <section aria-label="Training state" className="mt-3 grid gap-3">
-      <FitnessCards section={trainingLoad} today={today} />
-      <RestingHeartRateCard section={wellness} today={today} />
+      {cards.length > 0 && (
+        <FitnessCards section={trainingLoad} today={today} cards={cards} />
+      )}
+      {show.restingHr && (
+        <RestingHeartRateCard section={wellness} today={today} />
+      )}
     </section>
   );
 }

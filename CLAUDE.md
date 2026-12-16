@@ -892,7 +892,16 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - **Nothing about an athlete is persisted.** Names, PlanMyPeak ids and data
   live in the panel's in-memory QueryClient. The only storage this feature
   writes is two booleans (`athlete_panel_supported`,
-  `athlete_panel_chip_dismissed`).
+  `athlete_panel_chip_dismissed`) and the coach's list of hidden section
+  names (`athlete_panel_hidden_sections`), which is the same for every
+  athlete.
+- **The coach chooses the sections, in one place.** The section list, labels
+  and the rule that the load check belongs to This week live in
+  `src/utils/athletePanelSections.ts`; the Settings card
+  (`AthletePanelSectionsCard`) and the panel both read it through
+  `useAthletePanelSections`. A hidden section is not requested, and nothing
+  is drawn or requested before the stored choice has been read. Add a
+  section there, not as a flag in a component.
 - **Data is addressed by athlete.** Every query key carries the PlanMyPeak
   environment, the TrainingPeaks environment and athlete id, and the resolved
   athlete id; no previous data is kept as a placeholder. That is what keeps a

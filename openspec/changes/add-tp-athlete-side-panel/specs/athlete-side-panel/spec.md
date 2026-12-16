@@ -233,6 +233,38 @@ A failure to load one section SHALL NOT hide the athlete's name or the other sec
 - **WHEN** the weekly summary request fails and training load succeeds
 - **THEN** training load is shown and the week section shows an error with a retry
 
+### Requirement: The coach chooses which sections the panel shows
+
+The extension's Settings SHALL let the coach hide and show each panel section (Fitness,
+Fatigue, Form, Resting HR, This week, Next week load check). Every section SHALL be shown
+by default. The choice SHALL apply to every athlete and SHALL be stored as section names
+only. The panel SHALL NOT request the data of a hidden section.
+
+#### Scenario: Section hidden
+
+- **WHEN** the coach hides Resting HR in Settings
+- **THEN** the panel shows no Resting HR card and sends no wellness read
+
+#### Scenario: Open panel follows the setting
+
+- **WHEN** the coach changes a section in Settings while the panel is open
+- **THEN** the panel shows or hides that section without being reopened
+
+#### Scenario: Load check belongs to the week
+
+- **WHEN** This week is hidden
+- **THEN** the load check is not shown or requested, and its checkbox is disabled
+
+#### Scenario: Everything hidden
+
+- **WHEN** every section is hidden
+- **THEN** the panel still shows the athlete's name and the PlanMyPeak link, and says the sections are hidden in Settings
+
+#### Scenario: Choice not yet read
+
+- **WHEN** the panel opens and the stored choice has not been read yet
+- **THEN** no section is shown and no section data is requested
+
 ### Requirement: Panel follows the tab's athlete
 
 While open, the panel SHALL update when its tab's athlete changes, and SHALL never show data

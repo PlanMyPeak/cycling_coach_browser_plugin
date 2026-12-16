@@ -5,9 +5,12 @@ import {
   useAthletePanel,
   type AthletePanelState,
 } from '@/hooks/useAthletePanel';
+import { useAthletePanelSections } from '@/hooks/useAthletePanelSections';
 import { usePlanMyPeakAppUrl } from '@/hooks/usePlanMyPeakAppUrl';
 import { PlanMyPeakEnvironmentIndicator } from '@/popup/components/PlanMyPeakEnvironmentIndicator';
+import { effectiveAthletePanelSections } from '@/utils/athletePanelSections';
 import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
+import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 import { LookupOverrideField } from '@/sidepanel/LookupOverrideField';
 import { MetricCards } from '@/sidepanel/MetricCards';
 import { ThisWeekCard } from '@/sidepanel/ThisWeekCard';
@@ -120,6 +123,10 @@ function StateNotice({
  * explanation with no data.
  */
 export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
+  // What the coach chose to see; a hidden section is not requested either.
+  const sections = useAthletePanelSections();
+  const show = effectiveAthletePanelSections(sections.visibility);
+  const nothingShown = sections.isLoaded && !Object.values(show).some(Boolean);
   const {
     state,
     tabAthlete,
@@ -127,7 +134,13 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
     hostLabel,
     refresh,
     setTypedAthleteId,
-  } = useAthletePanel(tabId);
+  } = useAthletePanel(tabId, {
+    trainingLoad:
+      sections.isLoaded && (show.fitness || show.fatigue || show.form),
+    week: sections.isLoaded && show.thisWeek,
+    wellness: sections.isLoaded && show.restingHr,
+    loadCheck: sections.isLoaded && show.loadCheck,
+  });
   const override = useAthleteLookupOverride(tabAthlete, environment);
   const appUrl = usePlanMyPeakAppUrl(environment);
 
@@ -185,13 +198,27 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
               </button>
             )}
 
-          <MetricCards
-            trainingLoad={state.trainingLoad}
-            wellness={state.wellness}
-            today={state.today}
-          />
+          {sections.isLoaded && (
+            <MetricCards
+              trainingLoad={state.trainingLoad}
+              wellness={state.wellness}
+              today={state.today}
+              show={show}
+            />
+          )}
 
-          <ThisWeekCard section={state.week} loadCheck={state.loadCheck} />
+          {sections.isLoaded && show.thisWeek && (
+            <ThisWeekCard
+              section={state.week}
+              loadCheck={show.loadCheck ? state.loadCheck : null}
+            />
+          )}
+
+          {nothingShown && (
+            <p className="mt-3 text-xs text-[#4b5563]">
+              {ATHLETE_PANEL_STRINGS.ALL_SECTIONS_HIDDEN}
+            </p>
+          )}
 
           {appUrl && (
             <a

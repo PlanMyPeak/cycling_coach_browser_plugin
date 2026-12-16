@@ -155,7 +155,25 @@ function section<T>(query: {
   return { status: 'loading' };
 }
 
-export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
+/** Which reads the panel needs; a section nobody sees is not requested. */
+export interface AthletePanelReads {
+  trainingLoad: boolean;
+  week: boolean;
+  wellness: boolean;
+  loadCheck: boolean;
+}
+
+const ALL_READS: AthletePanelReads = {
+  trainingLoad: true,
+  week: true,
+  wellness: true,
+  loadCheck: true,
+};
+
+export function useAthletePanel(
+  tabId: number | null,
+  reads: AthletePanelReads = ALL_READS
+): UseAthletePanelResult {
   const queryClient = useQueryClient();
   const auth = useMyPeakAuth();
   const connection = useConnectionSettings();
@@ -248,7 +266,7 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
         type: 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD',
         athleteId: athleteId as string,
       }),
-    enabled: athleteId !== null,
+    enabled: athleteId !== null && reads.trainingLoad,
     retry: false,
     staleTime: PANEL_STALE_MS,
     refetchOnMount: true,
@@ -261,7 +279,7 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
         type: 'GET_PLANMYPEAK_ATHLETE_WEEK',
         athleteId: athleteId as string,
       }),
-    enabled: athleteId !== null,
+    enabled: athleteId !== null && reads.week,
     retry: false,
     staleTime: PANEL_STALE_MS,
     refetchOnMount: true,
@@ -292,7 +310,7 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
           athleteId: athleteId as string,
         }
       ),
-    enabled: athleteId !== null,
+    enabled: athleteId !== null && reads.wellness,
     retry: false,
     staleTime: PANEL_STALE_MS,
     refetchOnMount: true,
@@ -312,7 +330,8 @@ export function useAthletePanel(tabId: number | null): UseAthletePanelResult {
         athleteId: athleteId as string,
         isoWeek: currentIsoWeek as string,
       }),
-    enabled: athleteId !== null && currentIsoWeek !== undefined,
+    enabled:
+      athleteId !== null && currentIsoWeek !== undefined && reads.loadCheck,
     retry: false,
     staleTime: PANEL_STALE_MS,
     refetchOnMount: true,

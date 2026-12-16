@@ -389,6 +389,32 @@ the athlete dashboard in PlanMyPeak, so a coach sees the same numbers in both pl
   everything else in the panel they are held in memory only and shown only in the side
   panel page; the storage test covers them.
 
+### 10. The coach chooses which sections the panel shows
+
+Added on request. Settings gains an "Athlete panel contents" card with one checkbox per
+section: Fitness, Fatigue, Form, Resting HR, This week, Next week load check.
+
+- **Where.** A card on the popup's existing Settings page, beside the chip setting. A
+  separate options page was considered and rejected: every other preference already
+  lives on that page, and a second place for settings would have to be discovered.
+- **What is stored.** One key in `chrome.storage.local`, `athlete_panel_hidden_sections`,
+  holding the names of the hidden sections. Storing what is hidden (not what is shown)
+  means a section added later is visible by default. Unknown names are ignored on read.
+  The choice is global, not per athlete, so the key says nothing about any athlete.
+- **One definition.** `src/utils/athletePanelSections.ts` owns the section list, the
+  labels and the one dependency (the load check is drawn inside This week, so hiding the
+  week hides it and disables its checkbox). The card and the panel both use it.
+- **Hidden means not requested.** The panel passes the reads it needs to
+  `useAthletePanel`, which disables the others. Training load is read when any of
+  Fitness, Fatigue or Form is shown. The athlete record is always read: it gives the name
+  and the time zone.
+- **No flash.** Until the stored choice has been read the panel draws no section and
+  requests none, so a hidden section is never shown or fetched for a moment on open.
+- **Live.** The panel listens to storage changes, so a change in Settings applies to an
+  open panel without a reload.
+- With every section hidden the panel keeps the athlete's name and the PlanMyPeak link
+  and says that every section is hidden in Settings.
+
 ## Risks / Trade-offs
 
 - **Relayed click may not count as a user gesture** → Task group 1 is a spike that proves

@@ -556,6 +556,8 @@ export const STORAGE_KEYS = {
   ATHLETE_PANEL_SUPPORTED: 'athlete_panel_supported',
   /** True once the coach dismissed the TrainingPeaks chip. A boolean only. */
   ATHLETE_PANEL_CHIP_DISMISSED: 'athlete_panel_chip_dismissed',
+  /** Names of the athlete panel sections the coach has hidden. */
+  ATHLETE_PANEL_HIDDEN_SECTIONS: 'athlete_panel_hidden_sections',
 } as const;
 
 /**

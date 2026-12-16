@@ -440,6 +440,31 @@ describe('useAthletePanel', () => {
     expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_LOAD_CHECK');
   });
 
+  it('should not request the sections the coach has hidden', async () => {
+    const { result } = renderHook(
+      () =>
+        useAthletePanel(7, {
+          trainingLoad: true,
+          week: false,
+          wellness: false,
+          loadCheck: true,
+        }),
+      { wrapper }
+    );
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'athlete',
+        trainingLoad: { status: 'ready' },
+      })
+    );
+    expect(sentTypes()).toContain('GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD');
+    expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_WEEK');
+    expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_WELLNESS');
+    // The load check needs the week it is asked for.
+    expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_LOAD_CHECK');
+  });
+
   it('should keep the name the lookup gave a linked athlete', async () => {
     const { result } = renderHook(() => useAthletePanel(7), { wrapper });
 

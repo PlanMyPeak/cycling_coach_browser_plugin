@@ -7,15 +7,23 @@ import type {
   UseAthletePanelResult,
 } from '@/hooks/useAthletePanel';
 import type { PlanMyPeakAthleteWeek } from '@/schemas/planMyPeakAthlete.schema';
+import {
+  athletePanelSectionVisibility,
+  type AthletePanelSectionKey,
+} from '@/utils/athletePanelSections';
 
 const panelMock = vi.fn();
 const overrideMock = vi.fn();
+const sectionsMock = vi.fn();
 
 vi.mock('@/hooks/useAthletePanel', () => ({
-  useAthletePanel: (): unknown => panelMock(),
+  useAthletePanel: (...args: unknown[]): unknown => panelMock(...args),
 }));
 vi.mock('@/hooks/useAthleteLookupOverride', () => ({
   useAthleteLookupOverride: (): unknown => overrideMock(),
+}));
+vi.mock('@/hooks/useAthletePanelSections', () => ({
+  useAthletePanelSections: (): unknown => sectionsMock(),
 }));
 vi.mock('@/hooks/usePlanMyPeakAppUrl', () => ({
   usePlanMyPeakAppUrl: (): string | null => 'https://portal.planmypeak.com',
@@ -130,10 +138,22 @@ function athleteState(
   };
 }
 
+function showSections(
+  hidden: AthletePanelSectionKey[] = [],
+  isLoaded = true
+): void {
+  sectionsMock.mockReturnValue({
+    isLoaded,
+    visibility: athletePanelSectionVisibility(hidden),
+    setVisible: vi.fn(),
+  });
+}
+
 describe('AthletePanel', () => {
   beforeEach(() => {
     overrideMock.mockReturnValue({ offered: false, save: saveOverride });
     saveOverride.mockResolvedValue(undefined);
+    showSections();
   });
 
   it('should show the athlete, the link and the training state as the dashboard does', () => {
@@ -381,6 +401,95 @@ describe('AthletePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  describe('sections chosen by the coach', () => {
+    it('should leave out the cards the coach has hidden', () => {
+      show(athleteState());
+      showSections(['fatigue', 'restingHr']);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('card-ctl')).toBeInTheDocument();
+      expect(screen.getByTestId('card-tsb')).toBeInTheDocument();
+      expect(screen.queryByTestId('card-atl')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('card-resting-hr')).not.toBeInTheDocument();
+      expect(screen.getByTestId('card-this-week')).toBeInTheDocument();
+    });
+
+    it('should keep the week and drop only the load check when that is hidden', () => {
+      show(athleteState());
+      showSections(['loadCheck']);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('progress-tss')).toBeInTheDocument();
+      expect(screen.queryByTestId('load-check')).not.toBeInTheDocument();
+    });
+
+    it('should drop the load check with the week it belongs to', () => {
+      show(athleteState());
+      showSections(['thisWeek']);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByTestId('card-this-week')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('load-check')).not.toBeInTheDocument();
+      expect(screen.getByTestId('card-ctl')).toBeInTheDocument();
+    });
+
+    it('should ask only for what is shown', () => {
+      show(athleteState());
+      showSections(['fitness', 'fatigue', 'form', 'thisWeek']);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(panelMock).toHaveBeenLastCalledWith(7, {
+        trainingLoad: false,
+        week: false,
+        wellness: true,
+        loadCheck: false,
+      });
+    });
+
+    it('should keep the name and the link and say so when everything is hidden', () => {
+      show(athleteState());
+      showSections([
+        'fitness',
+        'fatigue',
+        'form',
+        'restingHr',
+        'thisWeek',
+        'loadCheck',
+      ]);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(
+        screen.getByRole('heading', { name: 'Example Athlete' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: /open in planmypeak/i })
+      ).toBeInTheDocument();
+      expect(screen.getByText(/every section is hidden/i)).toBeInTheDocument();
+      expect(screen.queryByLabelText('Training state')).not.toBeInTheDocument();
+    });
+
+    it('should show and request nothing until the choice has been read', () => {
+      show(athleteState());
+      showSections([], false);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByTestId('card-ctl')).not.toBeInTheDocument();
+      expect(screen.queryByText(/every section is hidden/i)).toBeNull();
+      expect(panelMock).toHaveBeenLastCalledWith(7, {
+        trainingLoad: false,
+        week: false,
+        wellness: false,
+        loadCheck: false,
+      });
+    });
   });
 
   it('should say the athlete is not linked and show no athlete data', () => {

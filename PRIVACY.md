@@ -25,6 +25,8 @@ Depending on which features you use, the extension may store the following in
   preference, and when each daily report was last sent
 - Whether your browser supports the athlete side panel, and whether you hid
   the PlanMyPeak button on TrainingPeaks (two yes/no values)
+- Which sections of the athlete side panel you chose to hide (a list of
+  section names, the same for every athlete)
 
 The athlete side panel stores nothing about an athlete: the athlete's name,
 PlanMyPeak id, time zone, training load, weekly summary, resting heart rate

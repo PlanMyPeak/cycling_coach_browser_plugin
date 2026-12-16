@@ -247,7 +247,8 @@ export function ThisWeekCard({
   loadCheck,
 }: {
   section: AthletePanelSection<PlanMyPeakAthleteWeeks>;
-  loadCheck: AthletePanelSection<PlanMyPeakAthleteLoadCheck>;
+  /** Null when the coach has hidden the load check. */
+  loadCheck: AthletePanelSection<PlanMyPeakAthleteLoadCheck> | null;
 }): ReactElement {
   const current =
     section.status === 'ready'
@@ -288,7 +289,9 @@ export function ThisWeekCard({
       ) : (
         <WeekBody data={section.data} />
       )}
-      {section.status === 'ready' && <LoadCheckPanel section={loadCheck} />}
+      {section.status === 'ready' && loadCheck && (
+        <LoadCheckPanel section={loadCheck} />
+      )}
     </section>
   );
 }

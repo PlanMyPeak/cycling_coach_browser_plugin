@@ -129,6 +129,7 @@ on top of `chrome.storage.local`.
 | Health-report throttle | Written after a daily report is delivered          | Send repeating signals at most once a day       |
 | Side-panel support     | Written by the extension when it starts            | Hide the TrainingPeaks button where unsupported |
 | Panel button hidden    | Set from the button or in Settings                 | Keep a dismissed button hidden                  |
+| Hidden panel sections  | Set in Settings                                    | Show only the sections the coach wants          |
 
 **Not stored:** anything about an athlete shown in the side panel. The
 athlete's name, PlanMyPeak id, time zone, training load, weekly summary,
