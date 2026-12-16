@@ -177,6 +177,18 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
         hostLabel={hostLabel}
       />
 
+      {/* From the tab's own URL, so it is shown in every state: it says which
+          athlete the panel is answering for, linked or not. */}
+      {tabAthlete !== null && (
+        <p
+          data-testid="tp-athlete-id"
+          className="mb-2 text-xs tabular-nums text-[#4b5563]"
+        >
+          TrainingPeaks athlete {tabAthlete.tpAthleteId}
+          {tabAthlete.tpEnvironment === 'sandbox' && ' · sandbox'}
+        </p>
+      )}
+
       <StateNotice state={state} />
       {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE && showOverrideField && (
         <LookupOverrideField onSave={saveTypedId} />

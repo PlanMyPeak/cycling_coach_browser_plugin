@@ -686,6 +686,49 @@ describe('AthletePanel', () => {
     expect(screen.getByText(/open an athlete's calendar/i)).toBeInTheDocument();
   });
 
+  describe('TrainingPeaks athlete id', () => {
+    it('should show the id of the athlete in the tab beside their data', () => {
+      show(athleteState());
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('tp-athlete-id')).toHaveTextContent(
+        'TrainingPeaks athlete 4100001'
+      );
+    });
+
+    it('should show the id when the athlete is not linked', () => {
+      show({ kind: 'not_linked' });
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('tp-athlete-id')).toHaveTextContent(
+        'TrainingPeaks athlete 4100001'
+      );
+    });
+
+    it('should name the sandbox when the tab is on it', () => {
+      show(
+        { kind: 'unsupported' },
+        { tabAthlete: { tpAthleteId: '4100002', tpEnvironment: 'sandbox' } }
+      );
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.getByTestId('tp-athlete-id')).toHaveTextContent(
+        'TrainingPeaks athlete 4100002 · sandbox'
+      );
+    });
+
+    it('should show no id when the tab shows no athlete', () => {
+      show({ kind: 'no_athlete' }, { tabAthlete: null });
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(screen.queryByTestId('tp-athlete-id')).not.toBeInTheDocument();
+    });
+  });
+
   it('should explain an unsupported TrainingPeaks environment', () => {
     show({ kind: 'unsupported' });
 

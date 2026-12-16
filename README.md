@@ -112,7 +112,9 @@ tabs. It is read-only.
   extension shortcuts
 
 Once open, the panel follows the tab: switch athletes in TrainingPeaks and it
-shows the new athlete. The toolbar icon still opens the popup. The cards use
+shows the new athlete. The TrainingPeaks athlete id from the tab's address is
+shown at the top of the panel, on production and sandbox alike, so you can
+always see which athlete it is answering for. The toolbar icon still opens the popup. The cards use
 the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.
 
 **What the states mean**

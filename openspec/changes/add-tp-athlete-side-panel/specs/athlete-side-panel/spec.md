@@ -339,6 +339,13 @@ loaded for one athlete under another athlete.
 - **WHEN** the tab shows no athlete
 - **THEN** the panel shows a prompt to open an athlete's calendar and no athlete data
 
+#### Scenario: The tab's TrainingPeaks athlete is named
+
+- **WHEN** the tab shows athlete `4100001` on either TrainingPeaks environment
+- **THEN** the panel shows that TrainingPeaks athlete id in every state, linked or not, and
+  marks the sandbox environment
+- **AND** the id is read from the tab's URL only and is not stored
+
 ### Requirement: Panel shows no data when the account state does not allow it
 
 The panel SHALL show an explanatory state and no athlete data when the coach is not signed in
