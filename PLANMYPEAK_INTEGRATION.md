@@ -584,6 +584,80 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 
 ---
 
+## Athlete Side Panel Reads
+
+The athlete side panel (an extension page shown beside TrainingPeaks) reads
+three PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
+All three are `GET` requests sent by the background worker with the signed-in
+coach's stored session; the panel never writes. They are served to the
+extension's own pages only and are **not** site-control request types, so a
+PlanMyPeak page cannot call them.
+
+### Athlete lookup (provisional)
+
+> **Provisional.** This endpoint does not exist yet; it is built after the
+> extension side. The path and the shape below are what the extension expects
+> and may change. The path lives in one constant,
+> `PLANMYPEAK_ATHLETE_LOOKUP_PATH` in `src/utils/constants.ts`.
+
+```
+GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
+```
+
+`{trainingPeaksAthleteId}` is the numeric id from
+`https://app.trainingpeaks.com/#calendar/athletes/{id}`.
+
+| Answer | Body                                                                  | Meaning for the panel                           |
+| ------ | --------------------------------------------------------------------- | ----------------------------------------------- |
+| `200`  | `{ "athleteId": "<PlanMyPeak athlete id>", "displayName": "<name>" }` | Athlete resolved                                |
+| `404`  | any                                                                   | "Not linked in PlanMyPeak"                      |
+| other  | any                                                                   | "PlanMyPeak could not be reached", with a retry |
+
+- `athleteId` must be 1 to 64 letters, digits and hyphens; `displayName` must
+  be a string. Extra fields are ignored. A `200` without a valid `athleteId`
+  is treated as a failure, never as a match.
+- The answer must be scoped to the signed-in coach: an athlete the coach
+  cannot see answers `404`, the same as an athlete that does not exist.
+- The extension never infers an athlete from a failure, a name or a previous
+  answer.
+
+### Training load and current week
+
+```
+GET /api/backend/athletes/{athleteId}/training-load?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+GET /api/backend/athletes/{athleteId}/weekly-summary?weeks=1
+```
+
+- Training load is requested for yesterday through tomorrow (UTC). The panel
+  shows `ctl`, `atl` and `tsb` of the last entry of `days` whose `projected`
+  is `false`, with its `date` and a note when `warmUp` is `true`. A body with
+  `available: false` shows "not available yet".
+- The weekly summary's last `weeks` entry is the current week. The panel
+  reads `isoWeek`, `totals.tss`, `totals.durationSeconds`,
+  `totals.activityCount` and `plannedTss`, and ignores everything else.
+
+### Developing before the lookup exists (local-target builds only)
+
+Until the lookup endpoint is available, a **local-target build**
+(`make dev` or `make build-local`) offers a development-only field in the
+panel in its place:
+
+1. In Settings, select the PlanMyPeak **Staging** or **Local** environment and
+   sign in to it. The field is never offered against production.
+2. Open an athlete's calendar on TrainingPeaks and open the side panel. It
+   shows "not linked" with a field labelled "PlanMyPeak athlete id
+   (development only)".
+3. Paste the PlanMyPeak id of a real athlete of the signed-in coach on that
+   environment, for example `00000000-0000-4000-8000-000000000001`, and save.
+   The panel resolves to `Athlete {id} (lookup override)` and loads that
+   athlete's real training load and week.
+4. Clear the field to go back to the real lookup.
+
+The typed id applies to that one TrainingPeaks athlete on that pair of
+environments, is kept in `chrome.storage.session` (gone when the browser
+restarts), and cannot be set by a web page. Distribution builds contain no
+field and ignore any stored value.
+
 ## Real API Integration (Future)
 
 When PlanMyPeak expands its API surface, extend `src/background/api/planMyPeak.ts`:

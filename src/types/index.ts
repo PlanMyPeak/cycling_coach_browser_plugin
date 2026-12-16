@@ -25,6 +25,7 @@ import type {
   IntervalsPlanConflictAction,
 } from '@/types/intervalsicu.types';
 import type { SiteControlRequest } from '@/types/siteControl.types';
+import type { TrainingPeaksEnvironment } from '@/utils/constants';
 import type {
   CapturedWorkoutRecord,
   CapturedWorkoutStatus,
@@ -552,6 +553,27 @@ export interface ClearDebugLogsMessage {
  * A popup error boundary caught a render crash. Deliberately payload-free:
  * the background reports that it happened (health telemetry) and nothing else.
  */
+/**
+ * Athlete side panel reads. Served to the extension's own pages only (no
+ * `sender.tab`); none is a site-control request type.
+ */
+export interface ResolvePlanMyPeakAthleteMessage {
+  type: 'RESOLVE_PLANMYPEAK_ATHLETE';
+  /** Digits, as read from the TrainingPeaks tab URL. */
+  tpAthleteId: string;
+  tpEnvironment: TrainingPeaksEnvironment;
+}
+
+export interface GetPlanMyPeakAthleteTrainingLoadMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD';
+  athleteId: string;
+}
+
+export interface GetPlanMyPeakAthleteWeekMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_WEEK';
+  athleteId: string;
+}
+
 export interface ReportUiErrorMessage {
   type: 'REPORT_UI_ERROR';
   surface: 'popup';
@@ -630,6 +652,9 @@ export type RuntimeMessage =
   | RemoveCapturedWorkoutsMessage
   | ClaimCapturedWorkoutsMessage
   | ReportUiErrorMessage
+  | ResolvePlanMyPeakAthleteMessage
+  | GetPlanMyPeakAthleteTrainingLoadMessage
+  | GetPlanMyPeakAthleteWeekMessage
   | SiteControlRequestMessage;
 
 export interface FindIntervalsPlanFolderByNameResponse {

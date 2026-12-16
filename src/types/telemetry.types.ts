@@ -63,6 +63,21 @@ export interface UiErrorEvent {
   surface: 'popup';
 }
 
+/** Which of the athlete side panel's three reads failed. */
+export type AthletePanelReadOperation = 'lookup' | 'training_load' | 'week';
+
+/**
+ * A read behind the athlete side panel failed. Never carries an athlete id,
+ * a TrainingPeaks id, a name, a URL or a message. A lookup that answers "not
+ * found" and a read not sent for lack of a session are not reported.
+ */
+export interface AthletePanelReadFailedEvent {
+  name: 'extension_athlete_panel_read_failed';
+  operation: AthletePanelReadOperation;
+  failureCode: ErrorReportFailureCode;
+  httpStatus?: number;
+}
+
 export type TelemetryEvent =
   | ExtensionActiveEvent
   | TokenCapturedEvent
@@ -70,6 +85,7 @@ export type TelemetryEvent =
   | ApiRequestFailedEvent
   | UploadFinishedEvent
   | PlanImportStartEvent
-  | UiErrorEvent;
+  | UiErrorEvent
+  | AthletePanelReadFailedEvent;
 
 export type TelemetryPropertyValue = string | number | boolean;

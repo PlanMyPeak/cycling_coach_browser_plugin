@@ -600,3 +600,40 @@ export function createApiHeaders(
     // Note: user-agent is a forbidden header and cannot be set by extensions
   };
 }
+
+/**
+ * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id, relative to the
+ * PlanMyPeak API base.
+ *
+ * NOT FINAL: the endpoint is built after the extension side. This is the only
+ * place the path is spelled; a rename on the PlanMyPeak side is a change here
+ * and nowhere else.
+ */
+export const PLANMYPEAK_ATHLETE_LOOKUP_PATH = (tpAthleteId: string): string =>
+  `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
+
+/**
+ * Whether this build has the dev-only athlete lookup override at all.
+ *
+ * True in local-target builds only, like the `local` PlanMyPeak environment.
+ * With it false the override service returns nothing whatever storage holds
+ * and refuses to save, and the side panel renders no field.
+ */
+export const ATHLETE_LOOKUP_OVERRIDE_AVAILABLE = IS_LOCAL_PLANMYPEAK_TARGET;
+
+/**
+ * PlanMyPeak environments the override may be used against. Never production:
+ * that is where a wrong mapping would put a real athlete's data under another
+ * athlete's name.
+ */
+export const ATHLETE_LOOKUP_OVERRIDE_ENVIRONMENTS: readonly PlanMyPeakEnvironment[] =
+  ['staging', 'local'];
+
+/**
+ * Keys in `chrome.storage.session` (in memory, cleared when the browser
+ * restarts, not exposed to content scripts).
+ */
+export const SESSION_STORAGE_KEYS = {
+  /** Dev-only: typed PlanMyPeak athlete ids; see athleteLookupOverride. */
+  ATHLETE_LOOKUP_OVERRIDE: 'athlete_lookup_override',
+} as const;

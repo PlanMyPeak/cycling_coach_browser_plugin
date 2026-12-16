@@ -26,6 +26,16 @@ import {
 } from '@/background/api/planMyPeakAuthRecovery';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { captureTelemetry } from '@/services/telemetryService';
+import {
+  handleGetPlanMyPeakAthleteTrainingLoad,
+  handleGetPlanMyPeakAthleteWeek,
+  handleResolvePlanMyPeakAthlete,
+} from '@/background/athletePanel/handlers';
+import type {
+  PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteTrainingLoad,
+  PlanMyPeakAthleteWeek,
+} from '@/schemas/planMyPeakAthlete.schema';
 import { classifyErrorMessage } from '@/utils/errorReport';
 import type { ErrorReportFailureCode } from '@/utils/errorReport';
 import {
@@ -222,6 +232,9 @@ type MessageResponse =
   | ApiResponse<PlanMyPeakTrainingPlanNote>
   | ApiResponse<PlanMyPeakIngestAthleteGroupsResponse>
   | ApiResponse<PlanMyPeakCoach>
+  | ApiResponse<PlanMyPeakAthleteResolution>
+  | ApiResponse<PlanMyPeakAthleteTrainingLoad>
+  | ApiResponse<PlanMyPeakAthleteWeek>
   | ApiResponse<null>
   | ApiResponse<CapturedWorkoutsListResult>
   | ApiResponse<CapturedWorkoutRecord | null>
@@ -1910,6 +1923,16 @@ export async function handleMessage(
         captureTelemetry({ name: 'extension_ui_error', surface: 'popup' });
       }
       return { success: true };
+
+    // Athlete side panel reads: extension pages only, gated in the handlers.
+    case 'RESOLVE_PLANMYPEAK_ATHLETE':
+      return await handleResolvePlanMyPeakAthlete(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD':
+      return await handleGetPlanMyPeakAthleteTrainingLoad(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_WEEK':
+      return await handleGetPlanMyPeakAthleteWeek(message, sender);
 
     case 'SITE_CONTROL_REQUEST':
       return await handleSiteControlRequest(message, sender);

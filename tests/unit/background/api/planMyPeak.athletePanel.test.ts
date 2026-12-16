@@ -1,0 +1,353 @@
+/**
+ * The three PlanMyPeak reads behind the athlete side panel.
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  fetchPlanMyPeakAthleteTrainingLoad,
+  fetchPlanMyPeakAthleteWeek,
+  lookupPlanMyPeakAthlete,
+} from '@/background/api/planMyPeak';
+import { resetPlanMyPeakAuthRecovery } from '@/background/api/planMyPeakAuthRecovery';
+import { refreshProviderAuth } from '@/services/authRefreshService';
+import {
+  PLANMYPEAK_ATHLETE_LOOKUP_PATH,
+  STORAGE_KEYS,
+} from '@/utils/constants';
+
+vi.mock('@/services/authRefreshService', () => ({
+  refreshProviderAuth: vi.fn(),
+}));
+
+const ATHLETE_ID = '00000000-0000-4000-8000-000000000001';
+const API = 'https://portal.planmypeak.com/api';
+
+function base64Url(value: string): string {
+  return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function jwt(expiresInSeconds: number, subject: string): string {
+  const exp = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  return [
+    base64Url('{"alg":"HS256"}'),
+    base64Url(JSON.stringify({ sub: subject, exp })),
+    'sig',
+  ].join('.');
+}
+
+async function storeCredential(token: string): Promise<void> {
+  await chrome.storage.local.set({
+    [STORAGE_KEYS.MYPEAK_AUTH_TOKEN]: token,
+    [STORAGE_KEYS.MYPEAK_TOKEN_TIMESTAMP]: Date.now(),
+    [STORAGE_KEYS.MYPEAK_TOKEN_ENVIRONMENT]: 'production',
+  });
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function day(
+  date: string,
+  ctl: number,
+  flags: { projected?: boolean; warmUp?: boolean } = {}
+): Record<string, unknown> {
+  return {
+    date,
+    tss: 50,
+    ctl,
+    atl: ctl + 5,
+    tsb: -5,
+    warmUp: flags.warmUp ?? false,
+    projected: flags.projected ?? false,
+  };
+}
+
+describe('PlanMyPeak athlete panel reads', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(async () => {
+    await chrome.storage.local.clear();
+    await chrome.storage.local.set({
+      [STORAGE_KEYS.PLANMYPEAK_ENVIRONMENT]: 'production',
+    });
+    resetPlanMyPeakAuthRecovery();
+    vi.mocked(refreshProviderAuth).mockReset();
+    fetchMock.mockReset();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    await storeCredential(jwt(3600, 'coach'));
+  });
+
+  describe('lookupPlanMyPeakAthlete', () => {
+    it('should resolve a linked athlete through the lookup path constant', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          athleteId: ATHLETE_ID,
+          displayName: 'Example Athlete',
+        })
+      );
+
+      const result = await lookupPlanMyPeakAthlete('4100001');
+
+      expect(result).toEqual({
+        success: true,
+        data: {
+          status: 'resolved',
+          athleteId: ATHLETE_ID,
+          displayName: 'Example Athlete',
+          source: 'lookup',
+        },
+      });
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${API}${PLANMYPEAK_ATHLETE_LOOKUP_PATH('4100001')}`
+      );
+      expect(
+        (fetchMock.mock.calls[0][1] as RequestInit).method
+      ).toBeUndefined();
+    });
+
+    it('should report "not linked" when PlanMyPeak answers 404', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(404, { error: 'Not found' }));
+
+      const result = await lookupPlanMyPeakAthlete('4100001');
+
+      expect(result).toEqual({ success: true, data: { status: 'not_linked' } });
+    });
+
+    it('should fail when the lookup answers with a server error', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(500, { error: 'boom' }));
+
+      const result = await lookupPlanMyPeakAthlete('4100001');
+
+      expect(result).toMatchObject({ success: false, error: { status: 500 } });
+    });
+
+    it('should fail when the request cannot be sent', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+      const result = await lookupPlanMyPeakAthlete('4100001');
+
+      expect(result.success).toBe(false);
+    });
+
+    it('should fail when the answer has no athlete id', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, { displayName: 'Example Athlete' })
+      );
+
+      const result = await lookupPlanMyPeakAthlete('4100001');
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    });
+
+    it('should refuse an id that is not digits without sending anything', async () => {
+      const result = await lookupPlanMyPeakAthlete('41/../me');
+
+      expect(result.success).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fetchPlanMyPeakAthleteTrainingLoad', () => {
+    it('should ask for yesterday through tomorrow in UTC', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, { available: true, days: [day('2026-12-16', 60)] })
+      );
+
+      await fetchPlanMyPeakAthleteTrainingLoad(
+        ATHLETE_ID,
+        new Date('2026-12-16T23:30:00Z')
+      );
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${API}/backend/athletes/${ATHLETE_ID}/training-load?startDate=2026-12-15&endDate=2026-12-17`
+      );
+    });
+
+    it('should return the last day that is not projected, at full precision', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          available: true,
+          days: [
+            day('2026-12-15', 60.111),
+            day('2026-12-16', 61.987, { warmUp: true }),
+            day('2026-12-17', 62.5, { projected: true }),
+          ],
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteTrainingLoad(ATHLETE_ID);
+
+      expect(result).toEqual({
+        success: true,
+        data: {
+          available: true,
+          date: '2026-12-16',
+          ctl: 61.987,
+          atl: 66.987,
+          tsb: -5,
+          warmUp: true,
+        },
+      });
+    });
+
+    it('should report unavailable when the athlete has no series', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, { available: false, reason: 'no_seed' })
+      );
+
+      const result = await fetchPlanMyPeakAthleteTrainingLoad(ATHLETE_ID);
+
+      expect(result).toEqual({ success: true, data: { available: false } });
+    });
+
+    it('should report unavailable when every returned day is projected', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          available: true,
+          days: [day('2026-12-17', 62, { projected: true })],
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteTrainingLoad(ATHLETE_ID);
+
+      expect(result).toEqual({ success: true, data: { available: false } });
+    });
+
+    it('should refuse a malformed athlete id without sending anything', async () => {
+      const result = await fetchPlanMyPeakAthleteTrainingLoad('../me');
+
+      expect(result.success).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fetchPlanMyPeakAthleteWeek', () => {
+    it('should return the current week from a one-week request', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          weeks: [
+            {
+              isoWeek: '2026-W51',
+              totals: { activityCount: 3, durationSeconds: 14400, tss: 210.5 },
+              plannedTss: 300,
+            },
+          ],
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteWeek(ATHLETE_ID);
+
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        `${API}/backend/athletes/${ATHLETE_ID}/weekly-summary?weeks=1`
+      );
+      expect(result).toEqual({
+        success: true,
+        data: {
+          isoWeek: '2026-W51',
+          completedTss: 210.5,
+          plannedTss: 300,
+          durationSeconds: 14400,
+          activityCount: 3,
+        },
+      });
+    });
+
+    it('should return zeros for an empty week, not an error', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          weeks: [
+            {
+              isoWeek: '2026-W51',
+              totals: { activityCount: 0, durationSeconds: 0, tss: 0 },
+              plannedTss: 0,
+            },
+          ],
+        })
+      );
+
+      const result = await fetchPlanMyPeakAthleteWeek(ATHLETE_ID);
+
+      expect(result).toMatchObject({
+        success: true,
+        data: { completedTss: 0, plannedTss: 0, activityCount: 0 },
+      });
+    });
+
+    it('should fail as a validation error when no week is returned', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { weeks: [] }));
+
+      const result = await fetchPlanMyPeakAthleteWeek(ATHLETE_ID);
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    });
+  });
+
+  describe('credential policy', () => {
+    it('should return NO_TOKEN without a request or a sign-in tab when nothing usable is stored', async () => {
+      await storeCredential(jwt(-60, 'expired'));
+
+      const results = await Promise.all([
+        lookupPlanMyPeakAthlete('4100001'),
+        fetchPlanMyPeakAthleteTrainingLoad(ATHLETE_ID),
+        fetchPlanMyPeakAthleteWeek(ATHLETE_ID),
+      ]);
+
+      for (const result of results) {
+        expect(result).toMatchObject({
+          success: false,
+          error: { code: 'NO_TOKEN' },
+        });
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(refreshProviderAuth).not.toHaveBeenCalled();
+      expect(chrome.tabs.create).not.toHaveBeenCalled();
+    });
+
+    it('should remove only the rejected token on a 401 and not retry', async () => {
+      const rejected = jwt(3600, 'stale');
+      await storeCredential(rejected);
+      fetchMock.mockResolvedValue(jsonResponse(401, {}));
+
+      const result = await fetchPlanMyPeakAthleteWeek(ATHLETE_ID);
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: 'UNAUTHORIZED', status: 401 },
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(refreshProviderAuth).not.toHaveBeenCalled();
+      const stored = await chrome.storage.local.get([
+        STORAGE_KEYS.MYPEAK_AUTH_TOKEN,
+      ]);
+      expect(stored[STORAGE_KEYS.MYPEAK_AUTH_TOKEN]).toBeUndefined();
+    });
+
+    it('should leave a newer token in place when an older one is rejected', async () => {
+      const rejected = jwt(3600, 'stale');
+      const newer = jwt(3600, 'newer');
+      await storeCredential(rejected);
+      fetchMock.mockImplementation(async () => {
+        await storeCredential(newer);
+        return jsonResponse(401, {});
+      });
+
+      await fetchPlanMyPeakAthleteWeek(ATHLETE_ID);
+
+      const stored = await chrome.storage.local.get([
+        STORAGE_KEYS.MYPEAK_AUTH_TOKEN,
+      ]);
+      expect(stored[STORAGE_KEYS.MYPEAK_AUTH_TOKEN]).toBe(newer);
+    });
+  });
+});

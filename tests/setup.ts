@@ -48,6 +48,34 @@ const mockStorage = {
   }),
 };
 
+// chrome.storage.session: in memory, cleared on browser restart. Used only by
+// the dev-only athlete lookup override.
+const sessionMap = new Map<string, unknown>();
+const mockSessionStorage = {
+  get: vi.fn((keys: string | string[]) => {
+    const result: Record<string, unknown> = {};
+    for (const key of Array.isArray(keys) ? keys : [keys]) {
+      const value = sessionMap.get(key);
+      if (value !== undefined) {
+        result[key] = value;
+      }
+    }
+    return Promise.resolve(result);
+  }),
+  set: vi.fn((items: Record<string, unknown>) => {
+    Object.entries(items).forEach(([key, value]) => {
+      sessionMap.set(key, value);
+    });
+    return Promise.resolve();
+  }),
+  remove: vi.fn((keys: string | string[]) => {
+    (Array.isArray(keys) ? keys : [keys]).forEach((key) =>
+      sessionMap.delete(key)
+    );
+    return Promise.resolve();
+  }),
+};
+
 // Mock chrome.storage.onChanged event
 const mockStorageOnChanged = {
   addListener: vi.fn(),
@@ -97,6 +125,7 @@ const mockWindows = {
 global.chrome = {
   storage: {
     local: mockStorage,
+    session: mockSessionStorage,
     onChanged: mockStorageOnChanged,
   },
   action: mockAction,
@@ -108,5 +137,6 @@ global.chrome = {
 // Clear storage before each test
 beforeEach(() => {
   storageMap.clear();
+  sessionMap.clear();
   vi.clearAllMocks();
 });

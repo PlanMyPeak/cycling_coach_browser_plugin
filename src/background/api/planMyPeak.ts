@@ -5,6 +5,7 @@
  */
 
 import { getPlanMyPeakApiUrl } from '@/services/planMyPeakConfigService';
+import { PLANMYPEAK_ATHLETE_LOOKUP_PATH } from '@/utils/constants';
 import {
   startExport,
   updateExportItem,
@@ -65,6 +66,15 @@ import {
   type PlanMyPeakAuthErrorCode,
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
+import {
+  PlanMyPeakAthleteLookupResponseSchema,
+  PlanMyPeakTrainingLoadResponseSchema,
+  PlanMyPeakWeeklySummaryResponseSchema,
+  isPlanMyPeakAthleteId,
+  type PlanMyPeakAthleteResolution,
+  type PlanMyPeakAthleteTrainingLoad,
+  type PlanMyPeakAthleteWeek,
+} from '@/schemas/planMyPeakAthlete.schema';
 import { ZodError, z } from 'zod';
 
 // The server splits these one character apart and they are different
@@ -80,6 +90,7 @@ const PLAN_CONTAINERS_ENDPOINT = '/backend/workout-plan-libraries';
 const ATHLETE_TAGS_INGEST_ENDPOINT =
   '/backend/athlete-tags/ingest/training-peaks';
 const COACH_ME_ENDPOINT = '/backend/me';
+const ATHLETES_ENDPOINT = '/backend/athletes';
 
 type PlanMyPeakApiWorkoutType =
   | 'endurance'
@@ -1116,6 +1127,147 @@ export async function fetchPlanMyPeakCoach(
     'Fetching PlanMyPeak coach profile',
     init
   );
+}
+
+const VALIDATION_FAILURE_PREFIX = 'Response validation failed';
+
+function invalidRequest(message: string): { success: false; error: ApiError } {
+  return { success: false, error: { message, code: 'VALIDATION_ERROR' } };
+}
+
+/**
+ * Resolve a TrainingPeaks athlete id to the signed-in coach's PlanMyPeak
+ * athlete.
+ *
+ * Passive: no auth run, so a missing or rejected credential never opens a
+ * sign-in tab. A 404 is the normal "not linked or not visible to this coach"
+ * answer and is a success; every other non-2xx, a network failure and a
+ * malformed body are failures, which the panel shows as "unavailable". Nothing
+ * is ever inferred from a failure.
+ */
+export async function lookupPlanMyPeakAthlete(
+  tpAthleteId: string
+): Promise<ApiResponse<PlanMyPeakAthleteResolution>> {
+  if (!/^\d+$/.test(tpAthleteId)) {
+    return invalidRequest('Invalid TrainingPeaks athlete id');
+  }
+
+  const result = await apiRequest(
+    PLANMYPEAK_ATHLETE_LOOKUP_PATH(tpAthleteId),
+    PlanMyPeakAthleteLookupResponseSchema,
+    'Looking up PlanMyPeak athlete'
+  );
+
+  if (result.success) {
+    return {
+      success: true,
+      data: {
+        status: 'resolved',
+        athleteId: result.data.athleteId,
+        displayName: result.data.displayName,
+        source: 'lookup',
+      },
+    };
+  }
+
+  if (result.error.status === 404) {
+    return { success: true, data: { status: 'not_linked' } };
+  }
+
+  return result;
+}
+
+function utcCalendarDate(date: Date, offsetDays: number): string {
+  const shifted = new Date(date.getTime() + offsetDays * 24 * 60 * 60 * 1000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+/**
+ * The athlete's training load on their most recent completed day.
+ *
+ * Asks for yesterday through tomorrow in UTC, which contains "today" in every
+ * athlete time zone, and returns the last day that is not a projection. Values
+ * are passed through at full precision; rounding belongs to the component.
+ */
+export async function fetchPlanMyPeakAthleteTrainingLoad(
+  athleteId: string,
+  now: Date = new Date()
+): Promise<ApiResponse<PlanMyPeakAthleteTrainingLoad>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const query = buildQuery({
+    startDate: utcCalendarDate(now, -1),
+    endDate: utcCalendarDate(now, 1),
+  });
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/training-load${query}`,
+    PlanMyPeakTrainingLoadResponseSchema,
+    'Fetching PlanMyPeak athlete training load'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  if (!result.data.available) {
+    return { success: true, data: { available: false } };
+  }
+
+  const completed = result.data.days.filter((entry) => !entry.projected);
+  const latest = completed[completed.length - 1];
+  if (!latest) {
+    return { success: true, data: { available: false } };
+  }
+
+  return {
+    success: true,
+    data: {
+      available: true,
+      date: latest.date,
+      ctl: latest.ctl,
+      atl: latest.atl,
+      tsb: latest.tsb,
+      warmUp: latest.warmUp,
+    },
+  };
+}
+
+/** The athlete's current week, as PlanMyPeak buckets it. */
+export async function fetchPlanMyPeakAthleteWeek(
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakAthleteWeek>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/weekly-summary${buildQuery({ weeks: 1 })}`,
+    PlanMyPeakWeeklySummaryResponseSchema,
+    'Fetching PlanMyPeak athlete week'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  // The window ends at the current week, so the last entry is the current one.
+  const week = result.data.weeks[result.data.weeks.length - 1];
+  if (!week) {
+    return invalidRequest(`${VALIDATION_FAILURE_PREFIX} (weeks: empty)`);
+  }
+
+  return {
+    success: true,
+    data: {
+      isoWeek: week.isoWeek,
+      completedTss: week.totals.tss,
+      plannedTss: week.plannedTss,
+      durationSeconds: week.totals.durationSeconds,
+      activityCount: week.totals.activityCount,
+    },
+  };
 }
 
 /**

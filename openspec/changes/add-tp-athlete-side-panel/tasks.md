@@ -9,25 +9,25 @@
 
 ## 2. Athlete route helper
 
-- [ ] 2.1 Write failing tests in `tests/unit/utils/trainingPeaksAthleteRoute.test.ts` for every scenario of "Athlete is recognised from the TrainingPeaks URL" (calendar URL, trailing segments, no athlete, non-numeric id, foreign origin, sandbox origin)
-- [ ] 2.2 Implement `src/utils/trainingPeaksAthleteRoute.ts` returning `{ tpAthleteId, tpEnvironment } | null`; verify the tests pass
+- [x] 2.1 Write failing tests in `tests/unit/utils/trainingPeaksAthleteRoute.test.ts` for every scenario of "Athlete is recognised from the TrainingPeaks URL" (calendar URL, trailing segments, no athlete, non-numeric id, foreign origin, sandbox origin)
+- [x] 2.2 Implement `src/utils/trainingPeaksAthleteRoute.ts` returning `{ tpAthleteId, tpEnvironment } | null`; verify the tests pass
 
 ## 3. PlanMyPeak reads in the background
 
-- [ ] 3.1 Add Zod schemas for the lookup, training-load and weekly-summary responses in `src/schemas/planMyPeakAthlete.schema.ts` with tests covering valid, `available: false`, extra fields ignored and missing athlete id rejected; verify with `make test-unit`
-- [ ] 3.2 Write failing tests in `tests/unit/background/api/` for three API functions: lookup success, lookup 404 → "not linked", lookup error → "unavailable", training load picks the last non-projected day, training load `no_seed`, week totals from `weeks=1`
-- [ ] 3.3 Implement the three functions in `src/background/api/planMyPeak.ts` through `apiRequest`, with the lookup path built from a single constant in `src/utils/constants.ts` (the path is not final); verify the tests pass and that the path is spelled nowhere else in `src/`
-- [ ] 3.4 Write failing tests in `tests/unit/background/messageHandler.athletePanel.test.ts`: each of the three messages is refused from a sender with a `tab`, served from an extension page, and the lookup is refused for sandbox × production without a fetch
-- [ ] 3.5 Add the three message types to `src/types/index.ts` and their handlers to `src/background/messageHandler.ts`; verify the tests pass
-- [ ] 3.6 Add tests that a panel read with no usable credential returns `NO_TOKEN` without opening a tab, and that a 401 removes only the rejected token; verify they pass
-- [ ] 3.7 Document the lookup request and response shape in `PLANMYPEAK_INTEGRATION.md` without naming backend internals, marked as provisional until the endpoint exists; verify it matches the schema from 3.1
-- [ ] 3.8 Extend `tests/unit/background/messageHandler.siteControl.test.ts` to assert none of the new message names is in `PING.supports` or served by the site-control router; verify it passes
-- [ ] 3.9 Write failing tests for the new health event: reported from each of the three handlers on a non-404 failure and on a schema failure, not reported for a lookup 404 or `NO_TOKEN`, carries only `operation`, `failureCode` and `httpStatus`, is throttled, and is never awaited by the handler
-- [ ] 3.10 Add `extension_athlete_panel_read_failed` to `src/types/telemetry.types.ts` and `THROTTLED_EVENTS`, report it from the three handlers, and list the event and its fields in `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` in the same commit; verify the 3.9 tests and the existing telemetry tests pass
-- [ ] 3.11 Write failing tests for the dev-only lookup override in `tests/unit/services/athleteLookupOverride.test.ts`, loading the modules per build like `distributionConnections.test.ts`: a local-target build on staging or local saves and returns a typed id; the key separates PlanMyPeak environment, TrainingPeaks environment and athlete; production selected returns nothing and refuses to save; a production build returns nothing with a stale mapping in storage and refuses to save; an invalid id (empty, too long, other characters) is refused; saving empty removes the mapping; only `chrome.storage.session` is written
-- [ ] 3.12 Implement `src/services/athleteLookupOverride.ts` and the availability constant in `src/utils/constants.ts`; verify the 3.11 tests pass
-- [ ] 3.13 Write failing handler tests: with a typed id `RESOLVE_PLANMYPEAK_ATHLETE` resolves without a fetch, with the placeholder display name and `source: 'override'`; an athlete without one reaches the real lookup; the sender gate and the sandbox × production refusal still win over a typed id; a production build with a stale mapping still calls the real lookup
-- [ ] 3.14 Apply the override in the `RESOLVE_PLANMYPEAK_ATHLETE` handler immediately before the lookup call; verify the 3.13 tests pass
+- [x] 3.1 Add Zod schemas for the lookup, training-load and weekly-summary responses in `src/schemas/planMyPeakAthlete.schema.ts` with tests covering valid, `available: false`, extra fields ignored and missing athlete id rejected; verify with `make test-unit`
+- [x] 3.2 Write failing tests in `tests/unit/background/api/` for three API functions: lookup success, lookup 404 → "not linked", lookup error → "unavailable", training load picks the last non-projected day, training load `no_seed`, week totals from `weeks=1`
+- [x] 3.3 Implement the three functions in `src/background/api/planMyPeak.ts` through `apiRequest`, with the lookup path built from a single constant in `src/utils/constants.ts` (the path is not final); verify the tests pass and that the path is spelled nowhere else in `src/`
+- [x] 3.4 Write failing tests in `tests/unit/background/messageHandler.athletePanel.test.ts`: each of the three messages is refused from a sender with a `tab`, served from an extension page, and the lookup is refused for sandbox × production without a fetch
+- [x] 3.5 Add the three message types to `src/types/index.ts` and their handlers to `src/background/messageHandler.ts`; verify the tests pass
+- [x] 3.6 Add tests that a panel read with no usable credential returns `NO_TOKEN` without opening a tab, and that a 401 removes only the rejected token; verify they pass
+- [x] 3.7 Document the lookup request and response shape in `PLANMYPEAK_INTEGRATION.md` without naming backend internals, marked as provisional until the endpoint exists; verify it matches the schema from 3.1
+- [x] 3.8 Extend `tests/unit/background/messageHandler.siteControl.test.ts` to assert none of the new message names is in `PING.supports` or served by the site-control router; verify it passes
+- [x] 3.9 Write failing tests for the new health event: reported from each of the three handlers on a non-404 failure and on a schema failure, not reported for a lookup 404 or `NO_TOKEN`, carries only `operation`, `failureCode` and `httpStatus`, is throttled, and is never awaited by the handler
+- [x] 3.10 Add `extension_athlete_panel_read_failed` to `src/types/telemetry.types.ts` and `THROTTLED_EVENTS`, report it from the three handlers, and list the event and its fields in `PRIVACY.md` and `docs/PRIVACY_AND_PERMISSIONS.md` in the same commit; verify the 3.9 tests and the existing telemetry tests pass
+- [x] 3.11 Write failing tests for the dev-only lookup override in `tests/unit/services/athleteLookupOverride.test.ts`, loading the modules per build like `distributionConnections.test.ts`: a local-target build on staging or local saves and returns a typed id; the key separates PlanMyPeak environment, TrainingPeaks environment and athlete; production selected returns nothing and refuses to save; a production build returns nothing with a stale mapping in storage and refuses to save; an invalid id (empty, too long, other characters) is refused; saving empty removes the mapping; only `chrome.storage.session` is written
+- [x] 3.12 Implement `src/services/athleteLookupOverride.ts` and the availability constant in `src/utils/constants.ts`; verify the 3.11 tests pass
+- [x] 3.13 Write failing handler tests: with a typed id `RESOLVE_PLANMYPEAK_ATHLETE` resolves without a fetch, with the placeholder display name and `source: 'override'`; an athlete without one reaches the real lookup; the sender gate and the sandbox × production refusal still win over a typed id; a production build with a stale mapping still calls the real lookup
+- [x] 3.14 Apply the override in the `RESOLVE_PLANMYPEAK_ATHLETE` handler immediately before the lookup call; verify the 3.13 tests pass
 - [ ] 3.15 Document the override for developers in `PLANMYPEAK_INTEGRATION.md` using an invented id; verify the steps against a local-target build
 
 ## 4. Side panel page

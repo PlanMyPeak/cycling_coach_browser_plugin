@@ -114,15 +114,16 @@ broken in the field. The request needs no host permission: it is an ordinary
 cross-origin POST from the background worker. Content scripts never send it,
 and a web page cannot trigger it.
 
-| Event                          | When                                                        | Fields                                                                       |
-| ------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `extension_active`             | The background worker started                               | none                                                                         |
-| `extension_token_captured`     | A TrainingPeaks or PlanMyPeak sign-in was observed          | provider                                                                     |
-| `extension_auth_validation`    | A stored sign-in was checked with its provider              | provider, outcome, HTTP status, failure code                                 |
-| `extension_api_request_failed` | A TrainingPeaks request failed                              | operation code, failure code, HTTP status                                    |
-| `extension_upload_finished`    | An export or import to PlanMyPeak or Intervals.icu finished | destination, source kind, outcome, workout count, failed count, failure code |
-| `extension_plan_import_start`  | A training-plan import was started                          | outcome, HTTP status, failure code                                           |
-| `extension_ui_error`           | The popup crashed                                           | surface (`popup`)                                                            |
+| Event                                 | When                                                        | Fields                                                                       |
+| ------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `extension_active`                    | The background worker started                               | none                                                                         |
+| `extension_token_captured`            | A TrainingPeaks or PlanMyPeak sign-in was observed          | provider                                                                     |
+| `extension_auth_validation`           | A stored sign-in was checked with its provider              | provider, outcome, HTTP status, failure code                                 |
+| `extension_api_request_failed`        | A TrainingPeaks request failed                              | operation code, failure code, HTTP status                                    |
+| `extension_upload_finished`           | An export or import to PlanMyPeak or Intervals.icu finished | destination, source kind, outcome, workout count, failed count, failure code |
+| `extension_plan_import_start`         | A training-plan import was started                          | outcome, HTTP status, failure code                                           |
+| `extension_ui_error`                  | The popup crashed                                           | surface (`popup`)                                                            |
+| `extension_athlete_panel_read_failed` | A PlanMyPeak read behind the athlete side panel failed      | which read (`lookup`, `training_load` or `week`), failure code, HTTP status  |
 
 Each event also carries the extension version and a random per-install
 identifier that is not linked to any account. Failure and operation codes are

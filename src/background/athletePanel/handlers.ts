@@ -1,0 +1,164 @@
+/**
+ * Background handlers for the athlete side panel's three reads.
+ *
+ * Rules — do not weaken these:
+ *
+ * - **Extension pages only.** A sender with a `tab` is refused before
+ *   anything else, so no content script (on TrainingPeaks, on an allowlisted
+ *   PlanMyPeak page, anywhere) can resolve an athlete or read athlete data.
+ *   None of these messages is a site-control request type.
+ * - **Fail closed on resolution.** Only a successful lookup (or, in a
+ *   local-target build, a typed dev override) resolves an athlete. A failure
+ *   is returned as a failure; nothing is inferred from one.
+ * - **Passive credential.** No auth run is passed, so a missing or rejected
+ *   session never opens a sign-in tab from the panel.
+ * - **Nothing is stored.** Results go back to the panel and are kept nowhere.
+ * - **Health events carry no athlete information.** Only which read failed,
+ *   an allowlisted failure code and the HTTP status. A lookup 404 and a
+ *   missing session are normal answers and are not reported.
+ */
+
+import {
+  fetchPlanMyPeakAthleteTrainingLoad,
+  fetchPlanMyPeakAthleteWeek,
+  lookupPlanMyPeakAthlete,
+} from '@/background/api/planMyPeak';
+import type {
+  PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteTrainingLoad,
+  PlanMyPeakAthleteWeek,
+} from '@/schemas/planMyPeakAthlete.schema';
+import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
+import { getAthleteLookupOverride } from '@/services/athleteLookupOverride';
+import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
+import { captureTelemetry } from '@/services/telemetryService';
+import type { ApiResponse } from '@/types/api.types';
+import type { AthletePanelReadOperation } from '@/types/telemetry.types';
+import { isTrainingPeaksEnvironment } from '@/utils/constants';
+import { classifyErrorMessage } from '@/utils/errorReport';
+import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
+import { logger } from '@/utils/logger';
+
+function refused<T>(message: string): ApiResponse<T> {
+  return { success: false, error: { message } };
+}
+
+function fromTab(sender: chrome.runtime.MessageSender, type: string): boolean {
+  if (sender.tab) {
+    logger.warn(`Rejected ${type} from a tab`);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Report a failed read. Fire-and-forget; never awaited by a handler.
+ *
+ * A read that was not sent for lack of a usable session is not a broken
+ * extension and is not reported.
+ */
+function reportReadFailure<T>(
+  operation: AthletePanelReadOperation,
+  result: ApiResponse<T>
+): void {
+  if (result.success) {
+    return;
+  }
+  const { code, status, message } = result.error;
+  if (isPlanMyPeakAuthErrorCode(code) && status === undefined) {
+    return;
+  }
+
+  captureTelemetry({
+    name: 'extension_athlete_panel_read_failed',
+    operation,
+    failureCode:
+      code === 'VALIDATION_ERROR'
+        ? 'validation_failed'
+        : classifyErrorMessage(
+            status === undefined ? message : `HTTP ${status}`
+          ),
+    ...(status === undefined ? {} : { httpStatus: status }),
+  });
+}
+
+export async function handleResolvePlanMyPeakAthlete(
+  message: { tpAthleteId: unknown; tpEnvironment: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthleteResolution>> {
+  if (fromTab(sender, 'RESOLVE_PLANMYPEAK_ATHLETE')) {
+    return refused('Athletes can only be resolved from the extension');
+  }
+
+  const { tpAthleteId, tpEnvironment } = message;
+  if (
+    typeof tpAthleteId !== 'string' ||
+    !/^\d+$/.test(tpAthleteId) ||
+    typeof tpEnvironment !== 'string' ||
+    !isTrainingPeaksEnvironment(tpEnvironment)
+  ) {
+    return refused('Invalid athlete');
+  }
+
+  // Athlete ids of the two TrainingPeaks deployments are unrelated: a sandbox
+  // id must never be looked up against production PlanMyPeak.
+  if (
+    tpEnvironment === 'sandbox' &&
+    (await getPlanMyPeakEnvironment()) === 'production'
+  ) {
+    return { success: true, data: { status: 'unsupported' } };
+  }
+
+  // Dev only: null in every distribution build and on production PlanMyPeak.
+  const typedId = await getAthleteLookupOverride({
+    tpAthleteId,
+    tpEnvironment,
+  });
+  if (typedId !== null) {
+    return {
+      success: true,
+      data: {
+        status: 'resolved',
+        athleteId: typedId,
+        displayName: `Athlete ${tpAthleteId} (lookup override)`,
+        source: 'override',
+      },
+    };
+  }
+
+  const result = await lookupPlanMyPeakAthlete(tpAthleteId);
+  reportReadFailure('lookup', result);
+  return result;
+}
+
+export async function handleGetPlanMyPeakAthleteTrainingLoad(
+  message: { athleteId: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthleteTrainingLoad>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+
+  const result = await fetchPlanMyPeakAthleteTrainingLoad(message.athleteId);
+  reportReadFailure('training_load', result);
+  return result;
+}
+
+export async function handleGetPlanMyPeakAthleteWeek(
+  message: { athleteId: unknown },
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakAthleteWeek>> {
+  if (fromTab(sender, 'GET_PLANMYPEAK_ATHLETE_WEEK')) {
+    return refused('Athlete data can only be read from the extension');
+  }
+  if (!isPlanMyPeakAthleteId(message.athleteId)) {
+    return refused('Invalid athlete');
+  }
+
+  const result = await fetchPlanMyPeakAthleteWeek(message.athleteId);
+  reportReadFailure('week', result);
+  return result;
+}
