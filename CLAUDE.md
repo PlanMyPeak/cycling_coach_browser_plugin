@@ -871,6 +871,9 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - `src/sidepanel/` — the page (`SidePanelApp`, `AthletePanel`, own QueryClient)
 - `src/services/athleteLookupOverride.ts`, `src/sidepanel/LookupOverrideField.tsx`
   — the dev-only stand-in for the lookup
+- `src/utils/athletePanelSections.ts`, `src/hooks/useAthletePanelSections.ts`,
+  `src/popup/components/AthletePanelSectionsCard.tsx` — the coach's choice of
+  what the panel shows
 - `src/popup/components/OpenAthletePanelButton.tsx`,
   `AthletePanelChipSettingCard.tsx` — popup entry and chip setting
 

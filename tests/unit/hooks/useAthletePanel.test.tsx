@@ -465,6 +465,37 @@ describe('useAthletePanel', () => {
     expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_LOAD_CHECK');
   });
 
+  it('should not request hidden sections on a refresh either', async () => {
+    const { result } = renderHook(
+      () =>
+        useAthletePanel(7, {
+          trainingLoad: true,
+          week: false,
+          wellness: false,
+          loadCheck: false,
+        }),
+      { wrapper }
+    );
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'athlete',
+        trainingLoad: { status: 'ready' },
+      })
+    );
+    const loadReads = (): number =>
+      sentTypes().filter(
+        (type) => type === 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD'
+      ).length;
+    const before = loadReads();
+
+    act(() => result.current.refresh());
+
+    await waitFor(() => expect(loadReads()).toBeGreaterThan(before));
+    expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_WEEK');
+    expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_WELLNESS');
+    expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_LOAD_CHECK');
+  });
+
   it('should keep the name the lookup gave a linked athlete', async () => {
     const { result } = renderHook(() => useAthletePanel(7), { wrapper });
 
