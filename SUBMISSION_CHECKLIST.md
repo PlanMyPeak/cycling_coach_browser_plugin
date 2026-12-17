@@ -384,7 +384,7 @@ When you make changes:
 npm run build
 
 # Create new zip
-cd dist && zip -r ../planmypeak-importer-v1.0.XX.zip . && cd ..
+cd dist && zip -r ../planmypeak-extension-v1.0.XX.zip . && cd ..
 
 # Upload to Chrome Web Store
 # Go to dashboard → Select item → Upload new version

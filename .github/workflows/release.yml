@@ -131,7 +131,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
         run: |
           VERSION="$RELEASE_VERSION"
-          ARTIFACT="planmypeak-importer-webstore-v${VERSION}.zip"
+          ARTIFACT="planmypeak-extension-webstore-v${VERSION}.zip"
           ./scripts/package-release-artifact.sh "$VERSION" "$ARTIFACT"
           sha256sum "$ARTIFACT" > "${ARTIFACT}.sha256"
           echo "artifact_name=$ARTIFACT" >> "$GITHUB_OUTPUT"

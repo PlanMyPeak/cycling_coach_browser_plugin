@@ -19,7 +19,7 @@ VERSION=$(node -p "require('./dist/manifest.json').version")
 echo -e "${BLUE}Version:${NC} $VERSION"
 
 # Create distribution folder
-DIST_FOLDER="planmypeak-importer-v${VERSION}"
+DIST_FOLDER="planmypeak-extension-v${VERSION}"
 ZIP_NAME="${DIST_FOLDER}.zip"
 
 echo -e "${BLUE}Creating distribution package...${NC}"
