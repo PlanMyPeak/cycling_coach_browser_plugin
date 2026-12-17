@@ -161,12 +161,39 @@ unzip -l planmypeak-extension-webstore-vX.Y.Z.zip
 **Privacy**:
 
 - Single purpose: `Access and display TrainingPeaks workout library data`
-- Permission justification:
-  - `storage`: Store authentication token locally
-  - `https://tpapi.trainingpeaks.com/*`: Fetch workout library data
-  - `https://app.trainingpeaks.com/*`: Intercept authentication token
-- Host permissions: Clearly justified above
+- Permission justifications: paste the texts below into the matching fields
+  on the **Privacy practices** tab. The store refuses to publish while any
+  permission in `public/manifest.json` has no justification, so add one here
+  whenever a permission is added. Each field takes at most 1,000 characters.
+  The engineering detail behind each text is in
+  `docs/PRIVACY_AND_PERMISSIONS.md`.
 - Privacy policy: Upload `PRIVACY.md` or host on GitHub Pages
+
+**Permission justifications** (texts for the store's reviewers):
+
+`storage`:
+
+```text
+Stores the user's TrainingPeaks and PlanMyPeak sign-in tokens captured from their own browser sessions, the Intervals.icu API key the user enters, connection settings, export progress and debug logs the user generates, all in the extension's local storage. Nothing about an athlete shown in the side panel is stored.
+```
+
+`tabs`:
+
+```text
+Opens a temporary background tab on TrainingPeaks or PlanMyPeak when the user asks to refresh sign-in, and closes it once the site has signed in; the user's own tabs are never reloaded or focused. Reloads the PlanMyPeak tab only when the user asks to see newly imported data. Reads the URL of a TrainingPeaks tab so the athlete side panel knows which athlete's calendar is open, and enables the panel on TrainingPeaks tabs only. Lets the open side panel ask its own TrainingPeaks tab which workout is open; the answer is two TrainingPeaks ids, goes to the side panel only and is not stored or sent anywhere.
+```
+
+`sidePanel`:
+
+```text
+The sidePanel permission shows the athlete side panel: a read-only summary, from the coach's own PlanMyPeak account, of the athlete whose TrainingPeaks calendar is open in the current tab (training load, the current week against its plan, cycling power and the workout open on the calendar). The panel is enabled only on TrainingPeaks tabs and disabled on every other site; the manifest declares no default panel. It opens only when the user asks for it: the button on the TrainingPeaks page, the "Open athlete panel" entry in the popup, or an optional keyboard shortcut. The toolbar icon still opens the popup. The panel only reads data and never changes anything. Nothing about an athlete is stored, and no PlanMyPeak data is placed in the TrainingPeaks page.
+```
+
+Host permissions:
+
+```text
+TrainingPeaks (app.trainingpeaks.com, tpapi.trainingpeaks.com, api.peakswaresb.com and their sandbox and UAT equivalents): reads the user's own sign-in from their TrainingPeaks session and reads their workout libraries, training plans and structured workouts so they can be exported. PlanMyPeak (portal.planmypeak.com, staging.app.planmypeak.com) and PlanMyPeak's sign-in service (supabase.co): reads the user's PlanMyPeak sign-in, checks it, imports the exported workouts into the user's own PlanMyPeak account, and reads the athlete data shown in the side panel. intervals.icu: exports workouts with the API key the user enters, only when the user turns that integration on.
+```
 
 **Graphic Assets**:
 
