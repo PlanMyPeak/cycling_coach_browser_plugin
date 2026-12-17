@@ -2514,14 +2514,20 @@ function activityProfileOf(
   return buildActivityProfile({
     recording: resampleActivityProfile(details.samples),
     ftpWatts,
-    plannedSteps: (analysis?.analysis?.segments ?? []).map((step) => ({
-      durationSeconds: step.planned_duration_sec,
-      powerLow: step.planned_power_low ?? null,
-      powerHigh: step.planned_power_high ?? null,
-      zone: step.planned_zone,
-      cadenceLow: step.planned_cadence_low ?? null,
-      cadenceHigh: step.planned_cadence_high ?? null,
-    })),
+    plannedStructure:
+      review.activity.plannedStructure?.availability === 'available'
+        ? review.activity.plannedStructure.structure
+        : null,
+    plannedSteps: !analysis
+      ? null
+      : (analysis.analysis?.segments ?? []).map((step) => ({
+          durationSeconds: step.planned_duration_sec,
+          powerLow: step.planned_power_low ?? null,
+          powerHigh: step.planned_power_high ?? null,
+          zone: step.planned_zone,
+          cadenceLow: step.planned_cadence_low ?? null,
+          cadenceHigh: step.planned_cadence_high ?? null,
+        })),
     zones: zones
       ? zones.map((zone) => ({
           minimum: zone.minimum ?? null,

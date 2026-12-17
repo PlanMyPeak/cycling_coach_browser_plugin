@@ -252,6 +252,27 @@ describe('ActivityView', () => {
         },
       ],
       detectedSegmentsPlanned: true,
+      plan: {
+        steps: [
+          {
+            number: 1,
+            name: 'Easy',
+            startSeconds: 0,
+            endSeconds: 10,
+            targetWatts: 140,
+            zone: 1,
+          },
+          {
+            number: 2,
+            name: 'Hard',
+            startSeconds: 10,
+            endSeconds: 20,
+            targetWatts: 260,
+            zone: 4,
+          },
+        ],
+        repeats: [],
+      },
     };
     const withProfile = (profile: ActivityProfile): ActivityPanelState =>
       activity({ review: { ...REVIEW, profile } });
@@ -410,11 +431,74 @@ describe('ActivityView', () => {
       );
     });
 
+    it('should draw the PLAN and RIDE lanes above the plot, lighting a match on hover', () => {
+      draw(withProfile(PROFILE));
+      const card = screen.getByTestId('card-activity-profile');
+      expect(
+        within(card).queryByTestId('segment-lanes')
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Detected segments' })
+      );
+
+      const lanes = within(card).getByTestId('segment-lanes');
+      expect(lanes).toHaveAccessibleName('Planned and detected segment lanes');
+      expect(lanes).toHaveTextContent('PLAN');
+      expect(lanes).toHaveTextContent('RIDE');
+      expect(within(lanes).getByTestId('plan-step-1')).toBeInTheDocument();
+      expect(within(lanes).getByTestId('plan-step-2')).toBeInTheDocument();
+      expect(within(lanes).getByTestId('ride-part-1')).toBeInTheDocument();
+      expect(within(lanes).getByTestId('ride-segment-2')).toBeInTheDocument();
+      expect(within(lanes).getAllByTestId('lane-ribbon')).toHaveLength(1);
+      expect(
+        lanes.compareDocumentPosition(within(card).getByRole('img')) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      const band = (): Element | null =>
+        within(card).getByTestId('detected-segment-1').querySelector('rect');
+      expect(band()).toHaveAttribute('fill-opacity', '0');
+      fireEvent.mouseEnter(within(lanes).getByTestId('ride-part-1'));
+      expect(band()).toHaveAttribute('fill-opacity', '0.08');
+      fireEvent.mouseLeave(within(lanes).getByTestId('ride-part-1'));
+      expect(band()).toHaveAttribute('fill-opacity', '0');
+    });
+
+    it('should move the planned bars onto the ride when matched to ride', () => {
+      draw(withProfile(PROFILE));
+      const card = screen.getByTestId('card-activity-profile');
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Detected segments' })
+      );
+      const timing = within(card).getByRole('group', {
+        name: 'Planned bar timing',
+      });
+      expect(
+        within(timing).getByRole('button', { name: 'On plan time' })
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(
+        within(timing).getByRole('button', { name: 'Matched to ride' })
+      );
+
+      const moved = within(card).getByTestId('profile-planned-bars-on-ride');
+      const bars = within(moved).getAllByTestId('profile-planned-bar');
+      // Step 2 was ridden from 20 s to 30 s of the activity, 10 s into the drawn ride.
+      expect(bars).toHaveLength(1);
+      expect(bars[0]).toHaveAttribute('data-zone', '4');
+      expect(bars[0]).toHaveAttribute('x', '300');
+      expect(
+        within(card).queryByTestId('profile-planned-bars')
+      ).not.toBeInTheDocument();
+    });
+
     it('should name ride-only detections by kind', () => {
       draw(
         withProfile({
           ...PROFILE,
           detectedSegmentsPlanned: false,
+          plan: null,
           detectedSegments: [
             { ...PROFILE.detectedSegments![0], plannedStepIds: [] },
           ],
@@ -425,6 +509,12 @@ describe('ActivityView', () => {
         within(card).getByRole('button', { name: 'Detected segments' })
       );
 
+      expect(within(card).getByTestId('segment-lanes')).toHaveAccessibleName(
+        'Detected segment lane'
+      );
+      expect(
+        within(card).queryByRole('group', { name: 'Planned bar timing' })
+      ).not.toBeInTheDocument();
       const details = within(card).getByTestId('detected-segments');
       expect(details).toHaveTextContent('clear blocks in this ride');
       expect(within(details).getByTestId('detected-row-1')).toHaveTextContent(

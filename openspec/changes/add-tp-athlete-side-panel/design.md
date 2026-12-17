@@ -540,16 +540,26 @@ comparison with earlier rides of the same session.
     30 s at first). The streams are cropped to where power was produced and start at the
     plan's start. Detected segments, where PlanMyPeak offers them (a performance report with
     any, a compliance report scoring 6 or more), are a toggle: dashed boundaries and hatched
-    stops on the plot, and a table of step (or kind, for a ride-only report), start,
-    duration, average power and confidence under it. The review body carries the ride's
+    stops on the plot, the PLAN and RIDE lanes above it (each planned step, each detected
+    part with the steps it matched, a ribbon from one to the other, a repeated block too
+    dense to draw rep by rep as one "{steps} · {n}×" bar, hovering lighting the match on
+    both lanes and the plot), the "On plan time / Matched to ride" switch that moves the
+    planned bars to where each step was ridden, and a table of step (or kind, for a
+    ride-only report), start, duration, average power and confidence under it. The plan
+    lane comes from the planned workout's structure, unrolled as PlanMyPeak places it in
+    time (blocks repeated, time-based steps only, power target in the middle of its range,
+    a share of the FTP when given as one); a merged detection's ride time is shared among
+    its steps by planned length. The review body carries the ride's
     samples and the full analysis; the background averages the samples into 5-second
     buckets (wider for long rides, at most 2000) and sends only the five channels, the
     planned steps' durations, targets and zones, the FTP, the zone names and the detected
-    segments, so the panel never receives the recording. The planned bars come from the
-    analysis only, so a ride not yet scored against its plan shows none. Not drawn: the
-    detected-segment lanes and plan/ride timing switch (PlanMyPeak leaves them out of its
-    own narrow layout too), zooming and selection statistics; average power in the table
-    is taken from the buckets.
+    segments and the planned workout's steps, so the panel never receives the recording.
+    The planned bars come from the analysis once it exists, otherwise from the planned
+    workout. PlanMyPeak leaves the lanes out of its own phone layout; the panel draws them
+    because the coach asked for them, with the lane names above each lane instead of in a
+    side gutter. Not drawn: zooming (so a set bar does not zoom when clicked), selection
+    statistics, zone colours on ride-only detections and the grouped detail table with
+    expandable sets; average power in the table is taken from the buckets.
     The panel is usually narrower than PlanMyPeak's page, so cards show the narrow form of
     the same layout (stacked columns, rows wrapping). The coach's edited feedback is shown as
     plain text, not rendered as markdown, and its editor is not named (that needs another

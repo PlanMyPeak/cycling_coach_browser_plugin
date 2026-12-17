@@ -435,8 +435,16 @@ the resolved athlete.
 #### Scenario: Detected segments
 
 - **WHEN** PlanMyPeak offers detected segments for the ride and the coach turns them on
-- **THEN** the chart marks their boundaries and stops, and a table under it lists each
-  segment's step, start, duration, average power and confidence
+- **THEN** the chart marks their boundaries and stops, lanes above it show the planned steps
+  and the detected parts matched to them, and a table under it lists each segment's step,
+  start, duration, average power and confidence
+
+#### Scenario: Planned bars matched to the ride
+
+- **WHEN** the detected segments are on, the plan is known and the coach chooses "Matched to
+  ride"
+- **THEN** each planned step's bar is drawn where the ride matched it, instead of on the
+  plan's own clock
 
 #### Scenario: No compliance assessment
 

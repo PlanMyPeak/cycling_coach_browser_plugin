@@ -7,6 +7,7 @@ import {
   buildActivityProfile,
   cadenceRange,
   detectedSegmentsOffered,
+  expandPlannedWorkout,
   formatElapsed,
   heartRateAxisMax,
   paddedRange,
@@ -254,6 +255,7 @@ describe('activityProfileModel', () => {
         recording: RECORDING,
         ftpWatts: 250,
         plannedSteps: [],
+        plannedStructure: null,
         zones: null,
         detectedSegments: SEGMENTS,
         overallCompliance: null,
@@ -280,6 +282,7 @@ describe('activityProfileModel', () => {
       const profile = buildActivityProfile({
         recording: RECORDING,
         ftpWatts: null,
+        plannedStructure: null,
         plannedSteps: [
           {
             durationSeconds: 60,
@@ -305,6 +308,7 @@ describe('activityProfileModel', () => {
           recording: null,
           ftpWatts: 250,
           plannedSteps: [],
+          plannedStructure: null,
           zones: null,
           detectedSegments: [],
           performanceReport: false,
@@ -403,6 +407,146 @@ describe('activityProfileModel', () => {
       expect(formatElapsed(0)).toBe('0:00');
       expect(formatElapsed(2700)).toBe('45:00');
       expect(formatElapsed(5400)).toBe('1:30:00');
+    });
+  });
+
+  describe('expandPlannedWorkout', () => {
+    const step = (
+      name: string,
+      minutes: number,
+      low: number,
+      high: number,
+      extra: Record<string, unknown>[] = []
+    ): Record<string, unknown> => ({
+      name,
+      intensityClass: 'active',
+      length: { unit: 'minute', value: minutes },
+      targets: [
+        { type: 'power', minValue: low, maxValue: high, unit: 'percentOfFtp' },
+        ...extra,
+      ],
+    });
+    const STRUCTURE = {
+      primaryIntensityMetric: 'percentOfFtp',
+      primaryLengthMetric: 'duration',
+      structure: [
+        {
+          type: 'step',
+          length: { unit: 'repetition', value: 1 },
+          steps: [step('Warm up', 10, 50, 60)],
+        },
+        {
+          type: 'repetition',
+          length: { unit: 'repetition', value: 3 },
+          steps: [
+            step('Hard', 5, 100, 110, [
+              { type: 'cadence', minValue: 90, maxValue: 100 },
+            ]),
+            step('Easy', 2, 40, 50),
+          ],
+        },
+      ],
+    };
+
+    it('should unroll the plan into numbered steps on the plan clock, with its repeats', () => {
+      const workout = expandPlannedWorkout(STRUCTURE, 200, ZONES);
+
+      expect(workout?.steps).toHaveLength(7);
+      expect(workout?.steps[0]).toEqual({
+        number: 1,
+        name: 'Warm up',
+        startSeconds: 0,
+        endSeconds: 600,
+        targetWatts: 110,
+        zone: 1,
+      });
+      expect(workout?.steps[1]).toMatchObject({
+        number: 2,
+        name: 'Hard',
+        startSeconds: 600,
+        endSeconds: 900,
+        targetWatts: 210,
+        zone: 3,
+      });
+      expect(workout?.repeats).toEqual([
+        { firstStep: 2, lastStep: 7, reps: 3 },
+      ]);
+      // Bars: a band 5% either side of the target, zoned by share of FTP.
+      expect(workout?.bars[1]).toMatchObject({
+        durationSeconds: 300,
+        zone: 4,
+        cadenceLow: 90,
+        cadenceHigh: 100,
+      });
+      expect(workout?.bars[1].powerHigh).toBeCloseTo(220.5);
+    });
+
+    it('should not place a plan it cannot put in time', () => {
+      const distance = {
+        structure: [
+          {
+            type: 'step',
+            length: { value: 1 },
+            steps: [
+              {
+                ...step('Far', 1, 50, 60),
+                length: { unit: 'kilometer', value: 5 },
+              },
+            ],
+          },
+        ],
+      };
+      const heartRateOnly = {
+        structure: [
+          {
+            type: 'step',
+            length: { value: 1 },
+            steps: [
+              {
+                name: 'HR',
+                length: { unit: 'minute', value: 5 },
+                targets: [{ type: 'heartrate', minValue: 120, maxValue: 130 }],
+              },
+            ],
+          },
+        ],
+      };
+
+      expect(expandPlannedWorkout(STRUCTURE, null, ZONES)).toBeNull();
+      expect(expandPlannedWorkout({ structure: [] }, 200, ZONES)).toBeNull();
+      expect(expandPlannedWorkout('nonsense', 200, ZONES)).toBeNull();
+      expect(expandPlannedWorkout(distance, 200, ZONES)).toBeNull();
+      expect(expandPlannedWorkout(heartRateOnly, 200, ZONES)).toBeNull();
+    });
+
+    it('should draw the plan as bars before PlanMyPeak has analysed the ride, and offer it to the lanes', () => {
+      const profile = buildActivityProfile({
+        recording: RECORDING,
+        ftpWatts: 200,
+        plannedSteps: null,
+        plannedStructure: STRUCTURE,
+        zones: ZONES,
+        detectedSegments: [],
+        performanceReport: false,
+        overallCompliance: 7,
+      });
+
+      expect(profile?.plannedSteps).toHaveLength(7);
+      expect(profile?.plan?.steps).toHaveLength(7);
+
+      const performance = buildActivityProfile({
+        recording: RECORDING,
+        ftpWatts: 200,
+        plannedSteps: [],
+        plannedStructure: STRUCTURE,
+        zones: ZONES,
+        detectedSegments: [],
+        performanceReport: true,
+        overallCompliance: null,
+      });
+      // The analysis owns the bars; a performance report maps to no plan.
+      expect(performance?.plannedSteps).toEqual([]);
+      expect(performance?.plan).toBeNull();
     });
   });
 });

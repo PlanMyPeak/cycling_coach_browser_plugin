@@ -172,6 +172,15 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
       })
       .nullish()
       .catch(fallback('activity.details', null)),
+    // The planned workout: walked step by step in the background
+    // (`expandPlannedWorkout`), so an odd structure costs the plan lane only.
+    plannedStructure: z
+      .object({
+        availability: z.string().catch(''),
+        structure: z.unknown(),
+      })
+      .nullish()
+      .catch(fallback('activity.plannedStructure', null)),
   }),
   feedback: FeedbackSchema.nullish().catch(fallback('feedback', null)),
   // The compliance analysis: only the planned steps and the FTP it used are

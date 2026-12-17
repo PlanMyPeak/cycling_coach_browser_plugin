@@ -7,8 +7,10 @@ import {
 } from 'react';
 
 import { formatWhole } from '@/sidepanel/format';
+import { SegmentLanes } from '@/sidepanel/SegmentLanes';
 import {
   DETECTED_SEGMENT_LABEL,
+  UNMATCHED_SEGMENT_LABEL,
   HR_AXIS_FLOOR_BPM,
   PROFILE_CHANNELS,
   PROFILE_SMOOTHING_INITIAL_SECONDS,
@@ -33,6 +35,7 @@ import {
   type ProfileSeries,
   type ValueRange,
 } from '@/utils/activityProfileModel';
+import { buildLaneModel, stepSharesOnRide } from '@/utils/segmentLanesModel';
 
 /**
  * The ride over time, as PlanMyPeak's "Activity Profile" draws it on a
@@ -187,7 +190,7 @@ function DetectedSegmentsDetails({
                     : !planned
                       ? DETECTED_SEGMENT_LABEL[segment.type]
                       : segment.plannedStepIds.length === 0
-                        ? `${DETECTED_SEGMENT_LABEL[segment.type]} · unmatched`
+                        ? `${UNMATCHED_SEGMENT_LABEL[segment.type]} · unmatched`
                         : stepIdsText(segment.plannedStepIds);
                 return (
                   <tr
@@ -235,6 +238,9 @@ export function ActivityProfileChart({
   );
   const [shown, setShown] = useState(INITIALLY_SHOWN);
   const [showDetected, setShowDetected] = useState(false);
+  const [barTiming, setBarTiming] = useState<'plan' | 'ride'>('plan');
+  const [activeSegment, setActiveSegment] = useState<string | null>(null);
+  const laneModel = useMemo(() => buildLaneModel(profile), [profile]);
   const [smoothing, setSmoothing] = useState(PROFILE_SMOOTHING_INITIAL_SECONDS);
   const [hovered, setHovered] = useState<number | null>(null);
 
@@ -286,6 +292,21 @@ export function ActivityProfileChart({
   const gridlines = wattsShown ? wattGridlines(wattsTop) : [];
   const barEdges = plannedBarEdges(steps, span, VIEW_W);
   const detected = profile.detectedSegments;
+  // "Matched to ride": each planned step moved to where it was ridden.
+  const barsOnRide =
+    showDetected && laneModel.planAvailable && barTiming === 'ride';
+  const rideShares = barsOnRide ? stepSharesOnRide(laneModel.groups) : [];
+  const segmentLit = (segment: DetectedSegment): boolean => {
+    if (activeSegment === null) return false;
+    if (activeSegment === `stop-${segment.id}`) return true;
+    const key = [...new Set(segment.plannedStepIds)]
+      .sort((a, b) => a - b)
+      .join(',');
+    const group = laneModel.groups.find((candidate) => candidate.key === key);
+    return (
+      activeSegment === key || (!!group?.setId && activeSegment === group.setId)
+    );
+  };
 
   const onMove = (event: PointerEvent<SVGSVGElement>): void => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -404,6 +425,44 @@ export function ActivityProfileChart({
         </div>
       </div>
 
+      {showDetected && detected !== null && (
+        <>
+          {laneModel.planAvailable && (
+            <div className="mb-2 flex justify-end text-xs text-[#4b5563]">
+              <div
+                role="group"
+                aria-label="Planned bar timing"
+                className="inline-flex gap-0.5 rounded-lg border border-[#d6dbe4] bg-[#eef1f7] p-0.5"
+              >
+                {(['plan', 'ride'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={barTiming === mode}
+                    onClick={() => setBarTiming(mode)}
+                    className={`rounded-md px-3 py-1.5 ${
+                      barTiming === mode
+                        ? 'bg-white text-[#1b2540] shadow-sm'
+                        : ''
+                    }`}
+                  >
+                    {mode === 'plan' ? 'On plan time' : 'Matched to ride'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <SegmentLanes
+            model={laneModel}
+            spanSeconds={span}
+            rideStartSeconds={profile.startSeconds}
+            planned={profile.detectedSegmentsPlanned}
+            active={activeSegment}
+            onActive={setActiveSegment}
+          />
+        </>
+      )}
+
       <div className="relative rounded-[10px] border border-[#d6dbe4] bg-white py-1">
         <svg
           role="img"
@@ -441,7 +500,31 @@ export function ActivityProfileChart({
               strokeWidth={1}
             />
           ))}
-          {hasBars && (
+          {hasBars && barsOnRide && (
+            <g data-testid="profile-planned-bars-on-ride">
+              {rideShares.map((share, index) => {
+                const x = xOfSecond(share.startSeconds - profile.startSeconds);
+                const width =
+                  xOfSecond(share.endSeconds - profile.startSeconds) - x;
+                const top = wattY(share.step.targetWatts);
+                return width > 0 ? (
+                  <rect
+                    key={index}
+                    data-testid="profile-planned-bar"
+                    data-zone={share.step.zone}
+                    x={x}
+                    y={top}
+                    width={width}
+                    height={Math.max(0, PLOT_BASE - top)}
+                    fill={zoneFill(share.step.zone)}
+                    stroke={width < 2 ? undefined : '#eef1f7'}
+                    strokeWidth={width < 2 ? undefined : 1}
+                  />
+                ) : null;
+              })}
+            </g>
+          )}
+          {hasBars && !barsOnRide && (
             <g data-testid="profile-planned-bars">
               {steps.map((step, index) => {
                 const { start, end } = barEdges[index];
@@ -519,16 +602,24 @@ export function ActivityProfileChart({
                     key={segment.id}
                     data-testid={`detected-segment-${segment.id}`}
                   >
-                    {segment.type === 'interruption' && (
-                      <rect
-                        x={x}
-                        y={PLOT_TOP}
-                        width={width}
-                        height={PLOT_SPAN}
-                        fill={`url(#${hatchId})`}
-                        fillOpacity={0.8}
-                      />
-                    )}
+                    <rect
+                      x={x}
+                      y={PLOT_TOP}
+                      width={width}
+                      height={PLOT_SPAN}
+                      fill={
+                        segment.type === 'interruption'
+                          ? `url(#${hatchId})`
+                          : '#2563eb'
+                      }
+                      fillOpacity={
+                        segment.type === 'interruption'
+                          ? 0.8
+                          : segmentLit(segment)
+                            ? 0.08
+                            : 0
+                      }
+                    />
                     <line
                       x1={x}
                       x2={x}

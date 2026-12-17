@@ -731,7 +731,11 @@ GET {app}/api/backend/activities/{activityId}/comparison
   `planned_cadence_low`, `planned_cadence_high`) and
   `pythonAnalysis.context.athlete_ftp` for the planned zone bars,
   `athleteFtpWatts` and `athletePowerZones` (`label`, `minimum`) as their
-  fallbacks without an analysis, `analysisKind`,
+  fallbacks without an analysis, `activity.plannedStructure`
+  (`availability`, and `structure.structure[]` blocks with `type`,
+  `length.value` and `steps[]` of `name`, `length` (`unit`, `value`) and
+  `targets[]` (`type`, `minValue`, `maxValue`, `unit`)) for the PLAN lane,
+  its repeat sets and the bars of a ride not yet analysed, `analysisKind`,
   `feedback.detectedSegments[]` (`detectedSegmentId`, `segmentType`,
   `startSeconds`, `endSeconds`, `plannedSegmentIds`, `matchConfidence`),
   `derivedMetrics.metrics.aerobicDecoupling`, `suppressEmptyMetrics` (absent

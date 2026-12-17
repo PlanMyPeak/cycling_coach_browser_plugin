@@ -95,6 +95,34 @@ function reviewBody(overrides: Record<string, unknown> = {}): unknown {
       isCompleted: true,
       isAnalyzable: true,
       actual: { durationSeconds: 5400 },
+      plannedStructure: {
+        availability: 'available',
+        structure: {
+          primaryIntensityMetric: 'percentOfFtp',
+          primaryLengthMetric: 'duration',
+          structure: [
+            {
+              type: 'repetition',
+              length: { unit: 'repetition', value: 2 },
+              steps: [
+                {
+                  name: 'Sweet spot',
+                  intensityClass: 'active',
+                  length: { unit: 'minute', value: 5 },
+                  targets: [
+                    {
+                      type: 'power',
+                      minValue: 100,
+                      maxValue: 110,
+                      unit: 'percentOfFtp',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
       details: {
         availability: 'available',
         samples: [
@@ -339,6 +367,27 @@ describe('activity view messages', () => {
               },
             ],
             detectedSegmentsPlanned: true,
+            plan: {
+              steps: [
+                {
+                  number: 1,
+                  name: 'Sweet spot',
+                  startSeconds: 0,
+                  endSeconds: 300,
+                  targetWatts: 257.25,
+                  zone: 2,
+                },
+                {
+                  number: 2,
+                  name: 'Sweet spot',
+                  startSeconds: 300,
+                  endSeconds: 600,
+                  targetWatts: 257.25,
+                  zone: 2,
+                },
+              ],
+              repeats: [{ firstStep: 1, lastStep: 2, reps: 2 }],
+            },
           },
         },
       });
@@ -393,7 +442,13 @@ describe('activity view messages', () => {
       fetchMock.mockResolvedValueOnce(jsonResponse(200, bare));
 
       expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
-        data: { profile: { ftpWatts: 250, plannedSteps: [] } },
+        data: {
+          profile: {
+            ftpWatts: 250,
+            // Not analysed: the planned workout itself is drawn as bars.
+            plannedSteps: [{ durationSeconds: 300 }, { durationSeconds: 300 }],
+          },
+        },
       });
       expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
         data: {

@@ -88,6 +88,24 @@ export interface DetectedSegment {
   confidence: 'high' | 'medium' | 'low';
 }
 
+/** One step of the planned workout as prescribed, on the plan's clock. */
+export interface PlanStep {
+  /** One-based, as detected segments name it. */
+  number: number;
+  name: string;
+  startSeconds: number;
+  endSeconds: number;
+  targetWatts: number;
+  zone: number;
+}
+
+/** A repeated block of the planned workout, by its first and last step. */
+export interface PlanRepeat {
+  firstStep: number;
+  lastStep: number;
+  reps: number;
+}
+
 export interface ActivityProfile extends ProfileRecording {
   /** The FTP the ride was analysed against, when PlanMyPeak gave one. */
   ftpWatts: number | null;
@@ -97,6 +115,11 @@ export interface ActivityProfile extends ProfileRecording {
   detectedSegments: DetectedSegment[] | null;
   /** False for a performance report, whose detections map to no planned step. */
   detectedSegmentsPlanned: boolean;
+  /**
+   * The planned workout the detected segments are matched to; null when they
+   * are not offered, map to no plan, or the plan cannot be placed in time.
+   */
+  plan: { steps: PlanStep[]; repeats: PlanRepeat[] } | null;
 }
 
 /** The narrowest bucket; also the smoothing slider's step. */
@@ -315,10 +338,163 @@ export function detectedSegmentsOffered(
     : overallCompliance !== null && overallCompliance >= 6;
 }
 
+// ── The planned workout as prescribed ───────────────────────────────────────
+
+/** The most steps a real workout could have; more means a corrupt structure. */
+const MAX_PLAN_STEPS = 10_000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** A time-based step length in whole seconds; null for distance or repetitions. */
+function stepSeconds(length: unknown): number | null {
+  if (!isRecord(length)) return null;
+  const value = finiteNumber(length.value);
+  if (value === null || value <= 0) return null;
+  const minutes =
+    length.unit === 'second'
+      ? value / 60
+      : length.unit === 'minute'
+        ? value
+        : length.unit === 'hour'
+          ? value * 60
+          : null;
+  if (minutes === null) return null;
+  const seconds = Math.trunc(minutes * 60);
+  return seconds > 0 ? seconds : null;
+}
+
+interface StepTarget {
+  type: string;
+  minValue: number;
+  maxValue: number;
+  unit: string | null;
+}
+
+function targetsOf(step: Record<string, unknown>): StepTarget[] | null {
+  if (!Array.isArray(step.targets)) return null;
+  const targets: StepTarget[] = [];
+  for (const target of step.targets) {
+    if (!isRecord(target) || typeof target.type !== 'string') return null;
+    const minValue = finiteNumber(target.minValue);
+    const maxValue = finiteNumber(target.maxValue);
+    if (minValue === null || maxValue === null) return null;
+    targets.push({
+      type: target.type,
+      minValue,
+      maxValue,
+      unit: typeof target.unit === 'string' ? target.unit : null,
+    });
+  }
+  return targets;
+}
+
+/** PlanMyPeak's own zone for a target, by its share of the FTP. */
+function zoneByFtpShare(watts: number, ftpWatts: number): number {
+  const share = watts / ftpWatts;
+  if (share < 0.55) return 1;
+  if (share <= 0.75) return 2;
+  if (share <= 0.9) return 3;
+  if (share <= 1.05) return 4;
+  return 5;
+}
+
+/** What the planned workout gives the chart: its steps, its repeats and its bars. */
+export interface PlannedWorkout {
+  steps: PlanStep[];
+  repeats: PlanRepeat[];
+  /** The steps as zone bars, for a ride PlanMyPeak has not analysed. */
+  bars: PlannedStepSource[];
+}
+
+/**
+ * The planned workout unrolled into its steps, as PlanMyPeak places it in
+ * time: each block repeated its count of times, each step as long as its
+ * time-based length, aimed at the middle of its power target (a share of the
+ * FTP when given as one), with a band 5% either side. Null when the plan
+ * cannot be placed in time: an empty or malformed structure, a step measured
+ * in distance or repetitions, no power target anywhere, or no FTP.
+ */
+export function expandPlannedWorkout(
+  structure: unknown,
+  ftpWatts: number | null,
+  zones: readonly PowerZoneRange[] | null
+): PlannedWorkout | null {
+  if (ftpWatts === null || ftpWatts <= 0) return null;
+  if (!isRecord(structure) || !Array.isArray(structure.structure)) return null;
+  const blocks = structure.structure;
+  if (blocks.length === 0) return null;
+
+  const steps: PlanStep[] = [];
+  const repeats: PlanRepeat[] = [];
+  const bars: PlannedStepSource[] = [];
+  let sawPowerTarget = false;
+  let clock = 0;
+  for (const block of blocks) {
+    if (!isRecord(block) || !Array.isArray(block.steps)) return null;
+    const reps = isRecord(block.length)
+      ? finiteNumber(block.length.value)
+      : null;
+    if (reps === null || !Number.isSafeInteger(reps) || reps <= 0) return null;
+    const firstStep = steps.length + 1;
+    for (let rep = 0; rep < reps; rep += 1) {
+      for (const step of block.steps) {
+        if (steps.length >= MAX_PLAN_STEPS || !isRecord(step)) return null;
+        const seconds = stepSeconds(step.length);
+        const targets = targetsOf(step);
+        if (seconds === null || targets === null) return null;
+        const power = targets.find((target) => target.type === 'power');
+        sawPowerTarget ||= power !== undefined;
+        // PlanMyPeak's band for a step with no power target in a power workout.
+        const [low, high] = power ? [power.minValue, power.maxValue] : [50, 60];
+        const middle = (low + high) / 2;
+        const targetWatts = targets.some(
+          (target) => target.unit === 'percentOfFtp'
+        )
+          ? (middle * ftpWatts) / 100
+          : middle;
+        const cadence = targets.find((target) => target.type === 'cadence');
+        const zone =
+          zoneHolding(targetWatts, zones) ??
+          zoneByFtpShare(targetWatts, ftpWatts);
+        steps.push({
+          number: steps.length + 1,
+          name: typeof step.name === 'string' ? step.name : '',
+          startSeconds: clock,
+          endSeconds: clock + seconds,
+          targetWatts,
+          zone,
+        });
+        bars.push({
+          durationSeconds: seconds,
+          powerLow: targetWatts * 0.95,
+          powerHigh: targetWatts * 1.05,
+          zone: zoneByFtpShare(targetWatts, ftpWatts),
+          cadenceLow: cadence?.minValue ?? null,
+          cadenceHigh: cadence?.maxValue ?? null,
+        });
+        clock += seconds;
+      }
+    }
+    if (block.type === 'repetition' && reps > 1 && block.steps.length > 0) {
+      repeats.push({ firstStep, lastStep: steps.length, reps });
+    }
+  }
+  return sawPowerTarget ? { steps, repeats, bars } : null;
+}
+
 export function buildActivityProfile(input: {
   recording: ProfileRecording | null;
   ftpWatts: number | null;
-  plannedSteps: readonly PlannedStepSource[];
+  /** The analysis' steps; null when PlanMyPeak has not analysed the ride. */
+  plannedSteps: readonly PlannedStepSource[] | null;
+  /** The planned workout's structure as PlanMyPeak sent it, when available. */
+  plannedStructure: unknown;
   zones: readonly PowerZoneRange[] | null;
   detectedSegments: readonly DetectedSegment[];
   performanceReport: boolean;
@@ -332,6 +508,13 @@ export function buildActivityProfile(input: {
     input.overallCompliance,
     input.detectedSegments.length
   );
+  const workout = expandPlannedWorkout(
+    input.plannedStructure,
+    input.ftpWatts,
+    input.zones
+  );
+  // The analysis owns the bars once it exists; before that, the plan.
+  const barSources = input.plannedSteps ?? workout?.bars ?? [];
   return {
     ...input.recording,
     ftpWatts: input.ftpWatts,
@@ -339,7 +522,7 @@ export function buildActivityProfile(input: {
     plannedSteps:
       input.ftpWatts === null
         ? []
-        : plannedStepsOf(input.plannedSteps, input.zones, input.ftpWatts),
+        : plannedStepsOf(barSources, input.zones, input.ftpWatts),
     zoneLegend: zoneLegendOf(input.zones),
     detectedSegments: offered
       ? input.detectedSegments
@@ -356,6 +539,10 @@ export function buildActivityProfile(input: {
           }))
       : null,
     detectedSegmentsPlanned: !input.performanceReport,
+    plan:
+      offered && !input.performanceReport && workout
+        ? { steps: workout.steps, repeats: workout.repeats }
+        : null,
   };
 }
 
@@ -604,6 +791,12 @@ export const DETECTED_SEGMENT_LABEL: Record<DetectedSegmentType, string> = {
   interruption: 'Stop',
   cool_down: 'Cool-down',
   other: 'Other',
+};
+
+/** An unmatched part's kind, as PlanMyPeak names it next to "unmatched". */
+export const UNMATCHED_SEGMENT_LABEL: Record<DetectedSegmentType, string> = {
+  ...DETECTED_SEGMENT_LABEL,
+  other: 'Extra riding',
 };
 
 /**
