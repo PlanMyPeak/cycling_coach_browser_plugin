@@ -535,7 +535,7 @@ comparison with earlier rides of the same session.
   `tabs.onUpdated` in the background with the new URL. Two routes were seen that carry no
   athlete: `#calendar/blank` and a transient `#calendar/athletes/undefined` during
   start-up. Not yet observed: the chip click opening the panel (1.2), and the id
-  comparison (1.1), which moves to the release gate.
+  comparison (1.1), which moved to the release gate and passed there (below).
 - **Three browser behaviours were assumed** → the same spike checks that
   a fragment change reaches `tabs.onUpdated` with the new URL, that a `?tabId=` query on
   the panel path survives `setOptions`, and that a message sent from the side-panel page
@@ -547,6 +547,9 @@ comparison with earlier rides of the same session.
   athlete's TrainingPeaks identity, so one linked athlete's stored id is compared with the
   id in their TrainingPeaks calendar URL. If they differ, every athlete would read "not
   linked", which is safe but useless, and the design stops here.
+  Result (task 1.1, 2026-12-17, production): the two ids are equal. A linked athlete
+  looked up by the id in their calendar URL resolved, with their real name, through the
+  production lookup, which matches on the stored TrainingPeaks identity.
 - **Only one TrainingPeaks route shape is known** → an unrecognised route shows "open an
   athlete's calendar". That costs a missing panel, not wrong data, so it fails soft; new
   shapes are added to the one helper.
@@ -570,6 +573,11 @@ comparison with earlier rides of the same session.
   instance first; the manual integration check is repeated against staging and production
   before release (task 6.5). If a final response shape differs, the schema and the path
   constant are the only edits.
+  Result (task 6.5, 2026-12-17): with a production build against production PlanMyPeak,
+  a linked athlete resolved with their real name and matching data, an unlinked athlete
+  read "Athlete not found in PlanMyPeak", a synced workout opened its activity, switching
+  athletes updated the panel, and the toolbar icon still opened the popup. The final
+  contract matched the schemas, so neither the path constants nor the schemas changed.
 
 ## Open Questions
 
