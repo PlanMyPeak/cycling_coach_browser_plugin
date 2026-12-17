@@ -92,10 +92,10 @@ function ensureHost(): HTMLElement | null {
   style.textContent =
     ':host([hidden]){display:none}' +
     '.chip{display:flex;align-items:center;font:600 12px/1 system-ui,sans-serif;' +
-    'background:#0090e8;color:#fff;border-radius:999px;' +
+    'background:#f8b830;color:#10108c;border-radius:999px;' +
     'box-shadow:0 2px 8px rgba(0,0,0,.25);overflow:hidden}' +
     'button{all:unset;cursor:pointer;padding:8px 12px}' +
-    'button:hover,button:focus-visible{background:#0078c8}' +
+    'button:hover,button:focus-visible{background:#f0a418}' +
     '.dismiss{padding:8px 10px 8px 6px;opacity:.7}';
 
   const chip = document.createElement('div');
