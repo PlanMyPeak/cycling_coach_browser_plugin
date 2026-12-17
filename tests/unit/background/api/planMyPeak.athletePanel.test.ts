@@ -19,6 +19,7 @@ import { resetPlanMyPeakAuthRecovery } from '@/background/api/planMyPeakAuthReco
 import { refreshProviderAuth } from '@/services/authRefreshService';
 import {
   PLANMYPEAK_ATHLETE_LOOKUP_PATH,
+  PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH,
   STORAGE_KEYS,
 } from '@/utils/constants';
 
@@ -115,6 +116,41 @@ describe('PlanMyPeak athlete panel reads', () => {
       expect(
         (fetchMock.mock.calls[0][1] as RequestInit).method
       ).toBeUndefined();
+    });
+
+    it('should fall back to the coach lookup while the role-neutral one does not resolve', async () => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse(404, { error: 'Not found' }))
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            athleteId: ATHLETE_ID,
+            displayName: 'Example Athlete',
+          })
+        );
+
+      const result = await lookupPlanMyPeakAthlete('4100001');
+
+      expect(result).toMatchObject({
+        success: true,
+        data: { status: 'resolved', athleteId: ATHLETE_ID },
+      });
+      expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+        `${API}${PLANMYPEAK_ATHLETE_LOOKUP_PATH('4100001')}`,
+        `${API}${PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH('4100001')}`,
+      ]);
+    });
+
+    it('should not ask the coach lookup when the role-neutral one resolves', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          athleteId: ATHLETE_ID,
+          displayName: 'Example Athlete',
+        })
+      );
+
+      await lookupPlanMyPeakAthlete('4100001');
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('should report "not linked" when PlanMyPeak answers 404', async () => {

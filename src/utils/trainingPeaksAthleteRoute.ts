@@ -8,8 +8,9 @@
  * the app passes through while starting, yields no athlete: an unrecognised
  * route costs a missing panel, never the wrong athlete.
  *
- * The side panel, the popup entry and the chip's inlined copy all follow this
- * one rule; new route shapes are added here.
+ * This is the coach route only. Which athlete a tab shows is decided by
+ * `resolveTabAthlete` (`trainingPeaksTabAthlete.ts`), which calls this and
+ * adds an athlete's own `#calendar`; the chip's inlined copies follow both.
  */
 
 import {

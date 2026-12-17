@@ -625,11 +625,21 @@ export const PLANMYPEAK_PERFORMANCE_API_PATH = '/performance/api';
 
 /**
  * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id, relative to the
- * PlanMyPeak API base. This is the only place the path is spelled; a rename
- * on the PlanMyPeak side is a change here and nowhere else.
+ * PlanMyPeak API base. Role-neutral: the caller's own athlete profile or an
+ * athlete the caller coaches, else 404. This is the only place the path is
+ * spelled; a rename on the PlanMyPeak side is a change here and nowhere else.
  */
 export const PLANMYPEAK_ATHLETE_LOOKUP_PATH = (tpAthleteId: string): string =>
-  `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
+  `/backend/me/lookup/training-peaks/${tpAthleteId}`;
+
+/**
+ * The coach-only lookup the panel used before the role-neutral one. Kept only
+ * as a fallback until PlanMyPeak serves `PLANMYPEAK_ATHLETE_LOOKUP_PATH` on
+ * every environment; then this constant and the fallback are removed.
+ */
+export const PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH = (
+  tpAthleteId: string
+): string => `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
 
 /**
  * Lookup of the PlanMyPeak activity synced from one TrainingPeaks workout of a

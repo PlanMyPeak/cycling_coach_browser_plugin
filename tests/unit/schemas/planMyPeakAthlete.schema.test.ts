@@ -4,6 +4,7 @@ import {
   PlanMyPeakAthleteLookupResponseSchema,
   PlanMyPeakTrainingLoadResponseSchema,
   PlanMyPeakWeeklySummaryResponseSchema,
+  readPlanMyPeakSessionAthleteId,
 } from '@/schemas/planMyPeakAthlete.schema';
 
 const ATHLETE_ID = '00000000-0000-4000-8000-000000000001';
@@ -181,5 +182,52 @@ describe('PlanMyPeakWeeklySummaryResponseSchema', () => {
     expect(PlanMyPeakWeeklySummaryResponseSchema.safeParse(value).success).toBe(
       false
     );
+  });
+});
+
+describe('readPlanMyPeakSessionAthleteId', () => {
+  const ATHLETE_SESSION = {
+    userId: '00000000-0000-4000-8000-0000000000ff',
+    roles: ['athlete'],
+    athlete: {
+      id: ATHLETE_ID,
+      firstName: 'Example',
+      email: 'athlete@example.com',
+      coach: { firstName: 'Example', lastName: 'Coach' },
+    },
+    coach: null,
+  };
+
+  it("should read an athlete session's PlanMyPeak id and nothing else", () => {
+    expect(readPlanMyPeakSessionAthleteId(ATHLETE_SESSION)).toBe(ATHLETE_ID);
+  });
+
+  it('should read the athlete profile of a coach who is also an athlete', () => {
+    expect(
+      readPlanMyPeakSessionAthleteId({
+        roles: ['coach', 'athlete'],
+        coach: { id: 'coach-1' },
+        athlete: { id: ATHLETE_ID },
+      })
+    ).toBe(ATHLETE_ID);
+    expect(
+      readPlanMyPeakSessionAthleteId({ athlete: { id: ATHLETE_ID } })
+    ).toBe(ATHLETE_ID);
+  });
+
+  it.each([
+    ['a coach-only session', { coach: { id: 'coach-1' } }],
+    [
+      'a coach with a null athlete',
+      { coach: { id: 'coach-1' }, athlete: null },
+    ],
+    ['no athlete profile', { coach: null }],
+    ['a null athlete', { coach: null, athlete: null }],
+    ['a malformed id', { coach: null, athlete: { id: 'not/an id' } }],
+    ['a numeric id', { coach: null, athlete: { id: 42 } }],
+    ['no body', null],
+    ['a string', 'athlete'],
+  ])('should be null for %s', (_label, body) => {
+    expect(readPlanMyPeakSessionAthleteId(body)).toBeNull();
   });
 });

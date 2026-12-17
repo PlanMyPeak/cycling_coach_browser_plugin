@@ -850,8 +850,11 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 **Key files**:
 
-- `src/utils/trainingPeaksAthleteRoute.ts` — the one rule for "which athlete
-  is this tab showing" (exact fragment match, digits only)
+- `src/utils/trainingPeaksTabAthlete.ts` — the one rule for "which athlete
+  is this tab showing": the coach route (`trainingPeaksAthleteRoute.ts`, exact
+  fragment match, digits only) or an athlete's own bare `#calendar`, which
+  resolves only for a confirmed athlete account
+  (`RESOLVE_PLANMYPEAK_SELF_ACCOUNT`, `confirmAthleteAccount`)
 - `src/background/athletePanel/handlers.ts` — the reads
   (`RESOLVE_PLANMYPEAK_ATHLETE`, `GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD`,
   `GET_PLANMYPEAK_ATHLETE_WEEK`, `GET_PLANMYPEAK_ATHLETE_PROFILE`,
@@ -949,8 +952,17 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   switching athletes and successful reads are not reported. A render crash
   reports the `side-panel` surface only.
 - **Each lookup path lives in one constant**
-  (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`). Do
-  not spell them anywhere else.
+  (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`, the role-neutral lookup;
+  `PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH`, its transitional coach-only fallback;
+  `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`). Do not spell them anywhere else.
+- **An athlete's own calendar needs both sign-ins confirmed as one person.**
+  `#calendar` carries no id. It resolves only when PlanMyPeak's session has an
+  athlete profile (`/me` `athlete.id`; an athlete, or a coach who is also an
+  athlete) **and** PlanMyPeak's lookup of the signed-in TrainingPeaks user
+  names that same athlete. The lookup is role-neutral and also answers for
+  coached athletes, so that equality is the self-check; the two sign-ins are
+  separate, and without it a coach's own calendar could be shown beside an
+  athlete's data. Never derive the id from request URLs or the page.
 - **No stand-in for the lookups, and no field to type an id in.** An athlete
   or activity is resolved by PlanMyPeak's answer only, in every build.
   Testing uses invented ids; a real athlete's ids never go into source,
@@ -1021,8 +1033,11 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 **Known limits**: the workout dialog is recognised by TrainingPeaks' own
 markup and can stop being recognised when they change it (the panel then
-stays on the athlete view); only the `{view}/athletes/{id}` route is recognised;
-the keyboard command ships without a default key.
+stays on the athlete view); only the `{view}/athletes/{id}` route and an
+athlete's bare `#calendar` are recognised; the athlete path shows nothing until
+PlanMyPeak serves the role-neutral lookup and self-scoped reads
+(`openspec/changes/abstract-tp-athlete-source/`); the keyboard command ships
+without a default key.
 
 ## Health Telemetry (PostHog)
 

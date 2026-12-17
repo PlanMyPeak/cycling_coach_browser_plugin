@@ -62,12 +62,14 @@ import { localToday } from '@/utils/athletePanelModel';
 import { POWER_ANALYSIS_DAYS, trailingRange } from '@/utils/athletePowerModel';
 import type { PlanMyPeakEnvironment } from '@/utils/constants';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
-import type { TrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRoute';
+import type { TabAthlete } from '@/utils/trainingPeaksTabAthlete';
 
-export const ATHLETE_PANEL_QUERY_KEY = 'athletePanel';
+import {
+  ATHLETE_PANEL_QUERY_KEY,
+  PANEL_STALE_MS,
+} from '@/hooks/athletePanelQueryKeys';
 
-/** How long a panel read is trusted before a focus or revisit refetches it. */
-export const PANEL_STALE_MS = 60 * 1000;
+export { ATHLETE_PANEL_QUERY_KEY, PANEL_STALE_MS };
 
 /**
  * The power reads are trusted for longer: PlanMyPeak works each one out from
@@ -114,7 +116,7 @@ export type AthletePanelState =
 export interface UseAthletePanelResult {
   state: AthletePanelState;
   /** The TrainingPeaks athlete in the tab URL, resolved or not. */
-  tabAthlete: TrainingPeaksAthleteRoute | null;
+  tabAthlete: TabAthlete | null;
   environment: PlanMyPeakEnvironment;
   hostLabel: string;
   /** Re-read everything shown for the current athlete. */

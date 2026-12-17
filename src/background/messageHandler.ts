@@ -43,6 +43,7 @@ import {
   handleGetPlanMyPeakAthleteWeek,
   handleGetPlanMyPeakAthleteWellness,
   handleResolvePlanMyPeakAthlete,
+  handleResolvePlanMyPeakSelfAccount,
 } from '@/background/athletePanel/handlers';
 import type {
   PlanMyPeakAthleteResolution,
@@ -1993,6 +1994,9 @@ export async function handleMessage(
     // Athlete side panel reads: extension pages only, gated in the handlers.
     case 'RESOLVE_PLANMYPEAK_ATHLETE':
       return await handleResolvePlanMyPeakAthlete(message, sender);
+
+    case 'RESOLVE_PLANMYPEAK_SELF_ACCOUNT':
+      return await handleResolvePlanMyPeakSelfAccount(sender);
 
     case 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD':
       return await handleGetPlanMyPeakAthleteTrainingLoad(message, sender);

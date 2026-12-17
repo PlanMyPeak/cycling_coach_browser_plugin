@@ -11,6 +11,7 @@ import {
 import {
   PLANMYPEAK_ACTIVITY_LOOKUP_PATH,
   PLANMYPEAK_ATHLETE_LOOKUP_PATH,
+  PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH,
   PLANMYPEAK_PERFORMANCE_API_PATH,
 } from '@/utils/constants';
 import {
@@ -100,6 +101,7 @@ import {
   PlanMyPeakFatigueResistanceResponseSchema,
   PlanMyPeakPeakPowerResponseSchema,
   PlanMyPeakPowerModelResponseSchema,
+  PlanMyPeakSessionAthleteSchema,
   isDateKey,
   type PlanMyPeakAthleteProfile,
   type PlanMyPeakAthleteTrainingLoad,
@@ -1189,14 +1191,19 @@ function invalidRequest(message: string): { success: false; error: ApiError } {
 }
 
 /**
- * Resolve a TrainingPeaks athlete id to the signed-in coach's PlanMyPeak
- * athlete.
+ * Resolve a TrainingPeaks athlete id to a PlanMyPeak athlete the signed-in
+ * user may see: their own athlete profile, or an athlete they coach.
  *
  * Passive: no auth run, so a missing or rejected credential never opens a
- * sign-in tab. A 404 is the normal "not linked or not visible to this coach"
- * answer and is a success; every other non-2xx, a network failure and a
- * malformed body are failures, which the panel shows as "unavailable". Nothing
- * is ever inferred from a failure.
+ * sign-in tab. A 404 is the normal "not linked or not visible" answer and is
+ * a success; every other non-2xx, a network failure and a malformed body are
+ * failures, which the panel shows as "unavailable". Nothing is ever inferred
+ * from a failure.
+ *
+ * Transitional: until PlanMyPeak serves the role-neutral lookup everywhere,
+ * a 404 or a refusal from it is followed by the coach-only lookup, whose
+ * answer is returned. Both are PlanMyPeak's own answers; neither
+ * is a guess. Remove the fallback once the role-neutral route is deployed.
  */
 export async function lookupPlanMyPeakAthlete(
   tpAthleteId: string
@@ -1204,11 +1211,51 @@ export async function lookupPlanMyPeakAthlete(
   if (!/^\d+$/.test(tpAthleteId)) {
     return invalidRequest('Invalid TrainingPeaks athlete id');
   }
+  const result = await lookupPlanMyPeakAthleteRoleNeutral(tpAthleteId);
+  // A resolution is final, and so is a malformed answer: the route exists
+  // and broke, which is a failure, not a reason to ask elsewhere.
+  if (
+    (result.success && result.data.status === 'resolved') ||
+    (!result.success && result.error.code === 'VALIDATION_ERROR')
+  ) {
+    return result;
+  }
+  return lookupAthleteByTrainingPeaksId(
+    tpAthleteId,
+    PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH,
+    'Looking up PlanMyPeak athlete (coach)'
+  );
+}
+
+/**
+ * The role-neutral lookup alone, with no coach fallback. The athlete's own
+ * calendar uses this: the answer is accepted only when it names the session's
+ * own athlete (`confirmAthleteAccount`), because the route also answers for
+ * athletes the user coaches.
+ */
+export async function lookupPlanMyPeakAthleteRoleNeutral(
+  tpAthleteId: string
+): Promise<ApiResponse<PlanMyPeakAthleteResolution>> {
+  return lookupAthleteByTrainingPeaksId(
+    tpAthleteId,
+    PLANMYPEAK_ATHLETE_LOOKUP_PATH,
+    'Looking up PlanMyPeak athlete'
+  );
+}
+
+async function lookupAthleteByTrainingPeaksId(
+  tpAthleteId: string,
+  path: (tpAthleteId: string) => string,
+  operationName: string
+): Promise<ApiResponse<PlanMyPeakAthleteResolution>> {
+  if (!/^\d+$/.test(tpAthleteId)) {
+    return invalidRequest('Invalid TrainingPeaks athlete id');
+  }
 
   const result = await apiRequest(
-    PLANMYPEAK_ATHLETE_LOOKUP_PATH(tpAthleteId),
+    path(tpAthleteId),
     PlanMyPeakAthleteLookupResponseSchema,
-    'Looking up PlanMyPeak athlete'
+    operationName
   );
 
   if (result.success) {
@@ -1227,6 +1274,20 @@ export async function lookupPlanMyPeakAthlete(
   }
 
   return result;
+}
+
+/**
+ * The PlanMyPeak athlete id of the stored session when it is an athlete's,
+ * else null. Passive like the lookups: no auth run.
+ */
+export async function fetchPlanMyPeakSessionAthleteId(): Promise<
+  ApiResponse<string | null>
+> {
+  return apiRequest(
+    COACH_ME_ENDPOINT,
+    PlanMyPeakSessionAthleteSchema,
+    'Reading PlanMyPeak session'
+  );
 }
 
 /**

@@ -597,15 +597,17 @@ PlanMyPeak page cannot call them.
 ### Athlete lookup
 
 > The path lives in one constant, `PLANMYPEAK_ATHLETE_LOOKUP_PATH` in
-> `src/utils/constants.ts`. Until PlanMyPeak serves it on an environment,
-> that environment answers `404` and every athlete reads "not found".
+> `src/utils/constants.ts`. Not served yet: until it is, the extension falls
+> back to the coach-only lookup below.
 
 ```
-GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
+GET /api/backend/me/lookup/training-peaks/{trainingPeaksAthleteId}
 ```
 
-`{trainingPeaksAthleteId}` is the numeric id from
-`https://app.trainingpeaks.com/#calendar/athletes/{id}`.
+Role-neutral: answers for the caller's own athlete profile **or** an athlete
+the caller coaches. `{trainingPeaksAthleteId}` is the numeric id from
+`https://app.trainingpeaks.com/#calendar/athletes/{id}`, or, on an athlete's
+own `#calendar`, the signed-in TrainingPeaks user id.
 
 | Answer | Body                                                                  | Meaning for the panel                           |
 | ------ | --------------------------------------------------------------------- | ----------------------------------------------- |
@@ -616,11 +618,27 @@ GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
 - `athleteId` must be 1 to 64 letters, digits and hyphens; `displayName` must
   be a string. Extra fields are ignored. A `200` without a valid `athleteId`
   is treated as a failure, never as a match.
-- The answer must be scoped to the signed-in coach: an athlete the coach
-  cannot see answers `404`, the same as an athlete that does not exist or
-  one linked ambiguously.
+- `404` for every other case: not linked, not visible to the caller, or
+  linked to more than one athlete. `400` for an id that is not 1 to 20 digits;
+  `401` without a valid session. Sent with `cache-control: private, no-store`.
+- **On an athlete's own `#calendar`** the extension sends it only when `/me`
+  has an `athlete` profile (an athlete, or a coach who is also an athlete),
+  and accepts the answer only when `athleteId` equals `/me` `athlete.id`.
+  Because the route also answers for coached athletes, that comparison is what
+  makes it a self-check. This path never uses the coach-only fallback.
 - The extension never infers an athlete from a failure, a name or a previous
   answer.
+
+### Coach-only athlete lookup (transitional fallback)
+
+```
+GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
+```
+
+Same answers, scoped to athletes the signed-in coach can see; refuses an
+athlete session with `403`. In `PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH`, asked
+only on a coach view after the role-neutral lookup answered `404` or was
+refused. Removed once the role-neutral lookup is served everywhere.
 
 ### Training load, weeks, athlete record and wellness
 

@@ -27,8 +27,11 @@ import {
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
   fetchPlanMyPeakAthleteWellness,
+  fetchPlanMyPeakSessionAthleteId,
   lookupPlanMyPeakAthlete,
+  lookupPlanMyPeakAthleteRoleNeutral,
 } from '@/background/api/planMyPeak';
+import { fetchUser } from '@/background/api/trainingPeaks';
 import type {
   PlanMyPeakAthleteResolution,
   PlanMyPeakAthleteFatigueResistance,
@@ -39,15 +42,18 @@ import type {
   PlanMyPeakAthleteTrainingLoad,
   PlanMyPeakAthleteWeeks,
   PlanMyPeakAthleteWellness,
+  PlanMyPeakSelfAccount,
 } from '@/schemas/planMyPeakAthlete.schema';
 import {
   isDateKey,
   isPlanMyPeakAthleteId,
 } from '@/schemas/planMyPeakAthlete.schema';
 import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
+import { getTrainingPeaksEnvironment } from '@/services/trainingPeaksConfigService';
 import { captureTelemetry } from '@/services/telemetryService';
 import type { ApiResponse } from '@/types/api.types';
 import type { AthletePanelReadOperation } from '@/types/telemetry.types';
+import { confirmAthleteAccount } from '@/utils/accountMatch';
 import { isTrainingPeaksEnvironment } from '@/utils/constants';
 import { classifyErrorMessage } from '@/utils/errorReport';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
@@ -129,6 +135,65 @@ export async function handleResolvePlanMyPeakAthlete(
   const result = await lookupPlanMyPeakAthlete(tpAthleteId);
   reportReadFailure('lookup', result);
   return result;
+}
+
+/**
+ * Who the signed-in accounts are, for the athlete's own calendar
+ * (`#calendar`, which carries no athlete id).
+ *
+ * Takes nothing from the message: both accounts are read from the stored
+ * sessions. The answer is `athlete` only when PlanMyPeak's session has an
+ * athlete profile (an athlete, or a coach who is also an athlete) **and**
+ * PlanMyPeak's lookup of the signed-in TrainingPeaks user names that same
+ * athlete, not one the user coaches; the two sign-ins are separate, and this is
+ * the only thing that ties them together. A failure is returned as a failure
+ * and means "unknown" to the panel. Not reported to telemetry: until
+ * PlanMyPeak serves the role-neutral lookup, its refusal is the normal answer.
+ */
+export async function handleResolvePlanMyPeakSelfAccount(
+  sender: chrome.runtime.MessageSender
+): Promise<ApiResponse<PlanMyPeakSelfAccount>> {
+  if (fromTab(sender, 'RESOLVE_PLANMYPEAK_SELF_ACCOUNT')) {
+    return refused('Accounts can only be resolved from the extension');
+  }
+
+  const session = await fetchPlanMyPeakSessionAthleteId();
+  if (!session.success) {
+    return session;
+  }
+  if (session.data === null) {
+    return { success: true, data: { kind: 'not_athlete' } };
+  }
+
+  const [tpUser, tpEnvironment, planMyPeakEnvironment] = await Promise.all([
+    fetchUser(),
+    getTrainingPeaksEnvironment(),
+    getPlanMyPeakEnvironment(),
+  ]);
+  if (!tpUser.success) {
+    return tpUser;
+  }
+  // Sandbox TrainingPeaks ids are unrelated to production ones.
+  if (tpEnvironment === 'sandbox' && planMyPeakEnvironment === 'production') {
+    return { success: true, data: { kind: 'unconfirmed' } };
+  }
+
+  const tpAthleteId = String(tpUser.data.userId);
+  const lookup = await lookupPlanMyPeakAthleteRoleNeutral(tpAthleteId);
+  if (!lookup.success) {
+    return lookup;
+  }
+
+  const athlete = confirmAthleteAccount({
+    sessionAthleteId: session.data,
+    lookup: lookup.data,
+  });
+  return {
+    success: true,
+    data: athlete
+      ? { kind: 'athlete', tpAthleteId, tpEnvironment, ...athlete }
+      : { kind: 'unconfirmed' },
+  };
 }
 
 export async function handleGetPlanMyPeakAthleteTrainingLoad(

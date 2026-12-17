@@ -1,6 +1,9 @@
 /**
  * Which TrainingPeaks athlete a given tab is showing, kept current as the tab
- * navigates.
+ * navigates. The rule is `resolveTabAthlete`: the coach route needs only the
+ * URL; an athlete's own `#calendar` also needs the signed-in accounts
+ * confirmed as that athlete (`RESOLVE_PLANMYPEAK_SELF_ACCOUNT`), which is
+ * asked only while the tab is at that route.
  *
  * The side panel reads its own tab instead of being told by the background:
  * TrainingPeaks routes are fragment based, a fragment change reaches
@@ -10,15 +13,45 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import {
-  parseTrainingPeaksAthleteRoute,
-  type TrainingPeaksAthleteRoute,
-} from '@/utils/trainingPeaksAthleteRoute';
+  ATHLETE_PANEL_QUERY_KEY,
+  PANEL_STALE_MS,
+} from '@/hooks/athletePanelQueryKeys';
+import type { PlanMyPeakSelfAccount } from '@/schemas/planMyPeakAthlete.schema';
+import type { ResolvePlanMyPeakSelfAccountMessage } from '@/types';
+import type { ApiResponse } from '@/types/api.types';
+import {
+  parseTrainingPeaksSelfCalendar,
+  resolveTabAthlete,
+  type ConfirmedAthleteAccount,
+  type TabAthlete,
+} from '@/utils/trainingPeaksTabAthlete';
+
+export const SELF_ACCOUNT_QUERY_KEY = [
+  ATHLETE_PANEL_QUERY_KEY,
+  'selfAccount',
+] as const;
+
+/** The confirmed athlete account, or null for any other answer or failure. */
+async function readSelfAccount(): Promise<ConfirmedAthleteAccount | null> {
+  const response = await chrome.runtime.sendMessage<
+    ResolvePlanMyPeakSelfAccountMessage,
+    ApiResponse<PlanMyPeakSelfAccount>
+  >({ type: 'RESOLVE_PLANMYPEAK_SELF_ACCOUNT' });
+  if (!response?.success || response.data.kind !== 'athlete') {
+    return null;
+  }
+  return {
+    ownAthleteId: response.data.tpAthleteId,
+    tpEnvironment: response.data.tpEnvironment,
+  };
+}
 
 export interface UseTabAthleteResult {
   /** Null when the tab shows no athlete, or is not a TrainingPeaks tab. */
-  athlete: TrainingPeaksAthleteRoute | null;
+  athlete: TabAthlete | null;
   /** True until the tab's URL has been read once. */
   isLoading: boolean;
 }
@@ -31,6 +64,16 @@ interface TabAthleteState {
 
 export function useTabAthlete(tabId: number | null): UseTabAthleteResult {
   const [state, setState] = useState<TabAthleteState | null>(null);
+
+  const url = state !== null && state.tabId === tabId ? state.url : null;
+  const atSelfCalendar = parseTrainingPeaksSelfCalendar(url) !== null;
+  const account = useQuery<ConfirmedAthleteAccount | null, Error>({
+    queryKey: SELF_ACCOUNT_QUERY_KEY,
+    queryFn: readSelfAccount,
+    enabled: tabId !== null && atSelfCalendar,
+    staleTime: PANEL_STALE_MS,
+    retry: false,
+  });
 
   useEffect(() => {
     if (tabId === null) {
@@ -78,8 +121,13 @@ export function useTabAthlete(tabId: number | null): UseTabAthleteResult {
     return { athlete: null, isLoading: true };
   }
 
+  // The account is waited for only where it decides the answer.
+  if (atSelfCalendar && account.isPending && account.fetchStatus !== 'idle') {
+    return { athlete: null, isLoading: true };
+  }
+
   return {
-    athlete: parseTrainingPeaksAthleteRoute(state.url),
+    athlete: resolveTabAthlete(state.url, account.data ?? null),
     isLoading: false,
   };
 }

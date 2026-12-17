@@ -576,6 +576,14 @@ export interface ResolvePlanMyPeakAthleteMessage {
   tpEnvironment: TrainingPeaksEnvironment;
 }
 
+/**
+ * Who the signed-in PlanMyPeak and TrainingPeaks accounts are, for an
+ * athlete's own calendar. Carries nothing: both are read from stored sessions.
+ */
+export interface ResolvePlanMyPeakSelfAccountMessage {
+  type: 'RESOLVE_PLANMYPEAK_SELF_ACCOUNT';
+}
+
 export interface GetPlanMyPeakAthleteTrainingLoadMessage {
   type: 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD';
   athleteId: string;
@@ -745,6 +753,7 @@ export type RuntimeMessage =
   | ClaimCapturedWorkoutsMessage
   | ReportUiErrorMessage
   | ResolvePlanMyPeakAthleteMessage
+  | ResolvePlanMyPeakSelfAccountMessage
   | GetPlanMyPeakAthleteTrainingLoadMessage
   | GetPlanMyPeakAthleteWeekMessage
   | GetPlanMyPeakAthleteProfileMessage

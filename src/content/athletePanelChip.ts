@@ -1,6 +1,9 @@
 /**
  * The TrainingPeaks chip: a small button that opens and closes the PlanMyPeak
- * athlete side panel while the tab shows an athlete.
+ * athlete side panel while the tab may show an athlete: a coach's view of an
+ * athlete, or the bare `#calendar` an athlete sees as their own. The chip
+ * cannot tell an athlete's own calendar from a coach's, and must not try: on
+ * `#calendar` it shows for everyone and the panel decides.
  *
  * Rules — do not weaken these:
  *
@@ -8,8 +11,9 @@
  *   no PlanMyPeak data, no athlete name, no athlete id. It never asks the
  *   background for any, and the two messages it sends have no payload.
  * - **It imports nothing**, so the build emits it directly with no module to
- *   fetch at runtime. The route test below is therefore a copy of the rule in
- *   `src/utils/trainingPeaksAthleteRoute.ts`; a test checks the two agree.
+ *   fetch at runtime. The route tests below are therefore copies of the rules
+ *   in `src/utils/trainingPeaksAthleteRoute.ts` and
+ *   `src/utils/trainingPeaksTabAthlete.ts`; a test checks they agree.
  * - **The origin gate is the manifest's.** It is registered for TrainingPeaks
  *   app origins only and carries no second copy of that list.
  * - **It never opens the panel itself.** It reports the click; the background
@@ -37,6 +41,8 @@ const STALE_LABEL = 'Reload this page to use the PlanMyPeak panel';
 
 /** `{view}/athletes/{digits}` with optional further segments. */
 const ATHLETE_FRAGMENT = /^[^/]+\/athletes\/(\d+)(?:\/.*)?$/;
+/** An athlete's own calendar. */
+const SELF_CALENDAR_FRAGMENT = /^calendar$/;
 
 interface PanelPort {
   name: string;
@@ -69,7 +75,10 @@ function askPanelToClose(): void {
 }
 
 function showsAthlete(): boolean {
-  return ATHLETE_FRAGMENT.test(window.location.hash.slice(1));
+  const fragment = window.location.hash.slice(1);
+  return (
+    ATHLETE_FRAGMENT.test(fragment) || SELF_CALENDAR_FRAGMENT.test(fragment)
+  );
 }
 
 function ensureHost(): HTMLElement | null {

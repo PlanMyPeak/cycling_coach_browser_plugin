@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   accountMatchBlocksImport,
+  confirmAthleteAccount,
   resolveAccountMatch,
   type AccountMatchInput,
   type AccountMatchStatus,
@@ -57,5 +58,38 @@ describe('accountMatch', () => {
 
       expect(statuses.filter(accountMatchBlocksImport)).toEqual(['mismatch']);
     });
+  });
+
+  describe('confirmAthleteAccount', () => {
+    const OWN = 'pmp-athlete-a';
+
+    it('should confirm when the lookup names the session athlete', () => {
+      expect(
+        confirmAthleteAccount({
+          sessionAthleteId: OWN,
+          lookup: { status: 'resolved', athleteId: OWN, displayName: 'A' },
+        })
+      ).toEqual({ athleteId: OWN, displayName: 'A' });
+    });
+
+    it.each([
+      [
+        'another athlete',
+        OWN,
+        { status: 'resolved', athleteId: 'pmp-athlete-b', displayName: 'B' },
+      ],
+      ['not linked', OWN, { status: 'not_linked' }],
+      ['unsupported', OWN, { status: 'unsupported' }],
+      [
+        'no athlete session',
+        null,
+        { status: 'resolved', athleteId: OWN, displayName: 'A' },
+      ],
+    ] as const)(
+      'should not confirm for %s',
+      (_label, sessionAthleteId, lookup) => {
+        expect(confirmAthleteAccount({ sessionAthleteId, lookup })).toBeNull();
+      }
+    );
   });
 });
