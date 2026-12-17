@@ -22,6 +22,7 @@ export const ATHLETE_PANEL_SECTIONS = [
   'aerobicDecoupling',
   'similarEfforts',
   'activityComparison',
+  'compliance',
 ] as const;
 
 /**
@@ -33,6 +34,7 @@ export const ACTIVITY_VIEW_SECTIONS = [
   'aerobicDecoupling',
   'similarEfforts',
   'activityComparison',
+  'compliance',
 ] as const satisfies readonly (typeof ATHLETE_PANEL_SECTIONS)[number][];
 
 export type AthletePanelSectionKey = (typeof ATHLETE_PANEL_SECTIONS)[number];
@@ -61,6 +63,7 @@ export const ATHLETE_PANEL_SECTION_LABELS: Record<
   aerobicDecoupling: 'Activity: aerobic decoupling',
   similarEfforts: 'Activity: similar efforts',
   activityComparison: 'Activity: progress comparison',
+  compliance: 'Activity: compliance assessment',
 };
 
 /** The load check is drawn inside the This week card and needs its week. */

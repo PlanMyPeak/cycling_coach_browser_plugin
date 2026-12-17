@@ -14,8 +14,14 @@ import {
   feedbackEmptyText,
   groupRepeatsInRide,
   isDecouplingShown,
-  repeatPowerMetric,
+  REPEAT_METRICS,
+  availableRepeatMetrics,
+  complianceScoreOf,
+  defaultRepeatMetricKeys,
+  repeatAxisTicks,
+  repeatMetricRow,
   repeatTakeaway,
+  rideEnvironment,
 } from '@/utils/activityPanelModel';
 
 function effort(
@@ -35,6 +41,11 @@ function effort(
     avgHrBpm: 150,
     efficiency: null,
     decouplingPct: null,
+    maxHrBpm: null,
+    pctFtp: null,
+    avgCadenceRpm: null,
+    powerCvPct: null,
+    hrDrop60sBpm: null,
     ...extra,
   };
 }
@@ -190,10 +201,15 @@ describe('activityPanelModel', () => {
     });
   });
 
-  describe('repeatPowerMetric', () => {
-    it('should use normalised power when any repeat has it, else average power', () => {
+  describe('repeat metrics', () => {
+    const metric = (key: string): (typeof REPEAT_METRICS)[number] =>
+      REPEAT_METRICS.find(
+        (entry) => entry.key === key
+      ) as (typeof REPEAT_METRICS)[number];
+
+    it('should start from normalised power when any repeat has it, else average power, then heart rate and efficiency', () => {
       const [withNp] = groupRepeatsInRide([
-        effort('a', 0, 300, 4, { normalizedPowerW: 260 }),
+        effort('a', 0, 300, 4, { normalizedPowerW: 260, efficiency: 1.7 }),
         effort('b', 400, 300, 4),
       ]);
       const [without] = groupRepeatsInRide([
@@ -201,8 +217,101 @@ describe('activityPanelModel', () => {
         effort('b', 400, 300, 4),
       ]);
 
-      expect(repeatPowerMetric(withNp)).toBe('normalizedPowerW');
-      expect(repeatPowerMetric(without)).toBe('avgPowerW');
+      expect(defaultRepeatMetricKeys(withNp)).toEqual([
+        'normalizedPower',
+        'avgHr',
+        'efficiency',
+      ]);
+      expect(defaultRepeatMetricKeys(without)).toEqual(['avgPower', 'avgHr']);
+    });
+
+    it('should offer only the metrics some repeat recorded', () => {
+      const [group] = groupRepeatsInRide([
+        effort('a', 0, 300, 4, { hrDrop60sBpm: 20 }),
+        effort('b', 400, 300, 4),
+      ]);
+
+      expect(availableRepeatMetrics(group).map((entry) => entry.key)).toEqual([
+        'avgPower',
+        'avgHr',
+        'hrDrop',
+      ]);
+    });
+
+    it('should read a metric first to last with its range, change and tone', () => {
+      const [group] = groupRepeatsInRide([
+        effort('a', 0, 300, 4, { avgHrBpm: 150 }),
+        effort('b', 400, 300, 4, { avgHrBpm: 140 }),
+        effort('c', 800, 300, 4, { avgHrBpm: 162 }),
+      ]);
+
+      expect(repeatMetricRow(group, metric('avgHr'))).toMatchObject({
+        values: [150, 140, 162],
+        first: 150,
+        last: 162,
+        low: 140,
+        high: 162,
+        delta: 12,
+        changePct: 8,
+        tone: 'watch',
+      });
+    });
+
+    it('should tone a fall the other way round, keep watch as watch and leave noise and cadence untoned', () => {
+      const [group] = groupRepeatsInRide([
+        effort('a', 0, 300, 4, {
+          avgPowerW: 300,
+          avgHrBpm: 160,
+          decouplingPct: 5,
+          avgCadenceRpm: 90,
+        }),
+        effort('b', 400, 300, 4, {
+          avgPowerW: 280,
+          avgHrBpm: 150,
+          decouplingPct: 2,
+          avgCadenceRpm: 100,
+        }),
+        effort('c', 800, 300, 4, {
+          avgPowerW: 299,
+          avgHrBpm: 150,
+          decouplingPct: 2,
+          avgCadenceRpm: 100,
+        }),
+      ]);
+
+      expect(repeatMetricRow(group, metric('avgPower')).tone).toBe('muted');
+      expect(repeatMetricRow(group, metric('avgHr')).tone).toBe('watch');
+      expect(repeatMetricRow(group, metric('decoupling')).tone).toBe('good');
+      expect(repeatMetricRow(group, metric('cadence')).tone).toBe('muted');
+    });
+
+    it('should name the first, last and quarter repeats once each', () => {
+      expect(repeatAxisTicks(2)).toEqual([1, 2]);
+      expect(repeatAxisTicks(3)).toEqual([1, 2, 3]);
+      expect(repeatAxisTicks(9)).toEqual([1, 2, 5, 7, 9]);
+      expect(repeatAxisTicks(4)).toEqual([1, 2, 3, 4]);
+      expect(repeatAxisTicks(0)).toEqual([]);
+    });
+  });
+
+  describe('compliance', () => {
+    it('should place a ride indoors or outdoors only when its kind says so', () => {
+      expect(rideEnvironment('bike:indoor')).toBe('indoor');
+      expect(rideEnvironment('bike:virtual')).toBe('indoor');
+      expect(rideEnvironment('bike:road')).toBe('outdoor');
+      expect(rideEnvironment('bike:gravel')).toBe('outdoor');
+      expect(rideEnvironment('bike:track')).toBeNull();
+      expect(rideEnvironment('run')).toBeNull();
+      expect(rideEnvironment(null)).toBeNull();
+    });
+
+    it('should accept only a whole score from 0 to 10', () => {
+      expect(complianceScoreOf(0)).toBe(0);
+      expect(complianceScoreOf(10)).toBe(10);
+      expect(complianceScoreOf(7.5)).toBeNull();
+      expect(complianceScoreOf(11)).toBeNull();
+      expect(complianceScoreOf(-1)).toBeNull();
+      expect(complianceScoreOf(null)).toBeNull();
     });
   });
 

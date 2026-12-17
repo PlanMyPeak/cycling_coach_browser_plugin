@@ -118,8 +118,8 @@ always see which athlete it is answering for. Open a workout on the calendar
 and the panel switches to that activity; close it in TrainingPeaks, or choose
 **Back to athlete**, and the athlete view returns. The activity view is built
 to show the coach feedback, aerobic decoupling, the repeats of the same
-effort within the ride and the comparison with earlier rides of the same
-session, as PlanMyPeak has them. PlanMyPeak cannot yet say which of its
+effort within the ride, the comparison with earlier rides of the same
+session and the compliance assessment, as PlanMyPeak has them. PlanMyPeak cannot yet say which of its
 activities a TrainingPeaks workout is, so until it can the view names the
 TrainingPeaks workout and shows no PlanMyPeak details. The toolbar icon still opens the popup. The cards use
 the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.

@@ -72,6 +72,7 @@ import {
   type PlanMyPeakAuthErrorCode,
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
+import { complianceScoreOf, rideEnvironment } from '@/utils/activityPanelModel';
 import {
   PlanMyPeakAthleteDetailResponseSchema,
   PlanMyPeakAthleteLookupResponseSchema,
@@ -2398,6 +2399,8 @@ export async function fetchPlanMyPeakActivityReview(
   }
 
   const decoupling = derivedMetrics?.metrics?.aerobicDecoupling ?? null;
+  const complianceScore = complianceScoreOf(feedback?.overallCompliance);
+  const complianceSummary = result.data.complianceSummary?.trim() || null;
   return {
     success: true,
     data: {
@@ -2411,7 +2414,15 @@ export async function fetchPlanMyPeakActivityReview(
       durationSeconds: activity.actual?.durationSeconds ?? null,
       isCompleted: activity.isCompleted,
       isAnalyzable: activity.isAnalyzable,
-      feedback: feedback ?? null,
+      feedback: feedback
+        ? {
+            narrative: feedback.narrative,
+            strengths: feedback.strengths,
+            areasForImprovement: feedback.areasForImprovement,
+            actionItems: feedback.actionItems,
+            segmentNotes: feedback.segmentNotes,
+          }
+        : null,
       feedbackStatus: result.data.feedbackStatus,
       coachEditedMarkdown: result.data.coachEditedMarkdown?.trim() || null,
       decoupling:
@@ -2435,6 +2446,15 @@ export async function fetchPlanMyPeakActivityReview(
               },
       suppressEmptyMetrics: result.data.suppressEmptyMetrics,
       hasComparableSessions: result.data.hasComparableSessions,
+      compliance:
+        complianceScore === null && complianceSummary === null
+          ? null
+          : {
+              score: complianceScore,
+              summary: complianceSummary,
+              environment: rideEnvironment(activity.activitySubtype),
+            },
+      analyzedAt: feedback?.generatedAt?.trim() || null,
     },
   };
 }
@@ -2483,6 +2503,11 @@ export async function fetchPlanMyPeakActivityEfforts(
           avgHrBpm: effort.avgHrBpm ?? null,
           efficiency: effort.efficiency ?? null,
           decouplingPct: effort.decouplingPct ?? null,
+          maxHrBpm: effort.maxHrBpm ?? null,
+          pctFtp: effort.pctFtp ?? null,
+          avgCadenceRpm: effort.avgCadenceRpm ?? null,
+          powerCvPct: effort.powerCvPct ?? null,
+          hrDrop60sBpm: effort.hrDrop60sBpm ?? null,
         }))
         .sort((a, b) => a.startSeconds - b.startSeconds),
     },

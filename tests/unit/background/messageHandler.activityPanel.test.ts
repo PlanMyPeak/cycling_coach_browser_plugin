@@ -91,6 +91,7 @@ function reviewBody(overrides: Record<string, unknown> = {}): unknown {
       title: 'Sweet spot 3 x 15',
       workoutDate: '2026-12-10',
       workoutType: 'bike',
+      activitySubtype: 'bike:indoor',
       isCompleted: true,
       isAnalyzable: true,
       actual: { durationSeconds: 5400 },
@@ -103,9 +104,12 @@ function reviewBody(overrides: Record<string, unknown> = {}): unknown {
       areasForImprovement: [],
       actionItems: ['Fuel earlier'],
       segmentNotes: [{ segmentLabel: 'Rep 2', note: 'Faded late' }],
+      overallCompliance: 7,
+      generatedAt: '2026-12-10T09:05:03Z',
     },
     feedbackStatus: 'ready',
     coachEditedMarkdown: null,
+    complianceSummary: 'Held the targets until the last repeat.',
     derivedMetrics: {
       metrics: {
         aerobicDecoupling: {
@@ -234,9 +238,16 @@ describe('activity view messages', () => {
           },
           suppressEmptyMetrics: true,
           hasComparableSessions: true,
+          compliance: {
+            score: 7,
+            summary: 'Held the targets until the last repeat.',
+            environment: 'indoor',
+          },
+          analyzedAt: '2026-12-10T09:05:03Z',
         },
       });
       expect(JSON.stringify(response)).not.toContain('samples');
+      expect(JSON.stringify(response)).not.toContain('generatedBy');
     });
 
     it('should refuse an activity PlanMyPeak says belongs to another athlete', async () => {
@@ -284,10 +295,41 @@ describe('activity view messages', () => {
           feedback: null,
           feedbackStatus: 'none',
           decoupling: { available: true, totalDecayPct: 3.24 },
+          // The summary alone still makes an assessment; the score went with the feedback.
+          compliance: { score: null, environment: 'indoor' },
+          analyzedAt: null,
           // Absent flags fail safe: hide empty metrics, nothing to compare.
           suppressEmptyMetrics: true,
           hasComparableSessions: false,
         },
+      });
+    });
+
+    it('should leave compliance out when neither a score nor a summary was sent, and drop a score out of range', async () => {
+      fetchMock
+        .mockResolvedValueOnce(
+          jsonResponse(
+            200,
+            reviewBody({ complianceSummary: null, feedback: null })
+          )
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(
+            200,
+            reviewBody({
+              complianceSummary: '  ',
+              feedback: { narrative: 'x', overallCompliance: 12 },
+            })
+          )
+        );
+
+      expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
+        success: true,
+        data: { compliance: null },
+      });
+      expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
+        success: true,
+        data: { compliance: null },
       });
     });
 
@@ -409,6 +451,11 @@ describe('activity view messages', () => {
               avgHrBpm: null,
               efficiency: 1.68,
               decouplingPct: 1.2,
+              maxHrBpm: null,
+              pctFtp: null,
+              avgCadenceRpm: null,
+              powerCvPct: null,
+              hrDrop60sBpm: null,
             },
             {
               id: 'e1',
@@ -420,6 +467,11 @@ describe('activity view messages', () => {
               avgHrBpm: 152,
               efficiency: 1.68,
               decouplingPct: 1.2,
+              maxHrBpm: null,
+              pctFtp: null,
+              avgCadenceRpm: null,
+              powerCvPct: null,
+              hrDrop60sBpm: null,
             },
           ],
         },

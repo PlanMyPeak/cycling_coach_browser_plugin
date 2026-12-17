@@ -39,6 +39,7 @@ describe('athletePanelSections', () => {
       aerobicDecoupling: true,
       similarEfforts: true,
       activityComparison: true,
+      compliance: true,
     });
   });
 
@@ -51,6 +52,7 @@ describe('athletePanelSections', () => {
       'aerobicDecoupling',
       'similarEfforts',
       'activityComparison',
+      'compliance',
     ]);
     expect(isActivityViewSection('similarEfforts')).toBe(true);
     expect(isActivityViewSection('fitness')).toBe(false);

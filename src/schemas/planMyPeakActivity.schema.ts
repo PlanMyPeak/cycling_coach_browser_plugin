@@ -66,6 +66,9 @@ const FeedbackSchema = z.object({
   areasForImprovement: textList,
   actionItems: textList,
   segmentNotes: z.array(SegmentNoteSchema).catch([]),
+  /** How closely the ride followed the plan, 0 to 10. Coach sessions only. */
+  overallCompliance: optionalNumber,
+  generatedAt: optionalText,
 });
 
 export const ACTIVITY_FEEDBACK_STATUSES = [
@@ -110,6 +113,7 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
     startTime: optionalText,
     plannedAt: optionalText,
     workoutType: optionalText,
+    activitySubtype: optionalText,
     isCompleted: z.boolean().catch(false),
     isAnalyzable: z.boolean().catch(true),
     actual: z
@@ -122,6 +126,8 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
     .enum(ACTIVITY_FEEDBACK_STATUSES)
     .catch(fallback('feedbackStatus', 'none' as const)),
   coachEditedMarkdown: optionalText,
+  /** PlanMyPeak's explanation of the compliance score. Coach sessions only. */
+  complianceSummary: optionalText,
   derivedMetrics: z
     .object({
       metrics: z
@@ -167,6 +173,18 @@ export type ActivityDecoupling =
     }
   | { available: false; suppressedReason: string };
 
+/** Where PlanMyPeak's analysis took the ride to have happened. */
+export type RideEnvironment = 'indoor' | 'outdoor';
+
+/** PlanMyPeak's coach-only read of how closely the ride followed the plan. */
+export interface ActivityCompliance {
+  /** A whole score from 0 to 10, or null when none was given. */
+  score: number | null;
+  summary: string | null;
+  /** Null when the ride's kind does not say. */
+  environment: RideEnvironment | null;
+}
+
 /** What the panel is given of the review answer. */
 export interface PlanMyPeakActivityReview {
   activityId: string;
@@ -185,6 +203,10 @@ export interface PlanMyPeakActivityReview {
   decoupling: ActivityDecoupling | null;
   suppressEmptyMetrics: boolean;
   hasComparableSessions: boolean;
+  /** Null when PlanMyPeak sent neither a score nor a summary. */
+  compliance: ActivityCompliance | null;
+  /** When the feedback was written, as an ISO time; null when unknown. */
+  analyzedAt: string | null;
 }
 
 // ── Efforts within the ride ─────────────────────────────────────────────────
@@ -200,6 +222,11 @@ const EffortSchema = z.object({
   avgHrBpm: optionalNumber,
   efficiency: optionalNumber,
   decouplingPct: optionalNumber,
+  maxHrBpm: optionalNumber,
+  pctFtp: optionalNumber,
+  avgCadenceRpm: optionalNumber,
+  powerCvPct: optionalNumber,
+  hrDrop60sBpm: optionalNumber,
 });
 
 export const PlanMyPeakActivityEffortsResponseSchema = z.object({
@@ -218,6 +245,14 @@ export interface RideEffort {
   /** Normalised power over average heart rate. */
   efficiency: number | null;
   decouplingPct: number | null;
+  maxHrBpm: number | null;
+  /** Average power as a share of the ride's FTP, in percent. */
+  pctFtp: number | null;
+  avgCadenceRpm: number | null;
+  /** How much power varied within the effort. */
+  powerCvPct: number | null;
+  /** Heart-rate drop in the minute after the effort. */
+  hrDrop60sBpm: number | null;
 }
 
 export interface PlanMyPeakActivityEfforts {

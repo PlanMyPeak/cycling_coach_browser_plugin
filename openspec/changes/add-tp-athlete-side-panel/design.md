@@ -514,8 +514,18 @@ comparison with earlier rides of the same session.
   own), is offered on staging and local only, and replaces only the "which activity"
   answer: the review's athlete check still applies. Distribution builds are compiled
   without it. No such field exists for the athlete.
-- **Four more sections** in the coach's section list, so each can be hidden and a hidden
-  one is not requested.
+- **Drawn as PlanMyPeak draws it.** Similar efforts and compliance use the layout and
+  wording of PlanMyPeak's activity review: similar efforts as one row per metric (range, a
+  line scaled to its own range, first → last, change toned good / watch / bad and untoned
+  inside 2%), with a metric picker, a hover read-out and a table toggle; compliance as a
+  score tile beside a coach-only note, the ride's indoor/outdoor classification and the
+  summary, under the time of the analysis. The panel is usually narrower than 560px, so the
+  efforts rows show in their narrow form (the line under each row, no header row); a wider
+  panel shows the four columns. Coach feedback, aerobic decoupling and progress comparison
+  still have the panel's own layout and are to be brought in line the same way.
+- **Five more sections** in the coach's section list (the fifth, compliance, comes from the
+  review answer and costs no read), so each can be hidden and a hidden one is not
+  requested.
 - **Fragile by nature.** The dialog is recognised by TrainingPeaks' markup. If that
   changes, the panel no longer follows workouts and stays on the athlete view.
 

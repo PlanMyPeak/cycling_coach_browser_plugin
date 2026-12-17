@@ -367,9 +367,11 @@ this, and nothing SHALL be stored.
 ### Requirement: Activity view shows PlanMyPeak's read of the open workout
 
 For an open workout that PlanMyPeak has named an activity for, the activity view SHALL show
-the coach feedback, aerobic decoupling, the repeats of the same effort within the ride and
-the comparison with earlier rides, read-only. It SHALL show activity data only when
-PlanMyPeak says the activity belongs to the resolved athlete.
+the coach feedback, aerobic decoupling, the repeats of the same effort within the ride,
+the comparison with earlier rides and PlanMyPeak's compliance assessment, read-only. It
+SHALL lay out the similar efforts and the compliance assessment as PlanMyPeak's own activity
+review does. It SHALL show activity data only when PlanMyPeak says the activity belongs to
+the resolved athlete.
 
 #### Scenario: No activity is named
 
@@ -380,7 +382,7 @@ PlanMyPeak says the activity belongs to the resolved athlete.
 #### Scenario: Activity of the resolved athlete
 
 - **WHEN** an activity is named and its review says it belongs to the resolved athlete
-- **THEN** the view shows the activity's title and date and the four sections
+- **THEN** the view shows the activity's title and date and the five sections
 
 #### Scenario: Activity of another athlete
 
@@ -407,6 +409,25 @@ PlanMyPeak says the activity belongs to the resolved athlete.
 
 - **WHEN** the coach has hidden "Activity: similar efforts" in Settings
 - **THEN** that card is not drawn and the efforts are not requested
+
+#### Scenario: Repeats drawn as on PlanMyPeak
+
+- **WHEN** the ride has repeats of the same effort
+- **THEN** the card shows one row per chosen metric with its range, a line scaled to its own
+  range, the first and last values and the toned change, starting from normalised power (or
+  average power), average heart rate and efficiency, and the coach can choose other metrics
+  the repeats recorded and show the table of repeats
+
+#### Scenario: Compliance assessment
+
+- **WHEN** the review carries a compliance score or summary
+- **THEN** the view shows the time of the analysis, the score out of 10, a coach-only note,
+  the ride's indoor or outdoor classification when its kind says so, and the summary
+
+#### Scenario: No compliance assessment
+
+- **WHEN** the review carries neither a valid score nor a summary
+- **THEN** no compliance card is drawn
 
 #### Scenario: Coach-edited feedback
 

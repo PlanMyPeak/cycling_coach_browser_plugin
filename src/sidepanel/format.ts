@@ -209,3 +209,36 @@ export function formatDelta(
   const unsigned = text.replace(/^-/, '');
   return amount > 0 ? `+${unsigned}` : amount < 0 ? `−${unsigned}` : unsigned;
 }
+
+/**
+ * When PlanMyPeak wrote its analysis, in the coach's own time zone:
+ * `17/12/2026, 09:05:03`. A time that cannot be read is a dash.
+ */
+export function formatAnalysisTime(iso: string | null | undefined): string {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) {
+    return MISSING;
+  }
+  const two = (value: number): string => String(value).padStart(2, '0');
+  return `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}, ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+}
+
+/** At most `places` decimals, none forced: `1.7` → `1.7`, `1.654` → `1.65`. */
+export function formatUpTo(
+  value: number | null | undefined,
+  places: 1 | 2
+): string {
+  if (isMissing(value)) {
+    return MISSING;
+  }
+  const scale = 10 ** places;
+  const rounded = Math.round(value * scale) / scale;
+  return String(rounded === 0 ? 0 : rounded);
+}
+
+/** A whole percentage with no sign: `-4.6` → `5%`. */
+export function formatUnsignedPercent(
+  value: number | null | undefined
+): string {
+  return isMissing(value) ? MISSING : `${Math.abs(whole(value))}%`;
+}

@@ -1,13 +1,13 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
 import type { AthletePanelSection } from '@/hooks/useAthletePanel';
 import type { ActivityPanelState } from '@/hooks/useActivityPanel';
 import type {
   PlanMyPeakActivityComparison,
-  PlanMyPeakActivityEfforts,
   PlanMyPeakActivityReview,
 } from '@/schemas/planMyPeakActivity.schema';
 import { ActivityIdField } from '@/sidepanel/ActivityIdField';
+import { Card, SectionBody } from '@/sidepanel/activityCardParts';
 import {
   CAPTION_CLASS,
   CARD_CLASS,
@@ -16,16 +16,16 @@ import {
   QUIET_CLASS,
   RETRY_BUTTON_CLASS,
 } from '@/sidepanel/cardStyles';
+import { SimilarEffortsCard } from '@/sidepanel/SimilarEffortsCard';
 import {
+  formatAnalysisTime,
   formatBpm,
   formatDay,
   formatDecoupling,
   formatDelta,
   formatDuration,
-  formatEffortDuration,
   formatEfficiency,
   formatSignedDecoupling,
-  formatSignedPercent,
   formatWatts,
   formatWhole,
 } from '@/sidepanel/format';
@@ -33,20 +33,15 @@ import {
   COMPARISON_VERDICT_LABEL,
   DECOUPLING_DIRECTION_LABEL,
   DECOUPLING_TIER_TEXT,
-  changePct,
   comparisonAnchor,
   comparisonKpis,
   decouplingCellTone,
   decouplingReasonText,
   decouplingTier,
   feedbackEmptyText,
-  groupRepeatsInRide,
   isDecouplingShown,
-  repeatPowerMetric,
-  repeatTakeaway,
   type ComparisonKpi,
   type ComparisonTone,
-  type RepeatGroup,
 } from '@/utils/activityPanelModel';
 import type { AthletePanelSectionVisibility } from '@/utils/athletePanelSections';
 import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
@@ -56,57 +51,6 @@ const TONE_CLASS: Record<ComparisonTone, string> = {
   worse: 'text-[#c2410c]',
   neutral: 'text-[#4b5563]',
 };
-
-function Card({
-  testId,
-  title,
-  aside,
-  children,
-}: {
-  testId: string;
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <section data-testid={testId} className={`mt-3 ${CARD_CLASS}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={MONO_LABEL_CLASS}>{title}</h2>
-        {aside}
-      </div>
-      <div className="mt-2">{children}</div>
-    </section>
-  );
-}
-
-function SectionBody<T>({
-  section,
-  what,
-  children,
-}: {
-  section: AthletePanelSection<T>;
-  what: string;
-  children: (data: T) => ReactNode;
-}): ReactElement {
-  if (section.status === 'loading') {
-    return <p className={QUIET_CLASS}>Loading…</p>;
-  }
-  if (section.status === 'error') {
-    return (
-      <div>
-        <p className={ERROR_CLASS}>{what} could not be loaded.</p>
-        <button
-          type="button"
-          onClick={section.retry}
-          className={RETRY_BUTTON_CLASS}
-        >
-          Try again
-        </button>
-      </div>
-    );
-  }
-  return <>{children(section.data)}</>;
-}
 
 function TextList({
   title,
@@ -269,155 +213,75 @@ function AerobicDecouplingCard({
   );
 }
 
-// ── Similar efforts ─────────────────────────────────────────────────────────
+// ── Compliance assessment ───────────────────────────────────────────────────
 
-function groupLabel(group: RepeatGroup): string {
-  return `${group.efforts.length} × ${formatEffortDuration(group.durationSeconds)} · Zone ${formatWhole(group.zonePosition)}`;
-}
-
-function RepeatGroupView({ group }: { group: RepeatGroup }): ReactElement {
-  const powerKey = repeatPowerMetric(group);
-  const hasEfficiency = group.efforts.some(
-    (effort) => effort.efficiency !== null
-  );
-  const first = group.efforts[0];
-  const last = group.efforts[group.efforts.length - 1];
-  const takeaway = repeatTakeaway(group);
-
-  return (
-    <div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs tabular-nums text-[#1b2540]">
-          <thead className={CAPTION_CLASS}>
-            <tr>
-              <th className="py-1 pr-2 font-medium">Rep</th>
-              <th className="py-1 pr-2 font-medium">Starts at</th>
-              <th className="py-1 pr-2 text-right font-medium">
-                {powerKey === 'normalizedPowerW' ? 'NP' : 'Avg power'}
-              </th>
-              <th className="py-1 pr-2 text-right font-medium">Avg HR</th>
-              {hasEfficiency && (
-                <th className="py-1 text-right font-medium">Efficiency</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {group.efforts.map((effort, index) => (
-              <tr key={effort.id} className="border-t border-[#dfe4ed]">
-                <td className="py-1 pr-2">{index + 1}</td>
-                <td className="py-1 pr-2">
-                  {formatEffortDuration(effort.startSeconds)}
-                </td>
-                <td className="py-1 pr-2 text-right">
-                  {formatWatts(effort[powerKey])}
-                </td>
-                <td className="py-1 pr-2 text-right">
-                  {formatBpm(effort.avgHrBpm)}
-                </td>
-                {hasEfficiency && (
-                  <td className="py-1 text-right">
-                    {formatEfficiency(effort.efficiency)}
-                  </td>
-                )}
-              </tr>
-            ))}
-            <tr className="border-t border-[#c9d0dc] font-medium">
-              <td className="py-1 pr-2" colSpan={2}>
-                Change, rep 1 → {group.efforts.length}
-              </td>
-              <td className="py-1 pr-2 text-right">
-                {formatSignedPercent(
-                  changePct(first[powerKey], last[powerKey])
-                )}
-              </td>
-              <td className="py-1 pr-2 text-right">
-                {formatSignedPercent(changePct(first.avgHrBpm, last.avgHrBpm))}
-              </td>
-              {hasEfficiency && (
-                <td className="py-1 text-right">
-                  {formatSignedPercent(
-                    changePct(first.efficiency, last.efficiency)
-                  )}
-                </td>
-              )}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {takeaway && (
-        <p data-testid="efforts-takeaway" className={`mt-2 ${CAPTION_CLASS}`}>
-          Heart rate went from {formatBpm(takeaway.firstHrBpm)} to{' '}
-          {formatBpm(takeaway.lastHrBpm)} across the repeats at{' '}
-          {formatWatts(takeaway.meanPowerW)} on average
-          {takeaway.efficiencyChangePct !== null &&
-            `, and efficiency changed ${formatSignedPercent(takeaway.efficiencyChangePct)}`}
-          .
-        </p>
-      )}
-    </div>
-  );
-}
-
-function SimilarEffortsCard({
-  section,
+/**
+ * PlanMyPeak's coach-only read of how closely the ride followed the plan,
+ * laid out as on PlanMyPeak's activity review: the score tile on the left,
+ * under the time of the analysis.
+ */
+function ComplianceCard({
+  review,
 }: {
-  section: AthletePanelSection<PlanMyPeakActivityEfforts>;
+  review: PlanMyPeakActivityReview;
 }): ReactElement | null {
-  const [selected, setSelected] = useState(0);
-  const groups =
-    section.status === 'ready'
-      ? groupRepeatsInRide(section.data.efforts)
-      : null;
-
-  // A ride with no repeats has nothing to show here, as on PlanMyPeak.
-  if (groups !== null && groups.length === 0) {
+  const { compliance } = review;
+  if (compliance === null) {
     return null;
   }
-  const group = groups?.[Math.min(selected, groups.length - 1)];
-
   return (
-    <Card testId="card-similar-efforts" title="Similar efforts">
-      <SectionBody section={section} what="The efforts of this ride">
-        {() => (
-          <div>
-            <p className={CAPTION_CLASS}>
-              Repeats of the same effort in this ride: same zone, duration
-              within 10%.
+    <div className="mt-2">
+      <section
+        data-testid="card-compliance"
+        className={`mt-2 ${CARD_CLASS} flex items-start gap-4`}
+      >
+        {compliance.score !== null && (
+          <div
+            data-testid="compliance-score"
+            className="flex shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-white px-4 py-3"
+          >
+            <p>
+              <span className="text-2xl font-bold leading-none text-[#1b2540]">
+                {compliance.score}
+              </span>
+              <span className="text-sm font-semibold text-[#4b5563]">/10</span>
             </p>
-            {groups && groups.length > 1 && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {groups.map((entry, index) => (
-                  <button
-                    key={`${entry.zonePosition}-${entry.durationSeconds}`}
-                    type="button"
-                    aria-pressed={index === selected}
-                    onClick={() => setSelected(index)}
-                    className={`rounded-md border px-2 py-1 text-xs font-medium ${
-                      index === selected
-                        ? 'border-[#1b2540] bg-[#1b2540] text-white'
-                        : 'border-[#d6dbe4] bg-white text-[#1b2540]'
-                    }`}
-                  >
-                    {groupLabel(entry)}
-                  </button>
-                ))}
-              </div>
-            )}
-            {groups && groups.length === 1 && group && (
-              <p className="mt-2 text-xs font-medium text-[#1b2540]">
-                {groupLabel(group)}
-              </p>
-            )}
-            {group && (
-              <div className="mt-2">
-                <RepeatGroupView group={group} />
-              </div>
-            )}
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#4b5563]">
+              Compliance
+            </p>
           </div>
         )}
-      </SectionBody>
-    </Card>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded bg-[#dbe4ff] px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#10108c]">
+              Coach only
+            </span>
+            <h2 className="text-sm font-semibold text-[#1b2540]">
+              Compliance assessment
+            </h2>
+          </div>
+          <p className="mt-1 text-xs text-[#4b5563]">
+            Only visible to you — athletes don&apos;t see this on their report.
+          </p>
+          {compliance.environment !== null && (
+            <p
+              data-testid="compliance-environment"
+              className="mt-2 text-xs text-[#4b5563]"
+            >
+              This ride was classified as:{' '}
+              <span className="font-mono font-bold uppercase tracking-[0.05em] text-[#1b2540]">
+                {compliance.environment}
+              </span>
+            </p>
+          )}
+          {compliance.summary !== null && (
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[#4b5563]">
+              {compliance.summary}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -704,6 +568,15 @@ export function ActivityView({
           {show.activityComparison && (
             <ComparisonCard section={activity.comparison} />
           )}
+          {/* The foot of the review, as on PlanMyPeak: when it was analysed
+              (a dash when unknown), then the coach-only assessment. */}
+          <p
+            data-testid="analyzed-at"
+            className="mt-4 text-center text-xs tabular-nums text-[#4b5563]"
+          >
+            Analyzed: {formatAnalysisTime(activity.review.analyzedAt)}
+          </p>
+          {show.compliance && <ComplianceCard review={activity.review} />}
         </>
       )}
     </section>

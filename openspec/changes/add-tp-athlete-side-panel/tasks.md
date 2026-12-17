@@ -79,7 +79,8 @@
 - [ ] 5b.16 On TrainingPeaks: opening a workout switches the panel to the activity view, closing it returns to the athlete, the dialog's arrows follow to the next workout, reopening the same workout is recognised, and strength, note and metric items either follow or are listed as a known limit
 - [x] 5b.17 Activity view content: coach feedback, aerobic decoupling, similar efforts and progress comparison, from three passive activity reads projected in the background, refused unless the activity is the resolved athlete's; an optional activity in the dev mock; four new sections; model, handler, hook, view, mock, bundle and site-control tests; docs, privacy documents, design and spec
 - [x] 5b.17b Dev-only field on the activity view to type a PlanMyPeak activity id: in memory, staging and local only, same athlete check, absent from distribution bundles; field, hook, panel and bundle tests; docs, design and spec
-- [ ] 5b.18 On staging with the mocked activity: each of the four cards matches the same activity's page in PlanMyPeak; note any block that comes back empty because the answer has a different shape than expected
+- [x] 5b.17c Similar efforts drawn as PlanMyPeak draws it (metric rows, picker, table toggle) and a compliance assessment card from the review answer, with its section; model, handler and view tests; docs, privacy documents, design and spec
+- [ ] 5b.18 On staging with the mocked activity: each of the five cards matches the same activity's page in PlanMyPeak; note any block that comes back empty because the answer has a different shape than expected
 - [ ] 5b.19 Agree with PlanMyPeak a read that names the activity for a TrainingPeaks workout id, and replace the "not available" answer with it
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 

@@ -32,7 +32,8 @@ The athlete side panel stores nothing about an athlete: the athlete's name,
 PlanMyPeak id, time zone, training load, weekly summary, resting heart rate,
 sleep and cycling power figures, and what PlanMyPeak has for an open activity
 (its title and date, the coach feedback, aerobic decoupling, the efforts
-within the ride and the comparison with earlier rides), are held in memory
+within the ride, the comparison with earlier rides and the compliance
+assessment), are held in memory
 while the panel is open and are gone when it closes.
 
 This data is stored in the extension's local browser storage within your Chrome

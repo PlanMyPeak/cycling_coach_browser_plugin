@@ -11,6 +11,7 @@ import type {
   ComparedRide,
   ActivityDecoupling,
   RideEffort,
+  RideEnvironment,
   ActivityFeedbackStatus,
 } from '@/schemas/planMyPeakActivity.schema';
 
@@ -154,13 +155,243 @@ export function groupRepeatsInRide(
   );
 }
 
-/** The power shown for a group: normalised when any repeat has it. */
-export function repeatPowerMetric(
-  group: RepeatGroup
-): 'normalizedPowerW' | 'avgPowerW' {
-  return group.efforts.some((effort) => effort.normalizedPowerW !== null)
-    ? 'normalizedPowerW'
-    : 'avgPowerW';
+/** How a metric's change across the repeats reads. */
+export type RepeatTone = 'good' | 'watch' | 'bad' | 'muted';
+
+export type RepeatMetricKey =
+  | 'avgPower'
+  | 'normalizedPower'
+  | 'avgHr'
+  | 'maxHr'
+  | 'pctFtp'
+  | 'cadence'
+  | 'efficiency'
+  | 'decoupling'
+  | 'powerVariability'
+  | 'hrDrop';
+
+/** How a value of the metric is written: whole, up to two decimals, or up to one. */
+export type RepeatMetricFormat = 'whole' | 'upToTwo' | 'upToOne';
+
+export interface RepeatMetric {
+  key: RepeatMetricKey;
+  label: string;
+  unit: string;
+  field: keyof RideEffort;
+  format: RepeatMetricFormat;
+  /** Watts and beats read as a difference too: `+6 · 2%`. */
+  showsDelta: boolean;
+  /** What a rise from the first repeat to the last means. */
+  rising: 'good' | 'watch' | 'bad' | 'none';
+  /** The colour of the metric's line, as PlanMyPeak draws it. */
+  color: string;
+}
+
+/** Every metric a repeat can be read by, in the order they are offered. */
+export const REPEAT_METRICS: readonly RepeatMetric[] = [
+  {
+    key: 'avgPower',
+    label: 'Avg power',
+    unit: 'W',
+    field: 'avgPowerW',
+    format: 'whole',
+    showsDelta: true,
+    rising: 'good',
+    color: '#38bdf8',
+  },
+  {
+    key: 'normalizedPower',
+    label: 'Normalised power',
+    unit: 'W',
+    field: 'normalizedPowerW',
+    format: 'whole',
+    showsDelta: true,
+    rising: 'good',
+    color: '#ec4899',
+  },
+  {
+    key: 'avgHr',
+    label: 'Avg HR',
+    unit: 'bpm',
+    field: 'avgHrBpm',
+    format: 'whole',
+    showsDelta: true,
+    rising: 'watch',
+    color: '#f59e0b',
+  },
+  {
+    key: 'maxHr',
+    label: 'Max HR',
+    unit: 'bpm',
+    field: 'maxHrBpm',
+    format: 'whole',
+    showsDelta: true,
+    rising: 'watch',
+    color: '#9333ea',
+  },
+  {
+    key: 'pctFtp',
+    label: '%FTP',
+    unit: '%',
+    field: 'pctFtp',
+    format: 'whole',
+    showsDelta: false,
+    rising: 'good',
+    color: '#2563eb',
+  },
+  {
+    key: 'cadence',
+    label: 'Avg cadence',
+    unit: 'rpm',
+    field: 'avgCadenceRpm',
+    format: 'whole',
+    showsDelta: false,
+    rising: 'none',
+    color: '#0891b2',
+  },
+  {
+    key: 'efficiency',
+    label: 'Efficiency',
+    unit: 'W/bpm',
+    field: 'efficiency',
+    format: 'upToTwo',
+    showsDelta: false,
+    rising: 'good',
+    color: '#15803d',
+  },
+  {
+    key: 'decoupling',
+    label: 'Decoupling',
+    unit: '%',
+    field: 'decouplingPct',
+    format: 'upToOne',
+    showsDelta: false,
+    rising: 'bad',
+    color: '#22c55e',
+  },
+  {
+    key: 'powerVariability',
+    label: 'Power variability',
+    unit: 'VI',
+    field: 'powerCvPct',
+    format: 'upToOne',
+    showsDelta: false,
+    rising: 'watch',
+    color: '#a16207',
+  },
+  {
+    key: 'hrDrop',
+    label: 'HR drop',
+    unit: 'bpm',
+    field: 'hrDrop60sBpm',
+    format: 'whole',
+    showsDelta: true,
+    rising: 'good',
+    color: '#dc2626',
+  },
+];
+
+function hasMetric(group: RepeatGroup, metric: RepeatMetric): boolean {
+  return group.efforts.some((effort) => effort[metric.field] !== null);
+}
+
+/** The metrics at least one repeat of the group recorded. */
+export function availableRepeatMetrics(group: RepeatGroup): RepeatMetric[] {
+  return REPEAT_METRICS.filter((metric) => hasMetric(group, metric));
+}
+
+/**
+ * The metrics shown before the coach chooses: normalised power when any
+ * repeat has it (else average power), average heart rate, and efficiency
+ * when any repeat has it.
+ */
+export function defaultRepeatMetricKeys(group: RepeatGroup): RepeatMetricKey[] {
+  const has = (key: RepeatMetricKey): boolean =>
+    hasMetric(
+      group,
+      REPEAT_METRICS.find((metric) => metric.key === key) as RepeatMetric
+    );
+  return [
+    has('normalizedPower') ? 'normalizedPower' : 'avgPower',
+    'avgHr',
+    ...(has('efficiency') ? (['efficiency'] as const) : []),
+  ];
+}
+
+/** The most metrics shown at once. */
+export const REPEAT_METRICS_MAX_SHOWN = 6;
+
+/**
+ * The repeats named along the top of the rows: the first, the last and the
+ * quarter points of the count between them, each once.
+ */
+export function repeatAxisTicks(count: number): number[] {
+  if (count < 1) {
+    return [];
+  }
+  const ticks = [1, count * 0.25, count * 0.5, count * 0.75, count].map(
+    (tick) => Math.max(1, Math.round(tick))
+  );
+  return [...new Set(ticks)];
+}
+
+/** A change smaller than this share of the first repeat is not toned. */
+export const REPEAT_CHANGE_NOISE_PCT = 2;
+
+export interface RepeatMetricRow {
+  metric: RepeatMetric;
+  /** One per repeat, in ride order; null where the repeat has no value. */
+  values: (number | null)[];
+  first: number | null;
+  last: number | null;
+  low: number | null;
+  high: number | null;
+  /** Last minus first. */
+  delta: number | null;
+  changePct: number | null;
+  tone: RepeatTone;
+}
+
+/** One metric across the repeats of a group, first to last. */
+export function repeatMetricRow(
+  group: RepeatGroup,
+  metric: RepeatMetric
+): RepeatMetricRow {
+  const values = group.efforts.map(
+    (effort) => effort[metric.field] as number | null
+  );
+  const recorded = values.filter((value): value is number => value !== null);
+  const first = values[0];
+  const last = values[values.length - 1];
+  const change = changePct(first, last);
+
+  let tone: RepeatTone = 'muted';
+  if (
+    change !== null &&
+    Math.abs(change) >= REPEAT_CHANGE_NOISE_PCT &&
+    metric.rising !== 'none'
+  ) {
+    const rose = change > 0;
+    // A fall turns good into bad and bad into good; "watch" stays "watch".
+    tone =
+      metric.rising === 'watch'
+        ? 'watch'
+        : (metric.rising === 'good') === rose
+          ? 'good'
+          : 'bad';
+  }
+
+  return {
+    metric,
+    values,
+    first,
+    last,
+    low: recorded.length ? Math.min(...recorded) : null,
+    high: recorded.length ? Math.max(...recorded) : null,
+    delta: first !== null && last !== null ? last - first : null,
+    changePct: change,
+    tone,
+  };
 }
 
 /** Change from the first value to the last, as a share of the first. */
@@ -357,4 +588,44 @@ export function feedbackEmptyText(
     return "Feedback needs a recorded power stream and an FTP, so it isn't available for this ride.";
   }
   return 'No feedback has been generated for this activity yet.';
+}
+
+// ── Compliance ──────────────────────────────────────────────────────────────
+
+const INDOOR_RIDE_KINDS = ['bike:indoor', 'bike:virtual'];
+const OUTDOOR_RIDE_KINDS = [
+  'bike:road',
+  'bike:gravel',
+  'bike:mountain',
+  'bike:cyclocross',
+  'bike:e_bike',
+];
+
+/**
+ * Where the analysis took the ride to have happened, from the activity's
+ * kind. Null for a kind ridden either way and for an unknown one: nothing is
+ * said then, as on PlanMyPeak.
+ */
+export function rideEnvironment(
+  kind: string | null | undefined
+): RideEnvironment | null {
+  if (!kind) {
+    return null;
+  }
+  if (INDOOR_RIDE_KINDS.includes(kind)) {
+    return 'indoor';
+  }
+  return OUTDOOR_RIDE_KINDS.includes(kind) ? 'outdoor' : null;
+}
+
+/** A compliance score is a whole number from 0 to 10; anything else is none. */
+export function complianceScoreOf(
+  value: number | null | undefined
+): number | null {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 10
+    ? value
+    : null;
 }

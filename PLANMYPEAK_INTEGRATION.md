@@ -716,10 +716,12 @@ GET {app}/api/backend/activities/{activityId}/comparison
 
 - **Review.** Read first. Used fields: `activity.id`, `activity.athleteId`,
   `activity.title`, `activity.workoutDate` (else `startTime`, `plannedAt`),
-  `activity.workoutType`, `activity.actual.durationSeconds`,
-  `activity.isCompleted`, `activity.isAnalyzable`, `feedback` (`narrative`,
-  `strengths`, `areasForImprovement`, `actionItems`, `segmentNotes`),
-  `feedbackStatus`, `coachEditedMarkdown`,
+  `activity.workoutType`, `activity.activitySubtype`,
+  `activity.actual.durationSeconds`, `activity.isCompleted`,
+  `activity.isAnalyzable`, `feedback` (`narrative`, `strengths`,
+  `areasForImprovement`, `actionItems`, `segmentNotes`, `overallCompliance`,
+  `generatedAt`), `feedbackStatus`, `coachEditedMarkdown`,
+  `complianceSummary`,
   `derivedMetrics.metrics.aerobicDecoupling`, `suppressEmptyMetrics` (absent
   means `true`) and `hasComparableSessions` (absent means `false`). The
   background refuses the answer unless `activity.athleteId` is the athlete
@@ -727,9 +729,16 @@ GET {app}/api/backend/activities/{activityId}/comparison
   the body never reach the panel.
 - **Efforts.** `efforts[]` with `id`, `athleteId`, `startSeconds`,
   `movingSeconds`, `zonePosition`, `avgPowerW`, `normalizedPowerW`,
-  `avgHrBpm`, `efficiency`, `decouplingPct`. An effort of another athlete
-  fails the read. The panel groups repeats itself: same zone, moving time
-  within 10% of the shortest, two or more.
+  `avgHrBpm`, `efficiency`, `decouplingPct`, `maxHrBpm`, `pctFtp`,
+  `avgCadenceRpm`, `powerCvPct`, `hrDrop60sBpm`. An effort of another
+  athlete fails the read. The panel groups repeats itself: same zone, moving
+  time within 10% of the shortest, two or more.
+- **Compliance.** From the review: a whole `feedback.overallCompliance` from
+  0 to 10 (anything else is no score) and `complianceSummary`; the card is
+  drawn when either is present, with the ride classified indoor
+  (`bike:indoor`, `bike:virtual`) or outdoor (`bike:road`, `bike:gravel`,
+  `bike:mountain`, `bike:cyclocross`, `bike:e_bike`) from
+  `activity.activitySubtype`, and nothing said for any other kind.
 - **Comparison.** Sent only when the review said `hasComparableSessions`.
   Used fields: `eligible`, `comparison.sessions` (else top-level `sessions`),
   `comparison.verdict`, `comparison.feedback` (`narrative`, `strengths`,

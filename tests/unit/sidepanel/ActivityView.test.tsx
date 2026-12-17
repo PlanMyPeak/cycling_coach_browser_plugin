@@ -43,6 +43,8 @@ const REVIEW: PlanMyPeakActivityReview = {
   },
   suppressEmptyMetrics: true,
   hasComparableSessions: true,
+  compliance: null,
+  analyzedAt: null,
 };
 
 function effort(
@@ -60,6 +62,11 @@ function effort(
     avgHrBpm: 150,
     efficiency: 1.7,
     decouplingPct: null,
+    maxHrBpm: null,
+    pctFtp: null,
+    avgCadenceRpm: null,
+    powerCvPct: null,
+    hrDrop60sBpm: null,
     ...extra,
   };
 }
@@ -313,7 +320,7 @@ describe('ActivityView', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('should list the repeats with their change from first to last', () => {
+    it('should draw one row per default metric with its range, first and last values and change', () => {
       draw(
         activity({
           efforts: {
@@ -335,13 +342,133 @@ describe('ActivityView', () => {
 
       const card = screen.getByTestId('card-similar-efforts');
       expect(card).toHaveTextContent('3 × 5 min · Zone 4');
-      expect(within(card).getAllByRole('row')).toHaveLength(5);
-      expect(card).toHaveTextContent('250 W');
-      expect(card).toHaveTextContent('+4%');
-      expect(card).toHaveTextContent('+8%');
-      expect(screen.getByTestId('efforts-takeaway')).toHaveTextContent(
-        'Heart rate went from 150 bpm to 162 bpm across the repeats at 250 W on average, and efficiency changed -6%.'
+      expect(card).toHaveTextContent(
+        'Repeats of the same effort in this ride · same zone, duration within 10% · each line scaled to its own range'
       );
+      // Normalised power (the ride has it), average heart rate, efficiency.
+      expect(
+        within(card)
+          .getAllByRole('group')
+          .filter((group) =>
+            group.getAttribute('data-testid')?.startsWith('effort-metric-')
+          )
+          .map((group) => group.getAttribute('aria-label'))
+      ).toEqual(['Normalised power', 'Avg HR', 'Efficiency']);
+
+      expect(
+        screen.getByTestId('effort-metric-normalizedPower-range')
+      ).toHaveTextContent('250-260');
+      expect(
+        screen.getByTestId('effort-metric-normalizedPower-values')
+      ).toHaveTextContent('250 → 260');
+      expect(
+        screen.getByTestId('effort-metric-normalizedPower-change')
+      ).toHaveTextContent('+10 · 4%');
+      expect(
+        screen.getByTestId('effort-metric-normalizedPower-change')
+      ).toHaveAttribute('data-tone', 'good');
+      expect(
+        screen.getByTestId('effort-metric-avgHr-change')
+      ).toHaveTextContent('+12 · 8%');
+      expect(screen.getByTestId('effort-metric-avgHr-change')).toHaveAttribute(
+        'data-tone',
+        'watch'
+      );
+      expect(
+        screen.getByTestId('effort-metric-efficiency-values')
+      ).toHaveTextContent('1.7 → 1.6');
+      expect(
+        screen.getByTestId('effort-metric-efficiency-change')
+      ).toHaveTextContent('-6%');
+      expect(
+        screen.getByTestId('effort-metric-efficiency-change')
+      ).toHaveAttribute('data-tone', 'bad');
+      expect(
+        screen.getByTestId('effort-metric-avgHr-first')
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId('effort-metric-avgHr-last')
+      ).toBeInTheDocument();
+      expect(card).toHaveTextContent('Metrics (3 of 4)');
+      expect(screen.getByTestId('efforts-takeaway')).toHaveTextContent(
+        'Heart rate went from 150 to 162 bpm across the repeats at 250 W on average, and efficiency changed -6%.'
+      );
+    });
+
+    it('should let the coach choose the metrics, keeping at least one', () => {
+      draw(
+        activity({
+          efforts: {
+            status: 'ready',
+            data: {
+              efforts: [
+                effort('a', 600, { avgCadenceRpm: 90 }),
+                effort('b', 1200, { avgCadenceRpm: 92 }),
+              ],
+            },
+          },
+        })
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Metrics (3 of 5)' }));
+      const picker = screen.getByTestId('repeat-metric-picker');
+      fireEvent.click(within(picker).getByLabelText('Avg cadence'));
+      expect(screen.getByTestId('effort-metric-cadence')).toBeInTheDocument();
+      expect(
+        screen.getByTestId('effort-metric-cadence-change')
+      ).toHaveAttribute('data-tone', 'muted');
+
+      fireEvent.click(within(picker).getByLabelText('Normalised power'));
+      fireEvent.click(within(picker).getByLabelText('Avg HR'));
+      fireEvent.click(within(picker).getByLabelText('Efficiency'));
+      expect(within(picker).getByLabelText('Avg cadence')).toBeDisabled();
+      expect(
+        screen.queryByTestId('effort-metric-avgHr')
+      ).not.toBeInTheDocument();
+    });
+
+    it('should read every shown metric of a rep under the rows while it is hovered', () => {
+      draw(
+        activity({
+          efforts: {
+            status: 'ready',
+            data: {
+              efforts: [effort('a', 600), effort('b', 1200, { avgHrBpm: 158 })],
+            },
+          },
+        })
+      );
+
+      const line = screen.getByTestId('effort-metric-avgHr-sparkline');
+      line.getBoundingClientRect = () =>
+        ({ left: 0, width: 100, top: 0, height: 28 }) as DOMRect;
+      fireEvent.pointerMove(line, { clientX: 99 });
+
+      const readout = screen.getByTestId('effort-readout');
+      expect(readout).toHaveTextContent('Rep 2 · starts at 20 min · 5 min');
+      expect(readout).toHaveTextContent('Avg HR158 bpm');
+
+      fireEvent.pointerLeave(line);
+      expect(screen.queryByTestId('effort-readout')).not.toBeInTheDocument();
+    });
+
+    it('should show and hide the table of repeats', () => {
+      draw(
+        activity({
+          efforts: {
+            status: 'ready',
+            data: { efforts: [effort('a', 600), effort('b', 1200)] },
+          },
+        })
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show table' }));
+      const table = screen.getByTestId('repeat-table');
+      expect(within(table).getAllByRole('row')).toHaveLength(3);
+      expect(table).toHaveTextContent('Starts at');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hide table' }));
+      expect(screen.queryByTestId('repeat-table')).not.toBeInTheDocument();
     });
 
     it('should let the coach move between groups of repeats', () => {
@@ -363,13 +490,13 @@ describe('ActivityView', () => {
       );
 
       const card = screen.getByTestId('card-similar-efforts');
-      expect(within(card).getAllByRole('row')).toHaveLength(4);
+      expect(card).toHaveTextContent('Rep 1 → 2');
 
       fireEvent.click(
         within(card).getByRole('button', { name: '3 × 1 min · Zone 6' })
       );
 
-      expect(within(card).getAllByRole('row')).toHaveLength(5);
+      expect(card).toHaveTextContent('Rep 1 → 3');
     });
 
     it('should offer a retry when the efforts could not be loaded', () => {
@@ -455,6 +582,83 @@ describe('ActivityView', () => {
       expect(screen.getByTestId('card-activity-comparison')).toHaveTextContent(
         'No comparison has been generated for this ride yet.'
       );
+    });
+  });
+
+  describe('compliance assessment', () => {
+    it('should show the score, the classification and the summary under the time of the analysis', () => {
+      draw(
+        activity({
+          review: {
+            ...REVIEW,
+            compliance: {
+              score: 7,
+              summary: 'Held the targets until the last repeat.',
+              environment: 'indoor',
+            },
+            analyzedAt: '2026-12-10T09:05:03',
+          },
+        })
+      );
+
+      expect(screen.getByTestId('analyzed-at')).toHaveTextContent(
+        'Analyzed: 10/12/2026, 09:05:03'
+      );
+      const card = screen.getByTestId('card-compliance');
+      expect(screen.getByTestId('compliance-score')).toHaveTextContent('7/10');
+      expect(card).toHaveTextContent('Coach only');
+      expect(card).toHaveTextContent('Compliance assessment');
+      expect(card).toHaveTextContent(
+        "Only visible to you — athletes don't see this on their report."
+      );
+      expect(screen.getByTestId('compliance-environment')).toHaveTextContent(
+        'This ride was classified as: indoor'
+      );
+      expect(card).toHaveTextContent('Held the targets until the last repeat.');
+    });
+
+    it('should leave out what PlanMyPeak did not send', () => {
+      draw(
+        activity({
+          review: {
+            ...REVIEW,
+            compliance: {
+              score: null,
+              summary: 'Summary only.',
+              environment: null,
+            },
+          },
+        })
+      );
+
+      expect(screen.getByTestId('analyzed-at')).toHaveTextContent(
+        'Analyzed: —'
+      );
+      expect(screen.queryByTestId('compliance-score')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('compliance-environment')
+      ).not.toBeInTheDocument();
+    });
+
+    it('should leave the card out when there is no assessment, and still say when the ride was analysed', () => {
+      draw(activity());
+      expect(screen.queryByTestId('card-compliance')).not.toBeInTheDocument();
+      expect(screen.getByTestId('analyzed-at')).toHaveTextContent(
+        'Analyzed: —'
+      );
+    });
+
+    it('should leave the card out when the coach hid it', () => {
+      draw(
+        activity({
+          review: {
+            ...REVIEW,
+            compliance: { score: 7, summary: null, environment: null },
+          },
+        }),
+        ['compliance']
+      );
+      expect(screen.queryByTestId('card-compliance')).not.toBeInTheDocument();
     });
   });
 });
