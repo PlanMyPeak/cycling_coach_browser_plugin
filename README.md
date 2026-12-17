@@ -150,10 +150,6 @@ its **×**; turn it back on in Settings under **PlanMyPeak button on
 TrainingPeaks**. The panel needs Chrome 116 or newer (or a Chromium browser
 with a side panel); elsewhere the button and the popup entry are not shown.
 
-> The athlete and activity lookups this depends on are not served by
-> PlanMyPeak yet, so until they are, every athlete reads "not found". See
-> `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
-
 ## Development
 
 ```bash
