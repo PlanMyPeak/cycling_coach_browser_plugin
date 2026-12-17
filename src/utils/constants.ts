@@ -618,14 +618,21 @@ export const PLANMYPEAK_PERFORMANCE_API_PATH = '/performance/api';
 
 /**
  * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id, relative to the
- * PlanMyPeak API base.
- *
- * NOT FINAL: the endpoint is built after the extension side. This is the only
- * place the path is spelled; a rename on the PlanMyPeak side is a change here
- * and nowhere else.
+ * PlanMyPeak API base. This is the only place the path is spelled; a rename
+ * on the PlanMyPeak side is a change here and nowhere else.
  */
 export const PLANMYPEAK_ATHLETE_LOOKUP_PATH = (tpAthleteId: string): string =>
   `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
+
+/**
+ * Lookup of the PlanMyPeak activity synced from one TrainingPeaks workout of a
+ * resolved athlete, relative to the PlanMyPeak API base. Spelled here only.
+ */
+export const PLANMYPEAK_ACTIVITY_LOOKUP_PATH = (
+  athleteId: string,
+  tpWorkoutId: string
+): string =>
+  `/backend/athletes/${athleteId}/activities/lookup/training-peaks/${tpWorkoutId}`;
 
 /**
  * Whether this build has the dev-only athlete lookup mock at all (see

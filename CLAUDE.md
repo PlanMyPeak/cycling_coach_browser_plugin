@@ -940,8 +940,9 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   and an HTTP status. A lookup 404, a missing session, opening the panel,
   switching athletes and successful reads are not reported. A render crash
   reports the `side-panel` surface only.
-- **The lookup path is not final and lives in one constant**
-  (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`). Do not spell it anywhere else.
+- **Each lookup path lives in one constant**
+  (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`). Do
+  not spell them anywhere else.
 - **The lookup mock is dev-only, and its ids are not in this repository.** It
   exists while the lookup endpoint does not: one fixed pair of a TrainingPeaks
   athlete id and the PlanMyPeak athlete id it stands for. That athlete
@@ -997,10 +998,12 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   Do not match a PlanMyPeak activity by day or title; that needs a lookup
   by id from PlanMyPeak.
 - **An activity is shown only when an answer names it and PlanMyPeak says it
-  is this athlete's.** PlanMyPeak has no lookup from a TrainingPeaks workout
-  yet, so `RESOLVE_PLANMYPEAK_ACTIVITY` answers "not available" everywhere
-  except the dev mock, whose ignored file may name one activity (and
-  optionally the one workout that stands for it). The review read
+  is this athlete's.** `RESOLVE_PLANMYPEAK_ACTIVITY` asks PlanMyPeak's
+  lookup by TrainingPeaks workout id, scoped in its path to the resolved
+  athlete; a 404 is "not available", any other failure is "unavailable".
+  In local-target builds the dev mock answers first, whose ignored file may
+  name one activity (and optionally the one workout that stands for it).
+  A sandbox workout is never looked up against production. The review read
   (`GET /api/backend/activities/{id}/review`) is refused in the background
   unless its `activity.athleteId` equals the resolved athlete, and the efforts
   and comparison reads are sent only after it passed

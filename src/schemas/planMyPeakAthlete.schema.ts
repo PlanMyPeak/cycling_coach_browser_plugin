@@ -22,10 +22,8 @@ export function isPlanMyPeakAthleteId(value: unknown): value is string {
 const AthleteIdSchema = z.string().regex(PLANMYPEAK_ATHLETE_ID_PATTERN);
 
 /**
- * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id.
- *
- * Provisional: the endpoint does not exist yet, so this shape is the one the
- * extension expects, not one it has observed.
+ * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id. A 404 means the
+ * athlete is not linked, not visible to the coach, or ambiguous.
  */
 export const PlanMyPeakAthleteLookupResponseSchema = z.object({
   athleteId: AthleteIdSchema,

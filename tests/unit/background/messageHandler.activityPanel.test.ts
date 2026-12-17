@@ -42,6 +42,7 @@ const planMyPeakTab = {
 
 const RESOLVE: RuntimeMessage = {
   type: 'RESOLVE_PLANMYPEAK_ACTIVITY',
+  athleteId: ATHLETE_ID,
   tpAthleteId: '4100001',
   tpEnvironment: 'production',
   tpWorkoutId: '9000001',
@@ -262,11 +263,68 @@ describe('activity view messages', () => {
   });
 
   describe('RESOLVE_PLANMYPEAK_ACTIVITY', () => {
-    it('should answer "not available" and call nothing: there is no lookup yet', async () => {
+    const LOOKUP_PATH = `/api/backend/athletes/${ATHLETE_ID}/activities/lookup/training-peaks/9000001`;
+
+    it('should name the activity PlanMyPeak looked up for this athlete and workout', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(200, { activityId: ACTIVITY_ID, extra: 'ignored' })
+      );
+
+      expect(await handleMessage(RESOLVE, panelSender)).toEqual({
+        success: true,
+        data: { status: 'resolved', activityId: ACTIVITY_ID, source: 'lookup' },
+      });
+      expect(requestedPaths()).toEqual([LOOKUP_PATH]);
+      expect(fetchMock.mock.calls[0][1]?.method ?? 'GET').toBe('GET');
+      expect(captureTelemetry).not.toHaveBeenCalled();
+    });
+
+    it('should answer "not available" on a 404 and report nothing', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(404, {
+          code: 'not_found',
+          message: 'Activity not found.',
+        })
+      );
+
       expect(await handleMessage(RESOLVE, panelSender)).toEqual({
         success: true,
         data: { status: 'not_available' },
       });
+      expect(captureTelemetry).not.toHaveBeenCalled();
+    });
+
+    it('should fail, not resolve, on a malformed answer', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(200, { activityId: 'not-a-uuid' })
+      );
+
+      expect(await handleMessage(RESOLVE, panelSender)).toMatchObject({
+        success: false,
+      });
+    });
+
+    it('should fail and report the lookup on any other error', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(503, { code: 'unavailable', message: 'x' })
+      );
+
+      expect(await handleMessage(RESOLVE, panelSender)).toMatchObject({
+        success: false,
+      });
+      expect(vi.mocked(captureTelemetry).mock.calls[0][0]).toMatchObject({
+        operation: 'activity_lookup',
+        httpStatus: 503,
+      });
+    });
+
+    it('should not look up a sandbox workout against production PlanMyPeak', async () => {
+      expect(
+        await handleMessage(
+          { ...RESOLVE, tpEnvironment: 'sandbox' } as RuntimeMessage,
+          panelSender
+        )
+      ).toEqual({ success: true, data: { status: 'not_available' } });
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -274,13 +332,16 @@ describe('activity view messages', () => {
       ['a workout id that is not digits', { tpWorkoutId: '9000001/x' }],
       ['an athlete id that is not digits', { tpAthleteId: 'abc' }],
       ['an unknown environment', { tpEnvironment: 'elsewhere' }],
-    ])('should refuse %s', async (_label, patch) => {
+      ['a PlanMyPeak athlete id with a path in it', { athleteId: '../x' }],
+      ['no PlanMyPeak athlete id', { athleteId: undefined }],
+    ])('should refuse %s without calling PlanMyPeak', async (_label, patch) => {
       expect(
         await handleMessage(
           { ...RESOLVE, ...patch } as RuntimeMessage,
           panelSender
         )
       ).toMatchObject({ success: false });
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 

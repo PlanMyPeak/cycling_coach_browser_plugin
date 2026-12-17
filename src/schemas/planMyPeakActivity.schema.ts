@@ -49,13 +49,26 @@ const textList = z.array(z.string()).catch([]);
 // ── Resolution ──────────────────────────────────────────────────────────────
 
 /**
- * Which PlanMyPeak activity a TrainingPeaks workout is. PlanMyPeak has no
- * lookup for this yet, so outside the development mock the answer is always
- * `not_available`.
+ * The lookup of the PlanMyPeak activity synced from a TrainingPeaks workout.
+ * PlanMyPeak answers only for an activity of the athlete named in the path;
+ * any extra field is ignored.
+ */
+export const PlanMyPeakActivityLookupResponseSchema = z.object({
+  activityId: z.string().regex(PLANMYPEAK_ACTIVITY_ID),
+});
+
+/**
+ * Which PlanMyPeak activity a TrainingPeaks workout is: `lookup` when
+ * PlanMyPeak named it, `override` for the development mock or typed id, and
+ * `not_available` when PlanMyPeak has no activity for the workout.
  */
 export type PlanMyPeakActivityResolution =
   | { status: 'not_available' }
-  | { status: 'resolved'; activityId: string; source: 'override' };
+  | {
+      status: 'resolved';
+      activityId: string;
+      source: 'lookup' | 'override';
+    };
 
 // ── Review: the activity, the coach feedback and aerobic decoupling ─────────
 

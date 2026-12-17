@@ -175,7 +175,7 @@ export function ActivityView({
       )}
       {activity.kind === 'not_available' && (
         <p className="mt-3 text-xs text-gray-600">
-          PlanMyPeak details for this activity are not available here yet.
+          PlanMyPeak has no activity synced from this workout.
         </p>
       )}
       {activity.kind === 'unavailable' && (

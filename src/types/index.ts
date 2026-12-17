@@ -628,6 +628,8 @@ export interface GetPlanMyPeakAthleteFatigueResistanceMessage {
  */
 export interface ResolvePlanMyPeakActivityMessage {
   type: 'RESOLVE_PLANMYPEAK_ACTIVITY';
+  /** The resolved PlanMyPeak athlete the workout must belong to. */
+  athleteId: string;
   /** Digits, as TrainingPeaks named them in the tab. */
   tpAthleteId: string;
   tpEnvironment: TrainingPeaksEnvironment;

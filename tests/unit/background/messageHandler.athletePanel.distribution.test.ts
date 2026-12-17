@@ -62,6 +62,7 @@ describe('RESOLVE_PLANMYPEAK_ACTIVITY', () => {
   const ACTIVITY_ID = '00000000-0000-4000-8000-0000000000a1';
   const MESSAGE = {
     type: 'RESOLVE_PLANMYPEAK_ACTIVITY',
+    athleteId: ATHLETE_ID,
     tpAthleteId: '4100001',
     tpEnvironment: 'production',
     tpWorkoutId: '9000001',
@@ -74,7 +75,14 @@ describe('RESOLVE_PLANMYPEAK_ACTIVITY', () => {
     vi.stubEnv('DEV', target === 'local');
     vi.stubEnv('VITE_PLANMYPEAK_TARGET', target);
     const { STORAGE_KEYS } = await import('@/utils/constants');
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const token = `${btoa('{"alg":"HS256"}')}.${btoa(JSON.stringify({ sub: 'c', exp })).replace(/=+$/, '')}.sig`;
     await chrome.storage.local.set({
+      [STORAGE_KEYS.MYPEAK_AUTH_TOKEN]: token,
+      [STORAGE_KEYS.MYPEAK_TOKEN_TIMESTAMP]: Date.now(),
+      // A production build offers production only; a local build keeps staging.
+      [STORAGE_KEYS.MYPEAK_TOKEN_ENVIRONMENT]:
+        target === 'local' ? 'staging' : 'production',
       [STORAGE_KEYS.PLANMYPEAK_ENVIRONMENT]: 'staging',
     });
     vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', {
@@ -82,7 +90,13 @@ describe('RESOLVE_PLANMYPEAK_ACTIVITY', () => {
       planMyPeakAthleteId: ATHLETE_ID,
       planMyPeakActivityId: ACTIVITY_ID,
     });
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn(
+      async () =>
+        new Response('{"code":"not_found"}', {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        })
+    );
     vi.stubGlobal('fetch', fetchMock);
     const { handleMessage } = await import('@/background/messageHandler');
     return { response: await handleMessage(MESSAGE, panelSender), fetchMock };
@@ -98,13 +112,16 @@ describe('RESOLVE_PLANMYPEAK_ACTIVITY', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('should name no activity in a production build, even when one is present', async () => {
+  it('should ask the real lookup in a production build, even when a mock is present', async () => {
     const { response, fetchMock } = await resolveIn('production');
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      `/activities/lookup/training-peaks/9000001`
+    );
     expect(response).toEqual({
       success: true,
       data: { status: 'not_available' },
     });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

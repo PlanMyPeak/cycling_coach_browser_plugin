@@ -85,7 +85,7 @@
 - [x] 5b.17f Activity profile: planned zone bars with the zone legend and cadence bands, temperature, the streams cropped to where power was produced, and detected segments where PlanMyPeak offers them (plot boundaries and table); model, handler and view tests; docs, privacy documents, design and spec
 - [x] 5b.17g Detected-segment PLAN and RIDE lanes above the activity profile with the On plan time / Matched to ride switch, from the planned workout's structure (also the bars of a ride not yet analysed); model, lane model, handler and view tests; docs, design and spec
 - [ ] 5b.18 On staging with the mocked activity: each of the five cards matches the same activity's page in PlanMyPeak; note any block that comes back empty because the answer has a different shape than expected
-- [ ] 5b.19 Agree with PlanMyPeak a read that names the activity for a TrainingPeaks workout id, and replace the "not available" answer with it
+- [x] 5b.19 Agree with PlanMyPeak a read that names the activity for a TrainingPeaks workout id, and replace the "not available" answer with it: `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`, the resolve message carries the resolved athlete, 200 names the activity, 404 is "not available", other failures are "unavailable" and reported as `activity_lookup`, sandbox × production is not looked up, the dev mock answers first in local-target builds; handler, distribution, hook and view tests; docs, privacy documents, design and spec
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 
 ## 6. Integration checks

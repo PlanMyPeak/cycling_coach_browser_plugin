@@ -594,12 +594,11 @@ coach's stored session; the panel never writes. They are served to the
 extension's own pages only and are **not** site-control request types, so a
 PlanMyPeak page cannot call them.
 
-### Athlete lookup (provisional)
+### Athlete lookup
 
-> **Provisional.** This endpoint does not exist yet; it is built after the
-> extension side. The path and the shape below are what the extension expects
-> and may change. The path lives in one constant,
-> `PLANMYPEAK_ATHLETE_LOOKUP_PATH` in `src/utils/constants.ts`.
+> The path lives in one constant, `PLANMYPEAK_ATHLETE_LOOKUP_PATH` in
+> `src/utils/constants.ts`. Until PlanMyPeak serves it on an environment,
+> that environment answers `404` and every athlete reads "not found".
 
 ```
 GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
@@ -611,14 +610,15 @@ GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
 | Answer | Body                                                                  | Meaning for the panel                           |
 | ------ | --------------------------------------------------------------------- | ----------------------------------------------- |
 | `200`  | `{ "athleteId": "<PlanMyPeak athlete id>", "displayName": "<name>" }` | Athlete resolved                                |
-| `404`  | any                                                                   | "Athlete not found in PlanMyPeak"               |
+| `404`  | any (`{ "code": "not_found", ... }`)                                  | "Athlete not found in PlanMyPeak"               |
 | other  | any                                                                   | "PlanMyPeak could not be reached", with a retry |
 
 - `athleteId` must be 1 to 64 letters, digits and hyphens; `displayName` must
   be a string. Extra fields are ignored. A `200` without a valid `athleteId`
   is treated as a failure, never as a match.
 - The answer must be scoped to the signed-in coach: an athlete the coach
-  cannot see answers `404`, the same as an athlete that does not exist.
+  cannot see answers `404`, the same as an athlete that does not exist or
+  one linked ambiguously.
 - The extension never infers an athlete from a failure, a name or a previous
   answer.
 
@@ -702,11 +702,35 @@ never tries another id.
 ### Activity view
 
 While the coach has a workout of the athlete open on the TrainingPeaks
-calendar, the panel shows an activity view. PlanMyPeak has no way yet to say
-which of its activities a TrainingPeaks workout is, so in every released
-build the view names the TrainingPeaks workout and reads nothing. The three
-reads below are used once an activity is named (today: by the development
-mock only).
+calendar, the panel shows an activity view. It first asks PlanMyPeak which of
+the resolved athlete's activities was synced from that workout:
+
+```
+GET {app}/api/backend/athletes/{athleteId}/activities/lookup/training-peaks/{trainingPeaksWorkoutId}
+```
+
+`{athleteId}` is the athlete the lookup above resolved and
+`{trainingPeaksWorkoutId}` the numeric id of the open workout. The path lives
+in one constant, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`.
+
+| Answer | Body                                           | Meaning for the panel                                           |
+| ------ | ---------------------------------------------- | --------------------------------------------------------------- |
+| `200`  | `{ "activityId": "<PlanMyPeak activity id>" }` | The activity is named; the reads below follow                   |
+| `404`  | any                                            | "PlanMyPeak has no activity synced from this workout"           |
+| other  | any                                            | "This activity could not be read from PlanMyPeak", with a retry |
+
+- `activityId` must be a UUID; a `200` without one is a failure, never a
+  match. Extra fields are ignored.
+- PlanMyPeak answers `200` only for an activity synced from exactly that
+  workout and belonging to that athlete. A workout of another athlete, a
+  hidden activity, more than one match, or an athlete the coach cannot see
+  all answer `404`.
+- A sandbox TrainingPeaks workout is never looked up against production
+  PlanMyPeak.
+- The extension never matches an activity by day, title or duration.
+
+The three reads below are used once an activity is named, by this lookup or
+(local-target builds only) by the development mock.
 
 ```
 GET {app}/api/backend/activities/{activityId}/review

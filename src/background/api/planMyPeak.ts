@@ -9,6 +9,7 @@ import {
   getPlanMyPeakAppUrl,
 } from '@/services/planMyPeakConfigService';
 import {
+  PLANMYPEAK_ACTIVITY_LOOKUP_PATH,
   PLANMYPEAK_ATHLETE_LOOKUP_PATH,
   PLANMYPEAK_PERFORMANCE_API_PATH,
 } from '@/utils/constants';
@@ -103,11 +104,13 @@ import {
 import {
   PlanMyPeakActivityComparisonResponseSchema,
   PlanMyPeakActivityEffortsResponseSchema,
+  PlanMyPeakActivityLookupResponseSchema,
   DetectedSegmentSchema,
   PlanMyPeakActivityReviewResponseSchema,
   isPlanMyPeakActivityId,
   type PlanMyPeakActivityComparison,
   type PlanMyPeakActivityEfforts,
+  type PlanMyPeakActivityResolution,
   type PlanMyPeakActivityReview,
   type PlanMyPeakActivityReviewResponse,
 } from '@/schemas/planMyPeakActivity.schema';
@@ -1217,6 +1220,47 @@ export async function lookupPlanMyPeakAthlete(
 
   if (result.error.status === 404) {
     return { success: true, data: { status: 'not_linked' } };
+  }
+
+  return result;
+}
+
+/**
+ * Find the PlanMyPeak activity synced from one TrainingPeaks workout of a
+ * resolved athlete.
+ *
+ * Passive like the athlete lookup. A 404 is the normal "no such activity for
+ * this athlete" answer and is a success (`not_available`); every other
+ * failure, including a malformed body, is returned as a failure. Nothing is
+ * matched by day, title or duration.
+ */
+export async function lookupPlanMyPeakActivity(
+  athleteId: string,
+  tpWorkoutId: string
+): Promise<ApiResponse<PlanMyPeakActivityResolution>> {
+  if (!isPlanMyPeakAthleteId(athleteId) || !/^\d{1,20}$/.test(tpWorkoutId)) {
+    return invalidRequest('Invalid activity lookup');
+  }
+
+  const result = await apiRequest(
+    PLANMYPEAK_ACTIVITY_LOOKUP_PATH(athleteId, tpWorkoutId),
+    PlanMyPeakActivityLookupResponseSchema,
+    'Looking up PlanMyPeak activity'
+  );
+
+  if (result.success) {
+    return {
+      success: true,
+      data: {
+        status: 'resolved',
+        activityId: result.data.activityId,
+        source: 'lookup',
+      },
+    };
+  }
+
+  if (result.error.status === 404) {
+    return { success: true, data: { status: 'not_available' } };
   }
 
   return result;

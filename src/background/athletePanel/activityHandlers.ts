@@ -5,10 +5,10 @@
  * extension pages only, passive credential, nothing stored, health events
  * with no athlete or activity information. Two more belong to activities:
  *
- * - **An activity is resolved only by an answer that names it.** PlanMyPeak
- *   has no lookup from a TrainingPeaks workout yet, so outside the fixed
- *   development mock every workout is "not available". Nothing is matched by
- *   day, title or duration.
+ * - **An activity is resolved only by an answer that names it**: PlanMyPeak's
+ *   lookup by TrainingPeaks workout id, scoped to the resolved athlete, or
+ *   the fixed development mock. A 404 is "not available". Nothing is matched
+ *   by day, title or duration.
  * - **The activity must belong to the resolved athlete.** The review and the
  *   efforts are refused when PlanMyPeak says they are someone else's.
  */
@@ -17,6 +17,7 @@ import {
   fetchPlanMyPeakActivityComparison,
   fetchPlanMyPeakActivityEfforts,
   fetchPlanMyPeakActivityReview,
+  lookupPlanMyPeakActivity,
 } from '@/background/api/planMyPeak';
 import {
   fromTab,
@@ -32,6 +33,7 @@ import {
 } from '@/schemas/planMyPeakActivity.schema';
 import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import { mockActivityLookup } from '@/services/athleteLookupMock';
+import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
 import type { ApiResponse } from '@/types/api.types';
 import {
   ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
@@ -46,6 +48,7 @@ function isDigits(value: unknown): value is string {
 
 export async function handleResolvePlanMyPeakActivity(
   message: {
+    athleteId: unknown;
     tpAthleteId: unknown;
     tpEnvironment: unknown;
     tpWorkoutId: unknown;
@@ -56,8 +59,9 @@ export async function handleResolvePlanMyPeakActivity(
     return refused(EXTENSION_ONLY);
   }
 
-  const { tpAthleteId, tpEnvironment, tpWorkoutId } = message;
+  const { athleteId, tpAthleteId, tpEnvironment, tpWorkoutId } = message;
   if (
+    !isPlanMyPeakAthleteId(athleteId) ||
     !isDigits(tpAthleteId) ||
     !isDigits(tpWorkoutId) ||
     typeof tpEnvironment !== 'string' ||
@@ -85,7 +89,18 @@ export async function handleResolvePlanMyPeakActivity(
     }
   }
 
-  return { success: true, data: { status: 'not_available' } };
+  // Workout ids of the two TrainingPeaks deployments are unrelated: a sandbox
+  // id is never looked up against production PlanMyPeak.
+  if (
+    tpEnvironment === 'sandbox' &&
+    (await getPlanMyPeakEnvironment()) === 'production'
+  ) {
+    return { success: true, data: { status: 'not_available' } };
+  }
+
+  const result = await lookupPlanMyPeakActivity(athleteId, tpWorkoutId);
+  reportReadFailure('activity_lookup', result);
+  return result;
 }
 
 export async function handleGetPlanMyPeakActivityReview(

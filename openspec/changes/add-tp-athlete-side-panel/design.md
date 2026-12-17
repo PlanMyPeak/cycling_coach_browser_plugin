@@ -489,12 +489,17 @@ comparison with earlier rides of the same session.
   feedback and decoupling in one answer), the efforts and the comparison. All passive
   `GET`s like the athlete reads; no polling and no writes (no regenerate, no choosing
   between feedback versions).
-- **No lookup exists from a TrainingPeaks workout to an activity.** A resolve message
-  answers "not available" in every build; only the development mock can name an activity
-  (one, from the same ignored file as the athlete pair, optionally tied to one workout).
-  Listing the athlete's activities and filtering by provider workout id was considered
-  and not built: it is unverified and needs a date the page never gives us. The real
-  lookup is a request to PlanMyPeak and stays open.
+- **PlanMyPeak names the activity for a TrainingPeaks workout id.** The resolve message
+  carries the resolved athlete and asks
+  `GET /backend/athletes/{athleteId}/activities/lookup/training-peaks/{workoutId}`,
+  which answers `{ activityId }` only for an activity synced from exactly that workout
+  and belonging to that athlete, and 404 otherwise (another athlete's workout, a hidden
+  activity, more than one match). A 404 is "not available"; any other failure is
+  "unavailable" with a retry, and is reported as `activity_lookup`. In local-target
+  builds the development mock answers first (one activity, from the same ignored file as
+  the athlete pair, optionally tied to one workout). Listing the athlete's activities and
+  filtering by provider workout id was considered and not built: it needs a date the page
+  never gives us.
 - **The activity must be this athlete's.** The review is refused in the background unless
   its athlete is the resolved one, and the other two reads are sent only after it passed.
   With a mock that maps any workout to one activity this is what keeps a ride from

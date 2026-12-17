@@ -95,6 +95,24 @@ describe('useActivityPanel', () => {
     expect(sent()).toEqual(['RESOLVE_PLANMYPEAK_ACTIVITY']);
   });
 
+  it('should carry the lookup as the source of an activity PlanMyPeak named', async () => {
+    answers.RESOLVE_PLANMYPEAK_ACTIVITY = {
+      success: true,
+      data: { status: 'resolved', activityId: ACTIVITY_ID, source: 'lookup' },
+    };
+
+    const { result } = renderHook(() => useActivityPanel(TARGET, ALL), {
+      wrapper,
+    });
+
+    await waitFor(() =>
+      expect(result.current).toMatchObject({
+        kind: 'activity',
+        source: 'lookup',
+      })
+    );
+  });
+
   it('should read the review for the resolved athlete, then the efforts and the comparison', async () => {
     const { result } = renderHook(() => useActivityPanel(TARGET, ALL), {
       wrapper,
@@ -111,6 +129,7 @@ describe('useActivityPanel', () => {
     );
     expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
       type: 'RESOLVE_PLANMYPEAK_ACTIVITY',
+      athleteId: ATHLETE_ID,
       tpAthleteId: '4100001',
       tpEnvironment: 'production',
       tpWorkoutId: '9000001',

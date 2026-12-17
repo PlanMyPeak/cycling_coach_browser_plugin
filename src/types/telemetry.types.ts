@@ -80,7 +80,8 @@ export type AthletePanelReadOperation =
   | 'fatigue_resistance'
   | 'activity_review'
   | 'activity_efforts'
-  | 'activity_comparison';
+  | 'activity_comparison'
+  | 'activity_lookup';
 
 /**
  * A read behind the athlete side panel failed. Never carries an athlete id,

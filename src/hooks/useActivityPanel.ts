@@ -78,7 +78,8 @@ export type ActivityPanelState =
   | { kind: 'unavailable'; retry: () => void }
   | {
       kind: 'activity';
-      source: 'override';
+      /** `lookup` when PlanMyPeak named the activity; `override` in development. */
+      source: 'lookup' | 'override';
       review: PlanMyPeakActivityReview;
       efforts: AthletePanelSection<PlanMyPeakActivityEfforts>;
       /** Null when PlanMyPeak has no earlier ride to compare this one with. */
@@ -120,6 +121,7 @@ export function useActivityPanel(
       panelRead<ResolvePlanMyPeakActivityMessage, PlanMyPeakActivityResolution>(
         {
           type: 'RESOLVE_PLANMYPEAK_ACTIVITY',
+          athleteId: (target as ActivityPanelTarget).athleteId,
           tpAthleteId: (target as ActivityPanelTarget).tpAthleteId,
           tpEnvironment: (target as ActivityPanelTarget).tpEnvironment,
           tpWorkoutId: (target as ActivityPanelTarget).tpWorkoutId,
@@ -216,7 +218,7 @@ export function useActivityPanel(
 
   return {
     kind: 'activity',
-    source: 'override',
+    source: typed !== null ? 'override' : (resolved?.source ?? 'override'),
     review: reviewed,
     efforts: section(efforts),
     comparison: comparable ? section(comparison) : null,

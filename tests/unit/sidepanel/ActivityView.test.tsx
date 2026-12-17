@@ -152,7 +152,7 @@ describe('ActivityView', () => {
     [{ kind: 'resolving' } as const, 'Loading…'],
     [
       { kind: 'not_available' } as const,
-      'PlanMyPeak details for this activity are not available here yet.',
+      'PlanMyPeak has no activity synced from this workout.',
     ],
   ])('should show no data while the state is $kind', (state, text) => {
     draw(state);

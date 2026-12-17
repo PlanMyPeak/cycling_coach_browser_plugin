@@ -373,9 +373,30 @@ assessment, read-only. It
 SHALL lay out each of them as PlanMyPeak's own activity review does, without its actions. It SHALL show activity data only when PlanMyPeak says the activity belongs to
 the resolved athlete.
 
+#### Scenario: Activity named by PlanMyPeak's lookup
+
+- **WHEN** PlanMyPeak's lookup by TrainingPeaks workout id, asked for the resolved athlete,
+  answers with an activity id
+- **THEN** that activity's review is read, and the activity is shown only if the review
+  says it belongs to the resolved athlete
+
+#### Scenario: Activity lookup fails
+
+- **WHEN** the activity lookup fails with anything other than "not found", or answers
+  without a valid activity id
+- **THEN** the view says the activity could not be read, offers a retry, and no activity
+  read is sent
+
+#### Scenario: Sandbox workout against production PlanMyPeak
+
+- **WHEN** the open workout is on TrainingPeaks' sandbox and production PlanMyPeak is
+  selected
+- **THEN** no activity lookup is sent and no activity is named
+
 #### Scenario: No activity is named
 
-- **WHEN** nothing names a PlanMyPeak activity for the open workout
+- **WHEN** nothing names a PlanMyPeak activity for the open workout, including a lookup
+  that answers "not found"
 - **THEN** the view names the TrainingPeaks workout and shows no PlanMyPeak data, and no
   activity read is sent
 
