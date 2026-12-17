@@ -8,6 +8,7 @@ import type {
   PlanMyPeakActivityReview,
 } from '@/schemas/planMyPeakActivity.schema';
 import { ActivityView } from '@/sidepanel/ActivityView';
+import type { ActivityProfile } from '@/utils/activityProfileModel';
 import {
   athletePanelSectionVisibility,
   type AthletePanelSectionKey,
@@ -202,18 +203,61 @@ describe('ActivityView', () => {
   });
 
   describe('activity profile', () => {
-    const PROFILE = {
+    const PROFILE: ActivityProfile = {
       bucketSeconds: 5,
+      startSeconds: 10,
       durationSeconds: 20,
       power: [200, 300, null, 250],
       heartRate: [120, 130, 140, 150],
       cadence: [85, 90, 92, 88],
       elevation: null,
+      temperature: [20.1, 20.4, 20.6, 20.8],
       ftpWatts: 250,
+      plannedSteps: [
+        {
+          durationSeconds: 10,
+          ceilingWatts: 150,
+          zone: 1,
+          cadenceLow: null,
+          cadenceHigh: null,
+        },
+        {
+          durationSeconds: 10,
+          ceilingWatts: 280,
+          zone: 4,
+          cadenceLow: 85,
+          cadenceHigh: 95,
+        },
+      ],
+      zoneLegend: [
+        { zone: 1, name: 'Recovery' },
+        { zone: 4, name: null },
+      ],
+      detectedSegments: [
+        {
+          id: 1,
+          type: 'work',
+          startSeconds: 20,
+          endSeconds: 30,
+          plannedStepIds: [2],
+          confidence: 'high',
+        },
+        {
+          id: 2,
+          type: 'interruption',
+          startSeconds: 25,
+          endSeconds: 28,
+          plannedStepIds: [],
+          confidence: 'low',
+        },
+      ],
+      detectedSegmentsPlanned: true,
     };
+    const withProfile = (profile: ActivityProfile): ActivityPanelState =>
+      activity({ review: { ...REVIEW, profile } });
 
-    it('should draw power, heart rate and the FTP under the coach feedback', () => {
-      draw(activity({ review: { ...REVIEW, profile: PROFILE } }));
+    it('should draw the plan, power, heart rate and the FTP under the coach feedback', () => {
+      draw(withProfile(PROFILE));
 
       const card = screen.getByTestId('card-activity-profile');
       expect(card).toHaveTextContent('Activity Profile');
@@ -222,74 +266,177 @@ describe('ActivityView', () => {
           .getByTestId('card-coach-feedback')
           .compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
+      expect(within(card).getByRole('img')).toHaveAccessibleName(
+        'Activity profile chart with planned zone bars and toggleable power and heart-rate streams'
+      );
+      const bars = within(card).getAllByTestId('profile-planned-bar');
+      expect(bars.map((bar) => bar.getAttribute('fill'))).toEqual([
+        '#a3b1bd',
+        '#f7b032',
+      ]);
+      expect(card).toHaveTextContent('Planned');
+      expect(within(card).getByTestId('profile-zone-legend')).toHaveTextContent(
+        'Planned zonesRecoveryZ4'
+      );
       expect(
         within(card).getByTestId('profile-line-power')
       ).toBeInTheDocument();
       expect(
         within(card).getByTestId('profile-line-heartRate')
       ).toBeInTheDocument();
+      // Cadence starts on, with its planned band; temperature starts off.
+      expect(
+        within(card).getByTestId('profile-line-cadence')
+      ).toBeInTheDocument();
+      expect(within(card).getAllByTestId('profile-cadence-band')).toHaveLength(
+        1
+      );
+      expect(
+        within(card).queryByTestId('profile-line-temperature')
+      ).not.toBeInTheDocument();
       expect(within(card).getByTestId('profile-ftp-label')).toHaveTextContent(
         'FTP 250 W'
       );
-      // A gap in the recording breaks the power line in two.
+      // A gap in the recording breaks the power line; a lone point is not drawn.
       expect(
         within(card)
           .getByTestId('profile-line-power')
           .querySelectorAll('polyline')
       ).toHaveLength(1);
-      expect(
-        within(card).queryByTestId('profile-line-cadence')
-      ).not.toBeInTheDocument();
       // Only the channels the ride recorded get a toggle.
       expect(
         within(card).queryByRole('button', { name: 'Elevation' })
       ).not.toBeInTheDocument();
     });
 
-    it('should switch a stream on and off from the legend', () => {
-      draw(activity({ review: { ...REVIEW, profile: PROFILE } }));
+    it('should draw no bars or zone legend without a plan', () => {
+      draw(withProfile({ ...PROFILE, plannedSteps: [] }));
       const card = screen.getByTestId('card-activity-profile');
 
-      const cadence = within(card).getByRole('button', { name: 'Cadence' });
-      expect(cadence).toHaveAttribute('aria-pressed', 'false');
-      fireEvent.click(cadence);
-      expect(cadence).toHaveAttribute('aria-pressed', 'true');
       expect(
-        within(card).getByTestId('profile-line-cadence')
+        within(card).queryByTestId('profile-planned-bar')
+      ).not.toBeInTheDocument();
+      expect(
+        within(card).queryByTestId('profile-zone-legend')
+      ).not.toBeInTheDocument();
+      expect(within(card).getByRole('img')).toHaveAccessibleName(
+        'Activity profile chart with toggleable power and heart-rate streams'
+      );
+    });
+
+    it('should switch a stream on and off from the legend', () => {
+      draw(withProfile(PROFILE));
+      const card = screen.getByTestId('card-activity-profile');
+
+      const temperature = within(card).getByRole('button', {
+        name: 'Temperature',
+      });
+      expect(temperature).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.click(temperature);
+      expect(temperature).toHaveAttribute('aria-pressed', 'true');
+      expect(
+        within(card).getByTestId('profile-line-temperature')
       ).toBeInTheDocument();
+
+      fireEvent.click(within(card).getByRole('button', { name: 'Cadence' }));
+      expect(
+        within(card).queryByTestId('profile-cadence-band')
+      ).not.toBeInTheDocument();
 
       fireEvent.click(within(card).getByRole('button', { name: 'Power' }));
       expect(
         within(card).queryByTestId('profile-line-power')
       ).not.toBeInTheDocument();
-      expect(
-        within(card).queryByTestId('profile-ftp-line')
-      ).not.toBeInTheDocument();
+      // The plan still needs the watts axis and its FTP.
+      expect(within(card).getByTestId('profile-ftp-line')).toBeInTheDocument();
     });
 
     it('should read out the values under the pointer and change the smoothing', () => {
-      draw(activity({ review: { ...REVIEW, profile: PROFILE } }));
+      draw(withProfile(PROFILE));
       const card = screen.getByTestId('card-activity-profile');
       const chart = within(card).getByRole('img');
       vi.spyOn(chart, 'getBoundingClientRect').mockReturnValue({
         left: 0,
         width: 300,
       } as DOMRect);
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Temperature' })
+      );
 
       const slider = within(card).getByLabelText('Smoothing window in seconds');
       expect(card).toHaveTextContent('30 seconds');
       fireEvent.change(slider, { target: { value: '0' } });
       expect(card).toHaveTextContent('Off');
 
-      fireEvent.pointerMove(chart, { clientX: 100 });
+      // 20 s span over 300 px: 75 px is 5 s, the second bucket.
+      fireEvent.pointerMove(chart, { clientX: 75 });
       const readout = within(card).getByTestId('profile-readout');
       expect(readout).toHaveTextContent('0:05');
       expect(readout).toHaveTextContent('Power300 W');
       expect(readout).toHaveTextContent('HR130 bpm');
+      expect(readout).toHaveTextContent('Temp20.4 °C');
 
       fireEvent.pointerLeave(chart);
       expect(
         within(card).queryByTestId('profile-readout')
+      ).not.toBeInTheDocument();
+    });
+
+    it('should show the detected segments on request, on the plot and as a table', () => {
+      draw(withProfile(PROFILE));
+      const card = screen.getByTestId('card-activity-profile');
+      expect(
+        within(card).queryByTestId('detected-segments')
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Detected segments' })
+      );
+
+      expect(
+        within(card).getByTestId('detected-segment-1')
+      ).toBeInTheDocument();
+      expect(
+        within(card).getByTestId('detected-segment-2').querySelector('rect')
+      ).not.toBeNull();
+      const details = within(card).getByTestId('detected-segments');
+      expect(details).toHaveTextContent('1 segment · 1 stop');
+      expect(details).toHaveTextContent('matched to the planned workout');
+      expect(within(details).getByTestId('detected-row-1')).toHaveTextContent(
+        '20:200:10250 Whigh'
+      );
+      expect(within(details).getByTestId('detected-row-2')).toHaveTextContent(
+        'Stop0:250:03—low'
+      );
+    });
+
+    it('should name ride-only detections by kind', () => {
+      draw(
+        withProfile({
+          ...PROFILE,
+          detectedSegmentsPlanned: false,
+          detectedSegments: [
+            { ...PROFILE.detectedSegments![0], plannedStepIds: [] },
+          ],
+        })
+      );
+      const card = screen.getByTestId('card-activity-profile');
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'Detected segments' })
+      );
+
+      const details = within(card).getByTestId('detected-segments');
+      expect(details).toHaveTextContent('clear blocks in this ride');
+      expect(within(details).getByTestId('detected-row-1')).toHaveTextContent(
+        'Work0:200:10250 W'
+      );
+    });
+
+    it('should not offer detected segments PlanMyPeak does not offer', () => {
+      draw(withProfile({ ...PROFILE, detectedSegments: null }));
+
+      expect(
+        screen.queryByRole('button', { name: 'Detected segments' })
       ).not.toBeInTheDocument();
     });
 
@@ -299,9 +446,7 @@ describe('ActivityView', () => {
         screen.queryByTestId('card-activity-profile')
       ).not.toBeInTheDocument();
 
-      draw(activity({ review: { ...REVIEW, profile: PROFILE } }), [
-        'activityProfile',
-      ]);
+      draw(withProfile(PROFILE), ['activityProfile']);
       expect(
         screen.queryByTestId('card-activity-profile')
       ).not.toBeInTheDocument();

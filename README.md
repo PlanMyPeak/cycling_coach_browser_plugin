@@ -118,7 +118,8 @@ always see which athlete it is answering for. Open a workout on the calendar
 and the panel switches to that activity; close it in TrainingPeaks, or choose
 **Back to athlete**, and the athlete view returns. The activity view is built
 to show the coach feedback, the activity profile chart (power, heart rate,
-cadence and elevation over time), aerobic decoupling, the repeats of the same
+cadence, elevation and temperature over time, over the planned workout's
+zone bars, with the detected segments on request), aerobic decoupling, the repeats of the same
 effort within the ride, the comparison with earlier rides of the same
 session and the compliance assessment, as PlanMyPeak has them. PlanMyPeak cannot yet say which of its
 activities a TrainingPeaks workout is, so until it can the view names the

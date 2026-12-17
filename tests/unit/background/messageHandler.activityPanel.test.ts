@@ -104,12 +104,25 @@ function reviewBody(overrides: Record<string, unknown> = {}): unknown {
           },
           {
             offsetMilliseconds: 5000,
-            values: { power_watts: 210, heart_rate_bpm: 124, speed_mps: 9 },
+            values: {
+              power_watts: 210,
+              heart_rate_bpm: 124,
+              speed_mps: 9,
+              temperature_celsius: 18.5,
+            },
           },
         ],
         zoneDefinitions: [
           { kind: 'heart_rate', unit: 'bpm', threshold: 170 },
-          { kind: 'power', unit: 'watts', threshold: 249.6 },
+          {
+            kind: 'power',
+            unit: 'watts',
+            threshold: 249.6,
+            zones: [
+              { label: 'Endurance', minimum: 0, maximum: 199 },
+              { label: 'Threshold', minimum: 200, maximum: null },
+            ],
+          },
         ],
       },
     },
@@ -121,9 +134,40 @@ function reviewBody(overrides: Record<string, unknown> = {}): unknown {
       actionItems: ['Fuel earlier'],
       segmentNotes: [{ segmentLabel: 'Rep 2', note: 'Faded late' }],
       overallCompliance: 7,
+      detectedSegments: [
+        {
+          detectedSegmentId: 1,
+          segmentType: 'work',
+          startSeconds: 0,
+          endSeconds: 5,
+          plannedSegmentIds: [1],
+          matchConfidence: 'high',
+        },
+        { detectedSegmentId: 'two', segmentType: 'work' },
+      ],
       generatedAt: '2026-12-10T09:05:03Z',
     },
     feedbackStatus: 'ready',
+    analysisKind: 'compliance',
+    pythonAnalysis: {
+      analysis: {
+        segments: [
+          {
+            segment_index: 0,
+            planned_duration_sec: 600,
+            planned_power_low: 210,
+            planned_power_high: 230,
+            planned_zone: 4,
+            planned_cadence_low: 85,
+            planned_cadence_high: 95,
+            actual_avg_power: 221,
+          },
+        ],
+      },
+      context: { athlete_ftp: 245 },
+      power_stream: [200, 210],
+    },
+    athleteFtpWatts: 260,
     coachEditedMarkdown: null,
     complianceSummary: 'Held the targets until the last repeat.',
     derivedMetrics: {
@@ -262,18 +306,47 @@ describe('activity view messages', () => {
           analyzedAt: '2026-12-10T09:05:03Z',
           profile: {
             bucketSeconds: 5,
+            startSeconds: 0,
             durationSeconds: 10,
             power: [200, 210],
             heartRate: [120, 124],
             cadence: null,
             elevation: null,
-            ftpWatts: 250,
+            temperature: [null, 18.5],
+            // The FTP the analysis scored the ride against.
+            ftpWatts: 245,
+            plannedSteps: [
+              {
+                durationSeconds: 600,
+                ceilingWatts: 230,
+                zone: 2,
+                cadenceLow: 85,
+                cadenceHigh: 95,
+              },
+            ],
+            zoneLegend: [
+              { zone: 1, name: 'Endurance' },
+              { zone: 2, name: 'Threshold' },
+            ],
+            detectedSegments: [
+              {
+                id: 1,
+                type: 'work',
+                startSeconds: 0,
+                endSeconds: 5,
+                plannedStepIds: [1],
+                confidence: 'high',
+              },
+            ],
+            detectedSegmentsPlanned: true,
           },
         },
       });
       expect(JSON.stringify(response)).not.toContain('samples');
       expect(JSON.stringify(response)).not.toContain('offsetMilliseconds');
       expect(JSON.stringify(response)).not.toContain('speed');
+      expect(JSON.stringify(response)).not.toContain('actual_avg_power');
+      expect(JSON.stringify(response)).not.toContain('power_stream');
       expect(JSON.stringify(response)).not.toContain('generatedBy');
     });
 
@@ -305,6 +378,28 @@ describe('activity view messages', () => {
           data: { profile: null, title: 'Sweet spot 3 x 15' },
         });
       }
+    });
+
+    it('should take the FTP from the ride, then the athlete, and the athlete’s zones, without an analysis', async () => {
+      const own = reviewBody({ pythonAnalysis: null }) as {
+        activity: { details: { zoneDefinitions: unknown[] } };
+      };
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, own));
+      const bare = reviewBody({
+        pythonAnalysis: null,
+        athletePowerZones: [{ label: null, minimum: 0, maximum: null }],
+      }) as { activity: { details: { zoneDefinitions: unknown[] } } };
+      bare.activity.details.zoneDefinitions = [];
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, bare));
+
+      expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
+        data: { profile: { ftpWatts: 250, plannedSteps: [] } },
+      });
+      expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
+        data: {
+          profile: { ftpWatts: 260, zoneLegend: [{ zone: 1, name: null }] },
+        },
+      });
     });
 
     it('should refuse an answer for a different activity', async () => {

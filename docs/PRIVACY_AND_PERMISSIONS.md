@@ -139,7 +139,8 @@ on top of `chrome.storage.local`.
 athlete's name, PlanMyPeak id, time zone, training load, weekly summary,
 resting heart rate, sleep and cycling power figures, and what PlanMyPeak has
 for an open activity (title and date, coach feedback, the ride's power,
-heart rate, cadence and elevation over time, aerobic decoupling, efforts
+heart rate, cadence, elevation and temperature over time, the planned
+workout's steps, detected segments, aerobic decoupling, efforts
 within the ride, comparison with earlier rides, compliance
 assessment), are read from
 PlanMyPeak with the coach's own session, held in memory while the panel is

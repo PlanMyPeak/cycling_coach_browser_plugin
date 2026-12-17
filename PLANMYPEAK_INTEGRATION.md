@@ -723,16 +723,29 @@ GET {app}/api/backend/activities/{activityId}/comparison
   `generatedAt`), `feedbackStatus`, `coachEditedMarkdown`,
   `complianceSummary`, `activity.details` (`availability`,
   `samples[].offsetMilliseconds`, `samples[].values` `power_watts`,
-  `heart_rate_bpm`, `cadence`, `elevation_meters`, and `zoneDefinitions`
-  `kind`, `unit`, `threshold` for the FTP),
+  `heart_rate_bpm`, `cadence`, `elevation_meters`, `temperature_celsius`,
+  and `zoneDefinitions` `kind`, `unit`, `threshold`, `zones[]`
+  (`label`, `minimum`) for the FTP and the zone colours),
+  `pythonAnalysis.analysis.segments[]` (`planned_duration_sec`,
+  `planned_power_low`, `planned_power_high`, `planned_zone`,
+  `planned_cadence_low`, `planned_cadence_high`) and
+  `pythonAnalysis.context.athlete_ftp` for the planned zone bars,
+  `athleteFtpWatts` and `athletePowerZones` (`label`, `minimum`) as their
+  fallbacks without an analysis, `analysisKind`,
+  `feedback.detectedSegments[]` (`detectedSegmentId`, `segmentType`,
+  `startSeconds`, `endSeconds`, `plannedSegmentIds`, `matchConfidence`),
   `derivedMetrics.metrics.aerobicDecoupling`, `suppressEmptyMetrics` (absent
   means `true`) and `hasComparableSessions` (absent means `false`). The
   background refuses the answer unless `activity.athleteId` is the athlete
   the panel resolved, and passes on only these fields. The sample streams
   in the body never reach the panel as recorded: when `availability` is
   `available` the background averages them into time buckets (5 s, widened
-  so there are at most 2000) for the activity profile chart, and drops every
-  other channel.
+  so there are at most 2000) for the activity profile chart, cropped to
+  where power was produced, and drops every other channel. Of the analysis
+  only the planned steps' durations, targets and zones and its FTP are
+  passed on. Detected segments are passed on only where PlanMyPeak offers
+  them: on a performance report whenever there are any, on a compliance
+  report once `overallCompliance` reaches 6.
 - **Efforts.** `efforts[]` with `id`, `athleteId`, `startSeconds`,
   `movingSeconds`, `zonePosition`, `avgPowerW`, `normalizedPowerW`,
   `avgHrBpm`, `efficiency`, `decouplingPct`, `maxHrBpm`, `pctFtp`,

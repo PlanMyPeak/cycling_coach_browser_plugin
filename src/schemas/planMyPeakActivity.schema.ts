@@ -15,7 +15,10 @@
 
 import { z } from 'zod';
 
-import type { ActivityProfile } from '@/utils/activityProfileModel';
+import {
+  DETECTED_SEGMENT_TYPES,
+  type ActivityProfile,
+} from '@/utils/activityProfileModel';
 import { logger } from '@/utils/logger';
 
 const PLANMYPEAK_ACTIVITY_ID =
@@ -70,6 +73,35 @@ const FeedbackSchema = z.object({
   /** How closely the ride followed the plan, 0 to 10. Coach sessions only. */
   overallCompliance: optionalNumber,
   generatedAt: optionalText,
+  // Read item by item in the background (`DetectedSegmentSchema`), so one odd
+  // entry is dropped rather than costing the feedback card.
+  detectedSegments: z.array(z.unknown()).nullish().catch(null),
+});
+
+/** One segment PlanMyPeak detected in the ride. */
+export const DetectedSegmentSchema = z.object({
+  detectedSegmentId: z.number().int().min(1),
+  segmentType: z.enum(DETECTED_SEGMENT_TYPES),
+  startSeconds: finite.min(0),
+  endSeconds: finite.min(0),
+  plannedSegmentIds: z.array(z.number().int().min(1)).catch([]),
+  matchConfidence: z.enum(['high', 'medium', 'low']).catch('low'),
+});
+
+const PowerZoneSchema = z.object({
+  label: optionalText,
+  minimum: optionalNumber,
+});
+const powerZoneList = z.array(PowerZoneSchema).nullish().catch(null);
+
+/** One planned step as PlanMyPeak's compliance analysis lists it. */
+const PlannedStepSchema = z.object({
+  planned_duration_sec: finite,
+  planned_power_low: optionalNumber,
+  planned_power_high: optionalNumber,
+  planned_zone: z.number().int().catch(1),
+  planned_cadence_low: optionalNumber,
+  planned_cadence_high: optionalNumber,
 });
 
 export const ACTIVITY_FEEDBACK_STATUSES = [
@@ -133,6 +165,7 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
               kind: z.string().catch(''),
               unit: z.string().catch(''),
               threshold: optionalNumber,
+              zones: powerZoneList,
             })
           )
           .catch([]),
@@ -141,6 +174,23 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
       .catch(fallback('activity.details', null)),
   }),
   feedback: FeedbackSchema.nullish().catch(fallback('feedback', null)),
+  // The compliance analysis: only the planned steps and the FTP it used are
+  // read, for the chart's zone bars.
+  pythonAnalysis: z
+    .object({
+      analysis: z
+        .object({
+          segments: z.array(PlannedStepSchema).catch([]),
+        })
+        .nullish()
+        .catch(null),
+      context: z.object({ athlete_ftp: optionalNumber }).nullish().catch(null),
+    })
+    .nullish()
+    .catch(fallback('pythonAnalysis', null)),
+  analysisKind: z.enum(['compliance', 'performance']).nullish().catch(null),
+  athleteFtpWatts: optionalNumber,
+  athletePowerZones: powerZoneList,
   feedbackStatus: z
     .enum(ACTIVITY_FEEDBACK_STATUSES)
     .catch(fallback('feedbackStatus', 'none' as const)),

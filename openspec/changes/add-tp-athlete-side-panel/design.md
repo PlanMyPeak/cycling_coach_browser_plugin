@@ -531,13 +531,25 @@ comparison with earlier rides of the same session.
     with "What improved" and "Next time", then the session detail table;
   - compliance: a score tile beside a coach-only note, the ride's indoor/outdoor
     classification and the summary, under the time of the analysis;
-  - activity profile, under the coach feedback: power, heart rate, cadence and elevation
-    over time with legend toggles (power and heart rate on at first), the FTP as a dashed
-    line, watts and bpm axes, a hover read-out and the smoothing slider (off to 60 s, 30 s
-    at first). The review body carries the ride's samples; the background averages them
-    into 5-second buckets (wider for long rides, at most 2000) and sends only those four
-    channels and the FTP, so the panel never receives the recording. Not drawn yet: the
-    planned zone bars, detected segments, temperature and selection statistics.
+  - activity profile, under the coach feedback: the planned workout as zone bars (each
+    step as long as planned and as high as its top target, coloured by the ride's zone
+    holding the middle of its target, with a "Planned zones" legend), power, heart rate,
+    cadence (with its planned band), elevation (a filled silhouette) and temperature over
+    time with legend toggles (power, heart rate and cadence on at first), the FTP as a
+    dashed line, watts and bpm axes, a hover read-out and the smoothing slider (off to 60 s,
+    30 s at first). The streams are cropped to where power was produced and start at the
+    plan's start. Detected segments, where PlanMyPeak offers them (a performance report with
+    any, a compliance report scoring 6 or more), are a toggle: dashed boundaries and hatched
+    stops on the plot, and a table of step (or kind, for a ride-only report), start,
+    duration, average power and confidence under it. The review body carries the ride's
+    samples and the full analysis; the background averages the samples into 5-second
+    buckets (wider for long rides, at most 2000) and sends only the five channels, the
+    planned steps' durations, targets and zones, the FTP, the zone names and the detected
+    segments, so the panel never receives the recording. The planned bars come from the
+    analysis only, so a ride not yet scored against its plan shows none. Not drawn: the
+    detected-segment lanes and plan/ride timing switch (PlanMyPeak leaves them out of its
+    own narrow layout too), zooming and selection statistics; average power in the table
+    is taken from the buckets.
     The panel is usually narrower than PlanMyPeak's page, so cards show the narrow form of
     the same layout (stacked columns, rows wrapping). The coach's edited feedback is shown as
     plain text, not rendered as markdown, and its editor is not named (that needs another

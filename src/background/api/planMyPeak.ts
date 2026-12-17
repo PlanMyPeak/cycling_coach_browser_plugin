@@ -73,7 +73,10 @@ import {
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
 import { complianceScoreOf, rideEnvironment } from '@/utils/activityPanelModel';
-import { resampleActivityProfile } from '@/utils/activityProfileModel';
+import {
+  buildActivityProfile,
+  resampleActivityProfile,
+} from '@/utils/activityProfileModel';
 import {
   PlanMyPeakAthleteDetailResponseSchema,
   PlanMyPeakAthleteLookupResponseSchema,
@@ -100,6 +103,7 @@ import {
 import {
   PlanMyPeakActivityComparisonResponseSchema,
   PlanMyPeakActivityEffortsResponseSchema,
+  DetectedSegmentSchema,
   PlanMyPeakActivityReviewResponseSchema,
   isPlanMyPeakActivityId,
   type PlanMyPeakActivityComparison,
@@ -2457,28 +2461,77 @@ export async function fetchPlanMyPeakActivityReview(
               environment: rideEnvironment(activity.activitySubtype),
             },
       analyzedAt: feedback?.generatedAt?.trim() || null,
-      profile: activityProfileOf(activity.details),
+      profile: activityProfileOf(result.data, complianceScore),
     },
   };
 }
 
 /**
- * The recording as the profile chart's buckets, with the power threshold the
- * ride was analysed against. Nothing when the recording is not available.
+ * The recording as the profile chart's buckets, with the plan behind it, the
+ * FTP and zones it is drawn against and the detected segments PlanMyPeak
+ * offers. Nothing when the recording is not available.
  */
 function activityProfileOf(
-  details: PlanMyPeakActivityReviewResponse['activity']['details']
+  review: PlanMyPeakActivityReviewResponse,
+  overallCompliance: number | null
 ): PlanMyPeakActivityReview['profile'] {
+  const details = review.activity.details;
   if (!details || details.availability !== 'available') {
     return null;
   }
-  const threshold = details.zoneDefinitions.find(
+  const powerDefinition = details.zoneDefinitions.find(
     (zone) => zone.kind === 'power' && zone.unit === 'watts'
-  )?.threshold;
-  return resampleActivityProfile(
-    details.samples,
-    threshold && threshold > 0 ? Math.round(threshold) : null
   );
+  const positive = (watts: number | null | undefined): number | null =>
+    typeof watts === 'number' && watts > 0 ? Math.round(watts) : null;
+  // With an analysis, the FTP it scored the ride against; otherwise the
+  // ride's own threshold, then the athlete's current FTP.
+  const analysis = review.pythonAnalysis;
+  const ftpWatts = analysis
+    ? positive(analysis.context?.athlete_ftp)
+    : (positive(powerDefinition?.threshold) ??
+      positive(review.athleteFtpWatts));
+  const zones =
+    (powerDefinition?.zones?.length ? powerDefinition.zones : null) ??
+    (review.athletePowerZones?.length ? review.athletePowerZones : null);
+  const detected = (review.feedback?.detectedSegments ?? []).flatMap(
+    (entry) => {
+      const parsed = DetectedSegmentSchema.safeParse(entry);
+      return parsed.success
+        ? [
+            {
+              id: parsed.data.detectedSegmentId,
+              type: parsed.data.segmentType,
+              startSeconds: parsed.data.startSeconds,
+              endSeconds: parsed.data.endSeconds,
+              plannedStepIds: parsed.data.plannedSegmentIds,
+              confidence: parsed.data.matchConfidence,
+            },
+          ]
+        : [];
+    }
+  );
+  return buildActivityProfile({
+    recording: resampleActivityProfile(details.samples),
+    ftpWatts,
+    plannedSteps: (analysis?.analysis?.segments ?? []).map((step) => ({
+      durationSeconds: step.planned_duration_sec,
+      powerLow: step.planned_power_low ?? null,
+      powerHigh: step.planned_power_high ?? null,
+      zone: step.planned_zone,
+      cadenceLow: step.planned_cadence_low ?? null,
+      cadenceHigh: step.planned_cadence_high ?? null,
+    })),
+    zones: zones
+      ? zones.map((zone) => ({
+          minimum: zone.minimum ?? null,
+          label: zone.label ?? null,
+        }))
+      : null,
+    detectedSegments: detected,
+    performanceReport: review.analysisKind === 'performance',
+    overallCompliance,
+  });
 }
 
 /**

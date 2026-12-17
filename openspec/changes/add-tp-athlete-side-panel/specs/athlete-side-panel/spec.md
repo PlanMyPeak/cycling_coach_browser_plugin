@@ -427,9 +427,16 @@ the resolved athlete.
 #### Scenario: Activity profile
 
 - **WHEN** the review carries the ride's samples
-- **THEN** a chart under the coach feedback shows power and heart rate over time, with the
-  FTP, toggles for cadence and elevation when recorded, and a smoothing control, and the
-  panel receives the samples only as averaged time buckets
+- **THEN** a chart under the coach feedback shows power, heart rate and cadence over time
+  over the planned workout's zone bars, with the FTP, toggles for elevation and temperature
+  when recorded, and a smoothing control, and the panel receives the samples only as
+  averaged time buckets
+
+#### Scenario: Detected segments
+
+- **WHEN** PlanMyPeak offers detected segments for the ride and the coach turns them on
+- **THEN** the chart marks their boundaries and stops, and a table under it lists each
+  segment's step, start, duration, average power and confidence
 
 #### Scenario: No compliance assessment
 
