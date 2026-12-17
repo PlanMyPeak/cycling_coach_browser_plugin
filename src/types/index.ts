@@ -622,6 +622,37 @@ export interface GetPlanMyPeakAthleteFatigueResistanceMessage {
   end: string;
 }
 
+/**
+ * Activity view of the athlete side panel. Extension pages only, like every
+ * panel read; none is a site-control request type.
+ */
+export interface ResolvePlanMyPeakActivityMessage {
+  type: 'RESOLVE_PLANMYPEAK_ACTIVITY';
+  /** Digits, as TrainingPeaks named them in the tab. */
+  tpAthleteId: string;
+  tpEnvironment: TrainingPeaksEnvironment;
+  tpWorkoutId: string;
+}
+
+/** The activity, its coach feedback and aerobic decoupling. */
+export interface GetPlanMyPeakActivityReviewMessage {
+  type: 'GET_PLANMYPEAK_ACTIVITY_REVIEW';
+  activityId: string;
+  /** The resolved athlete; an activity of anyone else is refused. */
+  athleteId: string;
+}
+
+export interface GetPlanMyPeakActivityEffortsMessage {
+  type: 'GET_PLANMYPEAK_ACTIVITY_EFFORTS';
+  activityId: string;
+  athleteId: string;
+}
+
+export interface GetPlanMyPeakActivityComparisonMessage {
+  type: 'GET_PLANMYPEAK_ACTIVITY_COMPARISON';
+  activityId: string;
+}
+
 export interface ReportUiErrorMessage {
   type: 'REPORT_UI_ERROR';
   surface: UiErrorSurface;
@@ -709,6 +740,10 @@ export type RuntimeMessage =
   | GetPlanMyPeakAthletePeakPowerMessage
   | GetPlanMyPeakAthletePowerModelMessage
   | GetPlanMyPeakAthleteFatigueResistanceMessage
+  | ResolvePlanMyPeakActivityMessage
+  | GetPlanMyPeakActivityReviewMessage
+  | GetPlanMyPeakActivityEffortsMessage
+  | GetPlanMyPeakActivityComparisonMessage
   | SiteControlRequestMessage;
 
 export interface FindIntervalsPlanFolderByNameResponse {

@@ -28,7 +28,7 @@ describe('AthletePanelSectionsCard', () => {
 
     await waitFor(() => expect(box(/fitness/i)).toBeEnabled());
     const boxes = screen.getAllByRole('checkbox');
-    expect(boxes).toHaveLength(11);
+    expect(boxes).toHaveLength(15);
     for (const entry of boxes) {
       expect(entry).toBeChecked();
     }

@@ -67,7 +67,7 @@ import type { TrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRout
 export const ATHLETE_PANEL_QUERY_KEY = 'athletePanel';
 
 /** How long a panel read is trusted before a focus or revisit refetches it. */
-const PANEL_STALE_MS = 60 * 1000;
+export const PANEL_STALE_MS = 60 * 1000;
 
 /**
  * The power reads are trusted for longer: PlanMyPeak works each one out from
@@ -122,7 +122,7 @@ export interface UseAthletePanelResult {
   refresh: () => void;
 }
 
-class PanelReadError extends Error {
+export class PanelReadError extends Error {
   constructor(
     message: string,
     readonly code: string | undefined
@@ -132,7 +132,7 @@ class PanelReadError extends Error {
   }
 }
 
-async function panelRead<M, T>(message: M): Promise<T> {
+export async function panelRead<M, T>(message: M): Promise<T> {
   const response = await chrome.runtime.sendMessage<M, ApiResponse<T>>(message);
   if (response?.success) {
     return response.data;
@@ -149,7 +149,7 @@ function isSessionError(error: unknown): boolean {
   );
 }
 
-function section<T>(query: {
+export function section<T>(query: {
   data: T | undefined;
   isError: boolean;
   refetch: () => unknown;

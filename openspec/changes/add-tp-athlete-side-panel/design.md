@@ -477,10 +477,39 @@ Decisions:
   port closes (nothing open) and the panel connects again once the tab has loaded.
 - **The panel checks the athlete.** A workout is shown only in the `athlete` state and
   only when its athlete id equals the athlete in the tab URL.
-- **The activity view is a placeholder.** It names the TrainingPeaks workout id and offers
-  "Back to athlete", which holds until that workout is closed. PlanMyPeak has no read for
-  an activity by TrainingPeaks workout id yet; matching by day or title is ambiguous and
-  is not done. What the view shows, and the lookup behind it, are open.
+- **"Back to athlete"** holds until that workout is closed or another is opened.
+
+### 13. What the activity view shows
+
+The coach asked for four things PlanMyPeak already has for an activity: the coach
+feedback, aerobic decoupling, the repeats of the same effort within the ride, and the
+comparison with earlier rides of the same session.
+
+- **Three reads on the main backend**, by activity id: the review (the activity, the
+  feedback and decoupling in one answer), the efforts and the comparison. All passive
+  `GET`s like the athlete reads; no polling and no writes (no regenerate, no choosing
+  between feedback versions).
+- **No lookup exists from a TrainingPeaks workout to an activity.** A resolve message
+  answers "not available" in every build; only the development mock can name an activity
+  (one, from the same ignored file as the athlete pair, optionally tied to one workout).
+  Listing the athlete's activities and filtering by provider workout id was considered
+  and not built: it is unverified and needs a date the page never gives us. The real
+  lookup is a request to PlanMyPeak and stays open.
+- **The activity must be this athlete's.** The review is refused in the background unless
+  its athlete is the resolved one, and the other two reads are sent only after it passed.
+  With a mock that maps any workout to one activity this is what keeps a ride from
+  showing under the wrong athlete.
+- **The review is projected in the background.** Its body carries the full sample
+  streams; the panel gets a dozen fields.
+- **Tolerant per block, strict on identity.** The response shapes were taken from what
+  the PlanMyPeak page uses, not verified field by field against a live answer, so each
+  block is parsed on its own and falls back to "nothing" without failing the others.
+- **Same rules as PlanMyPeak's activity page**, in one UI-free module: repeats are efforts
+  of one zone within 10% of the shortest moving time; decoupling tiers at 0, 5 and 10%;
+  this ride against the mean of the earlier ones with a 2% noise band. The coach's own
+  edit of the feedback is shown as plain text, never interpreted as markup.
+- **Four more sections** in the coach's section list, so each can be hidden and a hidden
+  one is not requested.
 - **Fragile by nature.** The dialog is recognised by TrainingPeaks' markup. If that
   changes, the panel no longer follows workouts and stays on the athlete view.
 

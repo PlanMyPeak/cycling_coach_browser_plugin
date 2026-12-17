@@ -17,10 +17,18 @@
  *   and carries none of this code.
  * - **One pair, one athlete.** The TrainingPeaks environment is part of the
  *   match, so a sandbox athlete with the same number does not resolve.
+ * - **One activity, optionally.** The same file may name one PlanMyPeak
+ *   activity of that athlete, for the activity view, because PlanMyPeak has
+ *   no lookup from a TrainingPeaks workout yet. With a TrainingPeaks workout
+ *   id beside it only that workout resolves; without one, any workout the
+ *   coach opens for the mocked athlete stands for that activity. The panel
+ *   still shows the activity only when PlanMyPeak says it belongs to the
+ *   athlete.
  * - **Nothing is stored and nothing is typed.** There is no field, no storage
  *   key, no runtime message and no site-control request for it.
  */
 
+import { isPlanMyPeakActivityId } from '@/schemas/planMyPeakActivity.schema';
 import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
 import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
 import {
@@ -37,7 +45,19 @@ export interface AthleteLookupMockPair {
   tpAthleteId: string;
   tpEnvironment: TrainingPeaksEnvironment;
   mockedPlanMyPeakAthleteId: string;
+  /** The one activity the activity view may show; null when none is given. */
+  mockedPlanMyPeakActivityId: string | null;
+  /** The only workout that stands for it; null for any of the athlete's. */
+  mockedTpWorkoutId: string | null;
 }
+
+export interface ActivityLookupMockTarget extends AthleteLookupMockTarget {
+  tpWorkoutId: string;
+}
+
+export type ActivityLookupMockAnswer =
+  | { status: 'off' }
+  | { status: 'resolved'; activityId: string };
 
 export interface AthleteLookupMockTarget {
   tpAthleteId: string;
@@ -68,10 +88,13 @@ export function parseAthleteLookupMock(
   if (typeof value !== 'object' || value === null) {
     return null;
   }
-  const { tpAthleteId, tpEnvironment, planMyPeakAthleteId } = value as Record<
-    string,
-    unknown
-  >;
+  const {
+    tpAthleteId,
+    tpEnvironment,
+    planMyPeakAthleteId,
+    planMyPeakActivityId,
+    tpWorkoutId,
+  } = value as Record<string, unknown>;
   const environment = tpEnvironment ?? 'production';
   if (
     typeof tpAthleteId !== 'string' ||
@@ -86,7 +109,31 @@ export function parseAthleteLookupMock(
     tpAthleteId,
     tpEnvironment: environment,
     mockedPlanMyPeakAthleteId: planMyPeakAthleteId,
+    mockedPlanMyPeakActivityId: isPlanMyPeakActivityId(planMyPeakActivityId)
+      ? planMyPeakActivityId
+      : null,
+    mockedTpWorkoutId:
+      typeof tpWorkoutId === 'string' && /^\d+$/.test(tpWorkoutId)
+        ? tpWorkoutId
+        : null,
   };
+}
+
+/** The pair this build was given, when the mock may answer right now. */
+async function activePair(): Promise<AthleteLookupMockPair | null> {
+  const pair = parseAthleteLookupMock(
+    typeof __ATHLETE_LOOKUP_MOCK__ === 'undefined'
+      ? null
+      : __ATHLETE_LOOKUP_MOCK__
+  );
+  if (pair === null) {
+    return null;
+  }
+  return ATHLETE_LOOKUP_MOCK_ENVIRONMENTS.includes(
+    await getPlanMyPeakEnvironment()
+  )
+    ? pair
+    : null;
 }
 
 /** What the mock answers for this athlete on the current environment. */
@@ -96,17 +143,8 @@ export async function mockAthleteLookup(
   if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
     return { status: 'off' };
   }
-  const pair = parseAthleteLookupMock(
-    typeof __ATHLETE_LOOKUP_MOCK__ === 'undefined'
-      ? null
-      : __ATHLETE_LOOKUP_MOCK__
-  );
+  const pair = await activePair();
   if (pair === null) {
-    return { status: 'off' };
-  }
-  if (
-    !ATHLETE_LOOKUP_MOCK_ENVIRONMENTS.includes(await getPlanMyPeakEnvironment())
-  ) {
     return { status: 'off' };
   }
 
@@ -114,4 +152,28 @@ export async function mockAthleteLookup(
     target.tpEnvironment === pair.tpEnvironment
     ? { status: 'resolved', athleteId: pair.mockedPlanMyPeakAthleteId }
     : { status: 'not_found' };
+}
+
+/**
+ * Which PlanMyPeak activity the mock gives for a workout the coach opened.
+ * `off` for everything but the mocked athlete's mocked activity.
+ */
+export async function mockActivityLookup(
+  target: ActivityLookupMockTarget
+): Promise<ActivityLookupMockAnswer> {
+  if (!ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
+    return { status: 'off' };
+  }
+  const pair = await activePair();
+  if (
+    pair === null ||
+    pair.mockedPlanMyPeakActivityId === null ||
+    target.tpAthleteId !== pair.tpAthleteId ||
+    target.tpEnvironment !== pair.tpEnvironment ||
+    (pair.mockedTpWorkoutId !== null &&
+      pair.mockedTpWorkoutId !== target.tpWorkoutId)
+  ) {
+    return { status: 'off' };
+  }
+  return { status: 'resolved', activityId: pair.mockedPlanMyPeakActivityId };
 }

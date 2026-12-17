@@ -156,3 +156,56 @@ export function formatWeekday(date: string | null | undefined): string {
   const parts = dayParts(WEEKDAY_FORMAT, date);
   return parts ? `${parts.weekday} ${parts.day} ${parts.month}` : MISSING;
 }
+
+function oneDecimal(value: number): string {
+  const text = (Math.round(value * 10) / 10).toFixed(1);
+  return Number(text) === 0 ? '0.0' : text;
+}
+
+/** Aerobic decoupling, signed: `3.24` → `+3.2%`, `-1.26` → `-1.3%`, `0.04` → `0.0%`. */
+export function formatSignedDecoupling(
+  value: number | null | undefined
+): string {
+  if (isMissing(value)) {
+    return MISSING;
+  }
+  const text = oneDecimal(value);
+  return `${Number(text) > 0 ? '+' : ''}${text}%`;
+}
+
+/** Decoupling without a forced sign: `3.24` → `3.2%`. */
+export function formatDecoupling(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : `${oneDecimal(value)}%`;
+}
+
+/** An efficiency factor, always two decimals: `1.5` → `1.50`. */
+export function formatEfficiency(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : value.toFixed(2);
+}
+
+/** `142.6` → `143 bpm`. */
+export function formatBpm(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : `${formatWhole(value)} bpm`;
+}
+
+/** A signed whole percentage change: `4.6` → `+5%`, `-0.2` → `0%`. */
+export function formatSignedPercent(value: number | null | undefined): string {
+  return isMissing(value) ? MISSING : `${formatSignedWhole(value)}%`;
+}
+
+/**
+ * A difference with a true minus sign and no sign when it rounds away:
+ * `12.4` → `+12`, `-3.6` → `−4`, `0.2` → `0`. With `decimals` 1: `1.23` → `+1.2`.
+ */
+export function formatDelta(
+  value: number | null | undefined,
+  decimals: 0 | 1 = 0
+): string {
+  if (isMissing(value)) {
+    return MISSING;
+  }
+  const text = decimals === 0 ? String(whole(value)) : oneDecimal(value);
+  const amount = Number(text);
+  const unsigned = text.replace(/^-/, '');
+  return amount > 0 ? `+${unsigned}` : amount < 0 ? `−${unsigned}` : unsigned;
+}

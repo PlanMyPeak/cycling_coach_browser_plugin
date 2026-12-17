@@ -994,9 +994,25 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   activity is the failure to avoid. The panel connects to its tab with a
   port, so the service worker and storage are not involved; the watcher
   serves extension pages only, imports nothing and adds nothing to the page.
-  The activity view names the TrainingPeaks workout id only. Do not match a
-  PlanMyPeak activity by day or title; that needs a lookup by id from
-  PlanMyPeak.
+  Do not match a PlanMyPeak activity by day or title; that needs a lookup
+  by id from PlanMyPeak.
+- **An activity is shown only when an answer names it and PlanMyPeak says it
+  is this athlete's.** PlanMyPeak has no lookup from a TrainingPeaks workout
+  yet, so `RESOLVE_PLANMYPEAK_ACTIVITY` answers "not available" everywhere
+  except the dev mock, whose ignored file may name one activity (and
+  optionally the one workout that stands for it). The review read
+  (`GET /api/backend/activities/{id}/review`) is refused in the background
+  unless its `activity.athleteId` equals the resolved athlete, and the efforts
+  and comparison reads are sent only after it passed
+  (`src/hooks/useActivityPanel.ts`). The review body carries the ride's full
+  sample streams; the background returns only the fields the view shows.
+  Its schemas (`src/schemas/planMyPeakActivity.schema.ts`) are strict on
+  identity and tolerant per block, so one unexpected block costs one card.
+  The rules behind the cards (repeat grouping, decoupling tiers, this ride
+  against earlier ones) live in `src/utils/activityPanelModel.ts`; the view
+  (`src/sidepanel/ActivityView.tsx`) is read-only and shows the coach's own
+  text as text, never as markup. The four cards are sections like any other
+  (`ACTIVITY_VIEW_SECTIONS`).
 
 **Known limits**: the workout dialog is recognised by TrainingPeaks' own
 markup and can stop being recognised when they change it (the panel then

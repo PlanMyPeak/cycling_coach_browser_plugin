@@ -95,6 +95,15 @@ import {
   type PlanMyPeakAthleteWeeks,
   type PlanMyPeakAthleteWellness,
 } from '@/schemas/planMyPeakAthlete.schema';
+import {
+  PlanMyPeakActivityComparisonResponseSchema,
+  PlanMyPeakActivityEffortsResponseSchema,
+  PlanMyPeakActivityReviewResponseSchema,
+  isPlanMyPeakActivityId,
+  type PlanMyPeakActivityComparison,
+  type PlanMyPeakActivityEfforts,
+  type PlanMyPeakActivityReview,
+} from '@/schemas/planMyPeakActivity.schema';
 import { ZodError, z } from 'zod';
 
 // The server splits these one character apart and they are different
@@ -111,6 +120,7 @@ const ATHLETE_TAGS_INGEST_ENDPOINT =
   '/backend/athlete-tags/ingest/training-peaks';
 const COACH_ME_ENDPOINT = '/backend/me';
 const ATHLETES_ENDPOINT = '/backend/athletes';
+const ACTIVITIES_ENDPOINT = '/backend/activities';
 
 type PlanMyPeakApiWorkoutType =
   | 'endurance'
@@ -2326,6 +2336,229 @@ export async function fetchPlanMyPeakAthleteFatigueResistance(
       afterWork: [...result.data.afterWork].sort(
         (a, b) => a.thresholdKj - b.thresholdKj
       ),
+    },
+  };
+}
+
+// ── Activity view of the athlete side panel ────────────────────────────────
+
+const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+
+function datePart(value: string | null | undefined): string | null {
+  return typeof value === 'string' && DATE_PREFIX.test(value)
+    ? value.slice(0, 10)
+    : null;
+}
+
+/** Whether an answer is about the activity that was asked for. */
+function isSameActivity(answered: string, asked: string): boolean {
+  return answered.toLowerCase() === asked.toLowerCase();
+}
+
+function notThisAthlete(): { success: false; error: ApiError } {
+  return invalidRequest(`${VALIDATION_FAILURE_PREFIX} (activity: identity)`);
+}
+
+/**
+ * One activity as PlanMyPeak reviews it: what it is, the coach feedback and
+ * aerobic decoupling.
+ *
+ * Passive, like every panel read. The answer carries the ride's full sample
+ * streams; only the fields the panel shows are returned. An activity that
+ * PlanMyPeak says belongs to another athlete is a failure, never a result:
+ * the panel is showing one athlete, and a ride of anyone else under their
+ * name is the mistake nothing downstream would catch.
+ */
+export async function fetchPlanMyPeakActivityReview(
+  activityId: string,
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakActivityReview>> {
+  if (!isPlanMyPeakActivityId(activityId)) {
+    return invalidRequest('Invalid PlanMyPeak activity id');
+  }
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ACTIVITIES_ENDPOINT}/${activityId}/review`,
+    PlanMyPeakActivityReviewResponseSchema,
+    'Fetching PlanMyPeak activity review'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  const { activity, feedback, derivedMetrics } = result.data;
+  if (
+    activity.athleteId !== athleteId ||
+    !isSameActivity(activity.id, activityId)
+  ) {
+    return notThisAthlete();
+  }
+
+  const decoupling = derivedMetrics?.metrics?.aerobicDecoupling ?? null;
+  return {
+    success: true,
+    data: {
+      activityId: activity.id,
+      title: activity.title?.trim() || null,
+      date:
+        datePart(activity.workoutDate) ??
+        datePart(activity.startTime) ??
+        datePart(activity.plannedAt),
+      sport: activity.workoutType?.trim() || null,
+      durationSeconds: activity.actual?.durationSeconds ?? null,
+      isCompleted: activity.isCompleted,
+      isAnalyzable: activity.isAnalyzable,
+      feedback: feedback ?? null,
+      feedbackStatus: result.data.feedbackStatus,
+      coachEditedMarkdown: result.data.coachEditedMarkdown?.trim() || null,
+      decoupling:
+        decoupling === null
+          ? null
+          : decoupling.available
+            ? {
+                available: true,
+                totalDecayPct: decoupling.totalDecayPct,
+                firstHalfEf: decoupling.firstHalfEf,
+                secondHalfEf: decoupling.secondHalfEf,
+                direction: decoupling.direction,
+                confidence: decoupling.confidence,
+                durationSec: decoupling.durationSec,
+                segmentSource: decoupling.segmentSource ?? null,
+                ftpUnverified: decoupling.ftpUnverified === true,
+              }
+            : {
+                available: false,
+                suppressedReason: decoupling.suppressedReason,
+              },
+      suppressEmptyMetrics: result.data.suppressEmptyMetrics,
+      hasComparableSessions: result.data.hasComparableSessions,
+    },
+  };
+}
+
+/**
+ * The efforts PlanMyPeak found within one ride, in ride order. An effort of
+ * another athlete fails the whole read, for the same reason as the review.
+ */
+export async function fetchPlanMyPeakActivityEfforts(
+  activityId: string,
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakActivityEfforts>> {
+  if (!isPlanMyPeakActivityId(activityId)) {
+    return invalidRequest('Invalid PlanMyPeak activity id');
+  }
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ACTIVITIES_ENDPOINT}/${activityId}/efforts`,
+    PlanMyPeakActivityEffortsResponseSchema,
+    'Fetching PlanMyPeak activity efforts'
+  );
+  if (!result.success) {
+    return result;
+  }
+  if (
+    !isSameActivity(result.data.activityId, activityId) ||
+    result.data.efforts.some((effort) => effort.athleteId !== athleteId)
+  ) {
+    return notThisAthlete();
+  }
+
+  return {
+    success: true,
+    data: {
+      efforts: result.data.efforts
+        .map((effort) => ({
+          id: effort.id,
+          startSeconds: effort.startSeconds,
+          movingSeconds: effort.movingSeconds,
+          zonePosition: effort.zonePosition,
+          avgPowerW: effort.avgPowerW ?? null,
+          normalizedPowerW: effort.normalizedPowerW ?? null,
+          avgHrBpm: effort.avgHrBpm ?? null,
+          efficiency: effort.efficiency ?? null,
+          decouplingPct: effort.decouplingPct ?? null,
+        }))
+        .sort((a, b) => a.startSeconds - b.startSeconds),
+    },
+  };
+}
+
+/**
+ * This ride against earlier rides of the same session, as PlanMyPeak
+ * compares them. The answer does not name the athlete, so the panel asks for
+ * it only after the review of the same activity passed the athlete check.
+ */
+export async function fetchPlanMyPeakActivityComparison(
+  activityId: string
+): Promise<ApiResponse<PlanMyPeakActivityComparison>> {
+  if (!isPlanMyPeakActivityId(activityId)) {
+    return invalidRequest('Invalid PlanMyPeak activity id');
+  }
+
+  const result = await apiRequest(
+    `${ACTIVITIES_ENDPOINT}/${activityId}/comparison`,
+    PlanMyPeakActivityComparisonResponseSchema,
+    'Fetching PlanMyPeak activity comparison'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  if (!isSameActivity(result.data.activityId, activityId)) {
+    return notThisAthlete();
+  }
+
+  const { comparison } = result.data;
+  // The written comparison carries its own sessions; before one exists the
+  // answer still lists the rides it would use.
+  const sessions = (comparison?.sessions ?? result.data.sessions)
+    .map((session) => ({
+      activityId: session.activityId,
+      workoutDate: session.workoutDate,
+      label: session.label,
+      isAnchor: session.isAnchor,
+      durationSeconds: session.durationSeconds ?? null,
+      avgPowerWatts: session.avgPowerWatts ?? null,
+      normalizedPowerWatts: session.normalizedPowerWatts ?? null,
+      tss: session.tss ?? null,
+      avgHeartRateBpm: session.avgHeartRateBpm ?? null,
+      aerobicDecouplingPct: session.aerobicDecouplingPct ?? null,
+    }))
+    .sort((a, b) =>
+      a.isAnchor !== b.isAnchor
+        ? a.isAnchor
+          ? 1
+          : -1
+        : a.workoutDate < b.workoutDate
+          ? -1
+          : a.workoutDate > b.workoutDate
+            ? 1
+            : 0
+    );
+
+  return {
+    success: true,
+    data: {
+      eligible: result.data.eligible,
+      sessions,
+      verdict: comparison?.verdict
+        ? {
+            direction: comparison.verdict.direction,
+            trainingPeaksNote:
+              comparison.verdict.trainingPeaksNote?.trim() || null,
+          }
+        : null,
+      narrative: comparison?.feedback?.narrative.trim() || null,
+      strengths: comparison?.feedback?.strengths ?? [],
+      actionItems: comparison?.feedback?.actionItems ?? [],
+      droppedCount: (comparison?.droppedMatches ?? result.data.droppedMatches)
+        .length,
     },
   };
 }

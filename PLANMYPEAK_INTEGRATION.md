@@ -587,7 +587,8 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 ## Athlete Side Panel Reads
 
 The athlete side panel (an extension page shown beside TrainingPeaks) reads
-nine PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL.
+nine PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL,
+and three more for an activity of that athlete.
 All are `GET` requests sent by the background worker with the signed-in
 coach's stored session; the panel never writes. They are served to the
 extension's own pages only and are **not** site-control request types, so a
@@ -698,6 +699,53 @@ A `401` from these routes fails that section only: unlike the main API's
 reads, it does not remove the stored session. A `404` is a failure; the panel
 never tries another id.
 
+### Activity view
+
+While the coach has a workout of the athlete open on the TrainingPeaks
+calendar, the panel shows an activity view. PlanMyPeak has no way yet to say
+which of its activities a TrainingPeaks workout is, so in every released
+build the view names the TrainingPeaks workout and reads nothing. The three
+reads below are used once an activity is named (today: by the development
+mock only).
+
+```
+GET {app}/api/backend/activities/{activityId}/review
+GET {app}/api/backend/activities/{activityId}/efforts
+GET {app}/api/backend/activities/{activityId}/comparison
+```
+
+- **Review.** Read first. Used fields: `activity.id`, `activity.athleteId`,
+  `activity.title`, `activity.workoutDate` (else `startTime`, `plannedAt`),
+  `activity.workoutType`, `activity.actual.durationSeconds`,
+  `activity.isCompleted`, `activity.isAnalyzable`, `feedback` (`narrative`,
+  `strengths`, `areasForImprovement`, `actionItems`, `segmentNotes`),
+  `feedbackStatus`, `coachEditedMarkdown`,
+  `derivedMetrics.metrics.aerobicDecoupling`, `suppressEmptyMetrics` (absent
+  means `true`) and `hasComparableSessions` (absent means `false`). The
+  background refuses the answer unless `activity.athleteId` is the athlete
+  the panel resolved, and passes on only these fields: the sample streams in
+  the body never reach the panel.
+- **Efforts.** `efforts[]` with `id`, `athleteId`, `startSeconds`,
+  `movingSeconds`, `zonePosition`, `avgPowerW`, `normalizedPowerW`,
+  `avgHrBpm`, `efficiency`, `decouplingPct`. An effort of another athlete
+  fails the read. The panel groups repeats itself: same zone, moving time
+  within 10% of the shortest, two or more.
+- **Comparison.** Sent only when the review said `hasComparableSessions`.
+  Used fields: `eligible`, `comparison.sessions` (else top-level `sessions`),
+  `comparison.verdict`, `comparison.feedback` (`narrative`, `strengths`,
+  `actionItems`) and the number of `droppedMatches`. Per session:
+  `activityId`, `workoutDate`, `label`, `isAnchor`, `durationSeconds`,
+  `avgPowerWatts`, `normalizedPowerWatts`, `tss`, `avgHeartRateBpm`,
+  `aerobicDecouplingPct`.
+
+Only identity is validated strictly. Every other block is read on its own, so
+a block in an unexpected shape leaves its card empty and the rest intact. The
+view never writes: no regenerate, no choice between feedback versions.
+
+**Needed from PlanMyPeak to turn this on for real**: a read that answers,
+for the signed-in coach, which activity a TrainingPeaks workout id is (or
+"none"). Matching by day, title or duration is not done in its place.
+
 ### Developing before the lookup exists (local-target builds only)
 
 Until the lookup endpoint is available, a **local-target build**
@@ -719,6 +767,12 @@ Until the lookup endpoint is available, a **local-target build**
    on the PlanMyPeak environment you test against. Add
    `"tpEnvironment": "sandbox"` when the athlete is on the TrainingPeaks
    sandbox.
+
+   For the activity view, add `"planMyPeakActivityId"` with the id of one
+   activity of that athlete. Every workout you open for the athlete then
+   stands for that activity; add `"tpWorkoutId"` to limit it to one workout.
+   The view is marked "Development activity mock", and shows the activity
+   only if PlanMyPeak says it belongs to the mocked athlete.
 
 2. Build. The pair is read when the bundle is built, so rebuild after
    changing the file.

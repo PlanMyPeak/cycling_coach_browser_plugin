@@ -35,7 +35,25 @@ describe('athletePanelSections', () => {
       powerLevels: true,
       powerCurve: true,
       fatigueResistance: true,
+      coachFeedback: true,
+      aerobicDecoupling: true,
+      similarEfforts: true,
+      activityComparison: true,
     });
+  });
+
+  it('should know which sections belong to the activity view', async () => {
+    const { ACTIVITY_VIEW_SECTIONS, isActivityViewSection } =
+      await import('@/utils/athletePanelSections');
+
+    expect([...ACTIVITY_VIEW_SECTIONS]).toEqual([
+      'coachFeedback',
+      'aerobicDecoupling',
+      'similarEfforts',
+      'activityComparison',
+    ]);
+    expect(isActivityViewSection('similarEfforts')).toBe(true);
+    expect(isActivityViewSection('fitness')).toBe(false);
   });
 
   it.each([undefined, null, 'form', 7, { form: true }])(

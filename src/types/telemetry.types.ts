@@ -77,7 +77,10 @@ export type AthletePanelReadOperation =
   | 'load_check'
   | 'peak_power'
   | 'power_model'
-  | 'fatigue_resistance';
+  | 'fatigue_resistance'
+  | 'activity_review'
+  | 'activity_efforts'
+  | 'activity_comparison';
 
 /**
  * A read behind the athlete side panel failed. Never carries an athlete id,

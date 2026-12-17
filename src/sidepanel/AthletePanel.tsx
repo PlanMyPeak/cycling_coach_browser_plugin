@@ -4,13 +4,19 @@ import {
   useAthletePanel,
   type AthletePanelState,
 } from '@/hooks/useAthletePanel';
+import { useActivityPanel } from '@/hooks/useActivityPanel';
 import { useAthletePanelSections } from '@/hooks/useAthletePanelSections';
 import { usePlanMyPeakAppUrl } from '@/hooks/usePlanMyPeakAppUrl';
 import { useTabWorkoutView } from '@/hooks/useTabWorkoutView';
 import { PlanMyPeakEnvironmentIndicator } from '@/popup/components/PlanMyPeakEnvironmentIndicator';
-import { effectiveAthletePanelSections } from '@/utils/athletePanelSections';
+import {
+  effectiveAthletePanelSections,
+  isActivityViewSection,
+  type AthletePanelSectionKey,
+} from '@/utils/athletePanelSections';
 import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
 import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
+import { ActivityView } from '@/sidepanel/ActivityView';
 import { MetricCards } from '@/sidepanel/MetricCards';
 import {
   DailyPeaksCard,
@@ -123,42 +129,6 @@ function StateNotice({
 }
 
 /**
- * Shown in place of the athlete's sections while the coach has one of that
- * athlete's workouts open on the TrainingPeaks calendar. It names the workout
- * by its TrainingPeaks id only: PlanMyPeak has no read for an activity by
- * that id yet, and nothing is matched by day or title in its place.
- */
-function ActivityView({
-  tpWorkoutId,
-  onBack,
-}: {
-  tpWorkoutId: string;
-  onBack: () => void;
-}): ReactElement {
-  return (
-    <section
-      data-testid="activity-view"
-      className="mt-3 rounded-lg border border-gray-200 bg-white p-4"
-    >
-      <h2 className="text-sm font-semibold text-gray-900">Activity</h2>
-      <p className="mt-1 text-xs tabular-nums text-[#4b5563]">
-        TrainingPeaks workout {tpWorkoutId}
-      </p>
-      <p className="mt-2 text-xs text-gray-600">
-        PlanMyPeak details for this activity are not available here yet.
-      </p>
-      <button
-        type="button"
-        onClick={onBack}
-        className="mt-3 rounded border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-800 hover:bg-gray-50"
-      >
-        Back to athlete
-      </button>
-    </section>
-  );
-}
-
-/**
  * Read-only PlanMyPeak summary of the athlete shown in a TrainingPeaks tab.
  *
  * Renders athlete data only in the `athlete` state; every other state is an
@@ -168,7 +138,12 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
   // What the coach chose to see; a hidden section is not requested either.
   const sections = useAthletePanelSections();
   const show = effectiveAthletePanelSections(sections.visibility);
-  const nothingShown = sections.isLoaded && !Object.values(show).some(Boolean);
+  // The activity sections belong to the activity view, not to this one.
+  const nothingShown =
+    sections.isLoaded &&
+    !(Object.keys(show) as AthletePanelSectionKey[]).some(
+      (key) => show[key] && !isActivityViewSection(key)
+    );
   const { state, tabAthlete, environment, hostLabel, refresh } =
     useAthletePanel(tabId, {
       trainingLoad:
@@ -205,6 +180,22 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
   ) {
     setDismissedWorkoutId(null);
   }
+
+  const activity = useActivityPanel(
+    state.kind === 'athlete' && tabAthlete !== null && openWorkoutId !== null
+      ? {
+          environment,
+          tpEnvironment: tabAthlete.tpEnvironment,
+          tpAthleteId: tabAthlete.tpAthleteId,
+          athleteId: state.athlete.athleteId,
+          tpWorkoutId: openWorkoutId,
+        }
+      : null,
+    {
+      efforts: sections.isLoaded && show.similarEfforts,
+      comparison: sections.isLoaded && show.activityComparison,
+    }
+  );
 
   return (
     <main className="mx-auto min-h-screen max-w-[960px] bg-white p-3 text-[#1b2540] sm:p-4">
@@ -251,7 +242,12 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
 
           {openWorkoutId !== null && (
             <ActivityView
+              // A new workout starts from a fresh view: nothing chosen in the
+              // previous one (a group of repeats) carries over.
+              key={openWorkoutId}
               tpWorkoutId={openWorkoutId}
+              activity={activity}
+              show={sections.isLoaded ? show : null}
               onBack={() => setDismissedWorkoutId(openWorkoutId)}
             />
           )}

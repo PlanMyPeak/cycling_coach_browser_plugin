@@ -99,4 +99,45 @@ describe('side panel formatting', () => {
       expect(formatWeekday(null)).toBe('—');
     });
   });
+
+  describe('activity view formats', () => {
+    it('should sign aerobic decoupling to one decimal and never show a signed zero', async () => {
+      const { formatSignedDecoupling, formatDecoupling } =
+        await import('@/sidepanel/format');
+
+      expect(formatSignedDecoupling(3.24)).toBe('+3.2%');
+      expect(formatSignedDecoupling(-1.26)).toBe('-1.3%');
+      expect(formatSignedDecoupling(0.04)).toBe('0.0%');
+      expect(formatSignedDecoupling(-0.04)).toBe('0.0%');
+      expect(formatSignedDecoupling(null)).toBe('—');
+      expect(formatDecoupling(3.24)).toBe('3.2%');
+    });
+
+    it('should show an efficiency factor with two decimals', async () => {
+      const { formatEfficiency } = await import('@/sidepanel/format');
+
+      expect(formatEfficiency(1.5)).toBe('1.50');
+      expect(formatEfficiency(null)).toBe('—');
+    });
+
+    it('should show heart rate and percentage changes as whole numbers', async () => {
+      const { formatBpm, formatSignedPercent } =
+        await import('@/sidepanel/format');
+
+      expect(formatBpm(142.6)).toBe('143 bpm');
+      expect(formatSignedPercent(4.6)).toBe('+5%');
+      expect(formatSignedPercent(-0.2)).toBe('0%');
+    });
+
+    it('should show a difference with a true minus sign and no sign at zero', async () => {
+      const { formatDelta } = await import('@/sidepanel/format');
+
+      expect(formatDelta(12.4)).toBe('+12');
+      expect(formatDelta(-3.6)).toBe('−4');
+      expect(formatDelta(0.2)).toBe('0');
+      expect(formatDelta(1.23, 1)).toBe('+1.2');
+      expect(formatDelta(-2.8, 1)).toBe('−2.8');
+      expect(formatDelta(null)).toBe('—');
+    });
+  });
 });

@@ -57,3 +57,54 @@ describe('RESOLVE_PLANMYPEAK_ATHLETE in a production build', () => {
     expect(response).toEqual({ success: true, data: { status: 'not_linked' } });
   });
 });
+
+describe('RESOLVE_PLANMYPEAK_ACTIVITY', () => {
+  const ACTIVITY_ID = '00000000-0000-4000-8000-0000000000a1';
+  const MESSAGE = {
+    type: 'RESOLVE_PLANMYPEAK_ACTIVITY',
+    tpAthleteId: '4100001',
+    tpEnvironment: 'production',
+    tpWorkoutId: '9000001',
+  } as const;
+
+  async function resolveIn(
+    target: 'local' | 'production'
+  ): Promise<{ response: unknown; fetchMock: ReturnType<typeof vi.fn> }> {
+    vi.resetModules();
+    vi.stubEnv('DEV', target === 'local');
+    vi.stubEnv('VITE_PLANMYPEAK_TARGET', target);
+    const { STORAGE_KEYS } = await import('@/utils/constants');
+    await chrome.storage.local.set({
+      [STORAGE_KEYS.PLANMYPEAK_ENVIRONMENT]: 'staging',
+    });
+    vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', {
+      tpAthleteId: '4100001',
+      planMyPeakAthleteId: ATHLETE_ID,
+      planMyPeakActivityId: ACTIVITY_ID,
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { handleMessage } = await import('@/background/messageHandler');
+    return { response: await handleMessage(MESSAGE, panelSender), fetchMock };
+  }
+
+  it('should name the mocked activity in a local-target build', async () => {
+    const { response, fetchMock } = await resolveIn('local');
+
+    expect(response).toEqual({
+      success: true,
+      data: { status: 'resolved', activityId: ACTIVITY_ID, source: 'override' },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('should name no activity in a production build, even when one is present', async () => {
+    const { response, fetchMock } = await resolveIn('production');
+
+    expect(response).toEqual({
+      success: true,
+      data: { status: 'not_available' },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

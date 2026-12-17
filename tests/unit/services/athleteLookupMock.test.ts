@@ -125,7 +125,83 @@ describe('athleteLookupMock', () => {
         tpAthleteId: '4100001',
         tpEnvironment: 'production',
         mockedPlanMyPeakAthleteId: PMP_ID,
+        mockedPlanMyPeakActivityId: null,
+        mockedTpWorkoutId: null,
       });
+    });
+
+    it('should ignore an activity id or workout id that is not well formed', async () => {
+      const mock = await loadBuild('local', 'staging');
+
+      expect(
+        mock.parseAthleteLookupMock({
+          ...PAIR,
+          planMyPeakActivityId: 'not-an-id',
+          tpWorkoutId: 'abc',
+        })
+      ).toMatchObject({
+        mockedPlanMyPeakActivityId: null,
+        mockedTpWorkoutId: null,
+      });
+    });
+  });
+
+  describe('mockActivityLookup', () => {
+    const ACTIVITY_ID = '00000000-0000-4000-8000-0000000000a1';
+    const WITH_ACTIVITY = { ...PAIR, planMyPeakActivityId: ACTIVITY_ID };
+    const WORKOUT = { ...ATHLETE, tpWorkoutId: '9000001' };
+
+    it('should give the mocked activity for any workout of the mocked athlete', async () => {
+      const mock = await loadBuild('local', 'staging', WITH_ACTIVITY);
+
+      expect(await mock.mockActivityLookup(WORKOUT)).toEqual({
+        status: 'resolved',
+        activityId: ACTIVITY_ID,
+      });
+      expect(
+        await mock.mockActivityLookup({ ...WORKOUT, tpWorkoutId: '9000002' })
+      ).toEqual({ status: 'resolved', activityId: ACTIVITY_ID });
+    });
+
+    it('should give it for the named workout only when the file names one', async () => {
+      const mock = await loadBuild('local', 'staging', {
+        ...WITH_ACTIVITY,
+        tpWorkoutId: '9000001',
+      });
+
+      expect(await mock.mockActivityLookup(WORKOUT)).toMatchObject({
+        status: 'resolved',
+      });
+      expect(
+        await mock.mockActivityLookup({ ...WORKOUT, tpWorkoutId: '9000002' })
+      ).toEqual({ status: 'off' });
+    });
+
+    it.each([
+      ['another athlete', { ...WORKOUT, tpAthleteId: '4100002' }],
+      ['the sandbox', { ...WORKOUT, tpEnvironment: 'sandbox' as const }],
+    ])('should give nothing for a workout of %s', async (_label, target) => {
+      const mock = await loadBuild('local', 'staging', WITH_ACTIVITY);
+
+      expect(await mock.mockActivityLookup(target)).toEqual({ status: 'off' });
+    });
+
+    it('should give nothing when the file names no activity', async () => {
+      const mock = await loadBuild('local', 'staging');
+
+      expect(await mock.mockActivityLookup(WORKOUT)).toEqual({ status: 'off' });
+    });
+
+    it('should give nothing on production PlanMyPeak', async () => {
+      const mock = await loadBuild('local', 'production', WITH_ACTIVITY);
+
+      expect(await mock.mockActivityLookup(WORKOUT)).toEqual({ status: 'off' });
+    });
+
+    it('should give nothing in a distribution build', async () => {
+      const mock = await loadBuild('production', 'staging', WITH_ACTIVITY);
+
+      expect(await mock.mockActivityLookup(WORKOUT)).toEqual({ status: 'off' });
     });
   });
 });

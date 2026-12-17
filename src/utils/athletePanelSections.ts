@@ -18,7 +18,22 @@ export const ATHLETE_PANEL_SECTIONS = [
   'powerLevels',
   'powerCurve',
   'fatigueResistance',
+  'coachFeedback',
+  'aerobicDecoupling',
+  'similarEfforts',
+  'activityComparison',
 ] as const;
+
+/**
+ * The sections of the activity view, drawn in place of the others while the
+ * coach has one of the athlete's workouts open on the calendar.
+ */
+export const ACTIVITY_VIEW_SECTIONS = [
+  'coachFeedback',
+  'aerobicDecoupling',
+  'similarEfforts',
+  'activityComparison',
+] as const satisfies readonly (typeof ATHLETE_PANEL_SECTIONS)[number][];
 
 export type AthletePanelSectionKey = (typeof ATHLETE_PANEL_SECTIONS)[number];
 
@@ -42,6 +57,10 @@ export const ATHLETE_PANEL_SECTION_LABELS: Record<
   powerLevels: 'Power levels',
   powerCurve: 'Power-duration curve',
   fatigueResistance: 'Fatigue resistance',
+  coachFeedback: 'Activity: coach feedback',
+  aerobicDecoupling: 'Activity: aerobic decoupling',
+  similarEfforts: 'Activity: similar efforts',
+  activityComparison: 'Activity: progress comparison',
 };
 
 /** The load check is drawn inside the This week card and needs its week. */
@@ -94,3 +113,7 @@ export function effectiveAthletePanelSections(
 
 export const ALL_ATHLETE_PANEL_SECTIONS_VISIBLE: AthletePanelSectionVisibility =
   athletePanelSectionVisibility([]);
+
+export function isActivityViewSection(key: AthletePanelSectionKey): boolean {
+  return (ACTIVITY_VIEW_SECTIONS as readonly string[]).includes(key);
+}

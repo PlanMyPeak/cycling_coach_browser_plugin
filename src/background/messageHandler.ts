@@ -27,6 +27,12 @@ import {
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { captureTelemetry } from '@/services/telemetryService';
 import {
+  handleGetPlanMyPeakActivityComparison,
+  handleGetPlanMyPeakActivityEfforts,
+  handleGetPlanMyPeakActivityReview,
+  handleResolvePlanMyPeakActivity,
+} from '@/background/athletePanel/activityHandlers';
+import {
   handleGetPlanMyPeakAthleteFatigueResistance,
   handleGetPlanMyPeakAthleteLoadCheck,
   handleGetPlanMyPeakAthletePeakPower,
@@ -1975,6 +1981,18 @@ export async function handleMessage(
 
     case 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE':
       return await handleGetPlanMyPeakAthleteFatigueResistance(message, sender);
+
+    case 'RESOLVE_PLANMYPEAK_ACTIVITY':
+      return await handleResolvePlanMyPeakActivity(message, sender);
+
+    case 'GET_PLANMYPEAK_ACTIVITY_REVIEW':
+      return await handleGetPlanMyPeakActivityReview(message, sender);
+
+    case 'GET_PLANMYPEAK_ACTIVITY_EFFORTS':
+      return await handleGetPlanMyPeakActivityEfforts(message, sender);
+
+    case 'GET_PLANMYPEAK_ACTIVITY_COMPARISON':
+      return await handleGetPlanMyPeakActivityComparison(message, sender);
 
     case 'SITE_CONTROL_REQUEST':
       return await handleSiteControlRequest(message, sender);

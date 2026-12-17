@@ -57,11 +57,14 @@ import { classifyErrorMessage } from '@/utils/errorReport';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { logger } from '@/utils/logger';
 
-function refused<T>(message: string): ApiResponse<T> {
+export function refused<T>(message: string): ApiResponse<T> {
   return { success: false, error: { message } };
 }
 
-function fromTab(sender: chrome.runtime.MessageSender, type: string): boolean {
+export function fromTab(
+  sender: chrome.runtime.MessageSender,
+  type: string
+): boolean {
   if (sender.tab) {
     logger.warn(`Rejected ${type} from a tab`);
     return true;
@@ -75,7 +78,7 @@ function fromTab(sender: chrome.runtime.MessageSender, type: string): boolean {
  * A read that was not sent for lack of a usable session is not a broken
  * extension and is not reported.
  */
-function reportReadFailure<T>(
+export function reportReadFailure<T>(
   operation: AthletePanelReadOperation,
   result: ApiResponse<T>
 ): void {

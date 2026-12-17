@@ -364,6 +364,55 @@ this, and nothing SHALL be stored.
   the athlete is not resolved
 - **THEN** no activity view is shown
 
+### Requirement: Activity view shows PlanMyPeak's read of the open workout
+
+For an open workout that PlanMyPeak has named an activity for, the activity view SHALL show
+the coach feedback, aerobic decoupling, the repeats of the same effort within the ride and
+the comparison with earlier rides, read-only. It SHALL show activity data only when
+PlanMyPeak says the activity belongs to the resolved athlete.
+
+#### Scenario: No activity is named
+
+- **WHEN** nothing names a PlanMyPeak activity for the open workout
+- **THEN** the view names the TrainingPeaks workout and shows no PlanMyPeak data, and no
+  activity read is sent
+
+#### Scenario: Activity of the resolved athlete
+
+- **WHEN** an activity is named and its review says it belongs to the resolved athlete
+- **THEN** the view shows the activity's title and date and the four sections
+
+#### Scenario: Activity of another athlete
+
+- **WHEN** the review says the activity belongs to a different athlete
+- **THEN** no activity data is shown, and the efforts and comparison are not requested
+
+#### Scenario: Review fails
+
+- **WHEN** the review cannot be read
+- **THEN** the view says the activity could not be read, offers a retry, and requests
+  nothing else
+
+#### Scenario: One block is unreadable
+
+- **WHEN** the feedback in the review is in an unexpected shape
+- **THEN** the feedback card says there is none and aerobic decoupling is still shown
+
+#### Scenario: Nothing to compare
+
+- **WHEN** PlanMyPeak says the ride has no comparable earlier session
+- **THEN** the comparison is not requested and the card says so
+
+#### Scenario: Hidden activity section
+
+- **WHEN** the coach has hidden "Activity: similar efforts" in Settings
+- **THEN** that card is not drawn and the efforts are not requested
+
+#### Scenario: Coach-edited feedback
+
+- **WHEN** the coach has edited the feedback in PlanMyPeak
+- **THEN** their text is shown as plain text in place of the generated feedback
+
 ### Requirement: Panel follows the tab's athlete
 
 While open, the panel SHALL update when its tab's athlete changes, and SHALL never show data

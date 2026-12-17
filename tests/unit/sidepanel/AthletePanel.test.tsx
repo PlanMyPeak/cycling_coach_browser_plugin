@@ -26,6 +26,10 @@ vi.mock('@/hooks/useAthletePanel', () => ({
 vi.mock('@/hooks/useAthletePanelSections', () => ({
   useAthletePanelSections: (): unknown => sectionsMock(),
 }));
+const activityMock = vi.fn();
+vi.mock('@/hooks/useActivityPanel', () => ({
+  useActivityPanel: (...args: unknown[]): unknown => activityMock(...args),
+}));
 const workoutViewMock = vi.fn();
 vi.mock('@/hooks/useTabWorkoutView', () => ({
   useTabWorkoutView: (): unknown => workoutViewMock(),
@@ -251,6 +255,8 @@ describe('AthletePanel', () => {
   beforeEach(() => {
     showSections();
     workoutViewMock.mockReturnValue(null);
+    activityMock.mockReset();
+    activityMock.mockReturnValue({ kind: 'not_available' });
   });
 
   it('should show the athlete, the link and the training state as the dashboard does', () => {
@@ -767,6 +773,51 @@ describe('AthletePanel', () => {
       expect(
         screen.getByRole('heading', { name: 'Example Athlete' })
       ).toBeInTheDocument();
+    });
+
+    it('should ask for the activity of the open workout, for the resolved athlete', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(activityMock).toHaveBeenLastCalledWith(
+        {
+          environment: 'production',
+          tpEnvironment: 'production',
+          tpAthleteId: '4100001',
+          athleteId: ATHLETE_ID,
+          tpWorkoutId: '9000001',
+        },
+        { efforts: true, comparison: true }
+      );
+    });
+
+    it('should ask for no activity while no workout is open', () => {
+      show(athleteState());
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(activityMock).toHaveBeenLastCalledWith(null, expect.anything());
+    });
+
+    it('should not ask for the reads of hidden activity sections', () => {
+      show(athleteState());
+      workoutViewMock.mockReturnValue(OPEN);
+      sectionsMock.mockReturnValue({
+        isLoaded: true,
+        visibility: athletePanelSectionVisibility([
+          'similarEfforts',
+          'activityComparison',
+        ]),
+      });
+
+      render(<AthletePanel tabId={7} />);
+
+      expect(activityMock).toHaveBeenLastCalledWith(expect.anything(), {
+        efforts: false,
+        comparison: false,
+      });
     });
 
     it('should go back to the athlete when the workout is closed', () => {
