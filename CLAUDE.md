@@ -845,7 +845,7 @@ so rows show the athlete id and workout day.
 A native `chrome.sidePanel`, enabled on TrainingPeaks tabs only, that shows a
 read-only PlanMyPeak summary (name, CTL/ATL/TSB, current week, "Open in
 PlanMyPeak") of the athlete in the tab URL (`#calendar/athletes/{id}`). Full
-design: `openspec/changes/add-tp-athlete-side-panel/design.md`. Request and
+design: `openspec/changes/archive/2026-12-17-add-tp-athlete-side-panel/design.md`. Request and
 response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 **Key files**:
