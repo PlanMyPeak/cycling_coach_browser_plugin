@@ -1,30 +1,43 @@
 import type { ReactElement, ReactNode } from 'react';
 
 import type { AthletePanelSection } from '@/hooks/useAthletePanel';
+import { ActivityIcon, type ActivityIconName } from '@/sidepanel/activityIcons';
 import {
   CARD_CLASS,
   ERROR_CLASS,
-  MONO_LABEL_CLASS,
   QUIET_CLASS,
   RETRY_BUTTON_CLASS,
 } from '@/sidepanel/cardStyles';
+
+/** The look of a card's heading on PlanMyPeak's activity review. */
+export const CARD_HEADING_CLASS = 'text-base font-semibold text-[#1b2540]';
 
 /** The frame every card of the activity view shares. */
 export function Card({
   testId,
   title,
+  icon,
   aside,
   children,
 }: {
   testId: string;
   title: string;
+  icon?: ActivityIconName;
   aside?: ReactNode;
   children: ReactNode;
 }): ReactElement {
   return (
-    <section data-testid={testId} className={`mt-3 ${CARD_CLASS}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={MONO_LABEL_CLASS}>{title}</h2>
+    <section data-testid={testId} className={`mt-3 @container ${CARD_CLASS}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className={`flex items-center gap-2 ${CARD_HEADING_CLASS}`}>
+          {icon && (
+            <ActivityIcon
+              name={icon}
+              className="h-[18px] w-[18px] text-[#2563eb]"
+            />
+          )}
+          {title}
+        </h2>
         {aside}
       </div>
       <div className="mt-2">{children}</div>

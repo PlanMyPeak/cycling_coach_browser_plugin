@@ -7,10 +7,12 @@ import type {
 import {
   changePct,
   comparisonAnchor,
+  comparisonDescription,
   comparisonKpis,
   decouplingCellTone,
   decouplingReasonText,
   decouplingTier,
+  decouplingTrackPosition,
   feedbackEmptyText,
   groupRepeatsInRide,
   isDecouplingShown,
@@ -445,21 +447,53 @@ describe('activityPanelModel', () => {
     });
   });
 
+  describe('decouplingTrackPosition', () => {
+    it('should place a value in its third of the track, kept off the ends', () => {
+      expect(decouplingTrackPosition(5)).toBeCloseTo(100 / 3);
+      expect(decouplingTrackPosition(7.5)).toBeCloseTo(50);
+      expect(decouplingTrackPosition(10)).toBeCloseTo(200 / 3);
+      expect(decouplingTrackPosition(2.5)).toBeCloseTo(100 / 6);
+      expect(decouplingTrackPosition(-20)).toBe(2);
+      expect(decouplingTrackPosition(40)).toBe(98);
+    });
+  });
+
+  describe('comparisonDescription', () => {
+    it('should name the session and how many earlier rides it is measured against', () => {
+      const ride = (isAnchor: boolean): ComparedRide => ({
+        activityId: isAnchor ? 'now' : 'old',
+        workoutDate: '2026-12-10',
+        label: 'Sweet spot 3 x 15',
+        isAnchor,
+        durationSeconds: null,
+        avgPowerWatts: null,
+        normalizedPowerWatts: null,
+        tss: null,
+        avgHeartRateBpm: null,
+        aerobicDecouplingPct: null,
+      });
+      expect(comparisonDescription([ride(false), ride(true)])).toMatch(
+        /^Sweet spot 3 x 15 versus the last 1 time it was ridden, over 12 months\./
+      );
+      expect(comparisonDescription([])).toMatch(/^How this ride compares/);
+    });
+  });
+
   describe('feedbackEmptyText', () => {
     const ride = { isCompleted: true, isAnalyzable: true };
 
     it.each([
-      ['awaiting_selection', ride, /waiting for the coach to choose/],
-      ['pending', ride, /being prepared/],
+      ['awaiting_selection', ride, /Pick the one you think is better/],
+      ['pending', ride, /Generating AI feedback/],
       ['failed', ride, /could not be generated/],
-      ['analysis_only', ride, /too old/],
+      ['analysis_only', ride, /compliance analysis only/],
       [
         'none',
         { ...ride, isCompleted: false },
         /once the workout is completed/,
       ],
       ['none', { ...ride, isAnalyzable: false }, /power stream and an FTP/],
-      ['none', ride, /No feedback has been generated/],
+      ['none', ride, /No AI feedback has been generated/],
     ] as const)('should explain %s', (status, activity, text) => {
       expect(feedbackEmptyText(status, activity)).toMatch(text);
     });

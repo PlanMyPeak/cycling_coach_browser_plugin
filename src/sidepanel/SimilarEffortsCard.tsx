@@ -34,8 +34,8 @@ import {
  */
 
 const TONE_CLASS: Record<RepeatTone, string> = {
-  good: 'text-[#15803d]',
-  watch: 'text-[#c2410c]',
+  good: 'text-[#22c55e]',
+  watch: 'text-[#fbbf24]',
   bad: 'text-[#b91c1c]',
   muted: 'text-[#4b5563]',
 };
@@ -585,6 +585,7 @@ export function SimilarEffortsCard({
     <Card
       testId="card-similar-efforts"
       title="Similar efforts"
+      icon="compare"
       aside={
         groups && (
           <div
@@ -622,8 +623,8 @@ export function SimilarEffortsCard({
     >
       <SectionBody section={section} what="The efforts of this ride">
         {() => (
-          <div className="@container">
-            <p className={CAPTION_CLASS}>
+          <div>
+            <p className="text-sm text-[#4b5563]">
               Repeats of the same effort in this ride · same zone, duration
               within 10% · each line scaled to its own range
             </p>

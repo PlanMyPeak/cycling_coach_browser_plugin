@@ -1011,7 +1011,8 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   The rules behind the cards (repeat grouping and metric rows, decoupling
   tiers, this ride against earlier ones, the compliance score and ride
   environment) live in `src/utils/activityPanelModel.ts`; the view
-  (`src/sidepanel/ActivityView.tsx`, `SimilarEffortsCard.tsx`) is read-only
+  (`src/sidepanel/ActivityView.tsx`, `ActivityReviewCards.tsx`,
+  `SimilarEffortsCard.tsx`, `ProgressComparisonCard.tsx`) is read-only
   and shows the coach's own text as text, never as markup. The five cards
   are sections like any other (`ACTIVITY_VIEW_SECTIONS`).
 - **What also exists in PlanMyPeak's app is drawn the way PlanMyPeak draws

@@ -210,6 +210,11 @@ describe('ActivityView', () => {
       expect(card).toHaveTextContent('Late fade');
       expect(card).toHaveTextContent('Fuel earlier');
       expect(card).toHaveTextContent('[Rep 2] Faded late');
+      expect(card).toHaveTextContent('Coach Feedback');
+      expect(card).toHaveTextContent('Cached');
+      expect(card).toHaveTextContent('Areas for Improvement');
+      expect(card).toHaveTextContent('Action Items');
+      expect(card).toHaveTextContent('Segment Notes');
     });
 
     it("should show the coach's own edit as plain text in place of the generated feedback", () => {
@@ -223,7 +228,8 @@ describe('ActivityView', () => {
       );
 
       const card = screen.getByTestId('card-coach-feedback');
-      expect(card).toHaveTextContent('Edited by the coach');
+      expect(card).toHaveTextContent('Coach edit');
+      expect(card).toHaveTextContent('Edited by a coach');
       expect(card).toHaveTextContent('## Well done <b>Keep</b> it up');
       expect(card.querySelector('b')).toBeNull();
       expect(card).not.toHaveTextContent('Steady ride.');
@@ -237,7 +243,7 @@ describe('ActivityView', () => {
       );
 
       expect(screen.getByTestId('card-coach-feedback')).toHaveTextContent(
-        'Feedback could not be generated for this activity.'
+        'AI coach feedback could not be generated for this activity.'
       );
     });
 
@@ -249,7 +255,7 @@ describe('ActivityView', () => {
       );
 
       const card = screen.getByTestId('card-coach-feedback');
-      expect(card).toHaveTextContent('waiting for the coach to choose');
+      expect(card).toHaveTextContent('Two AI feedback versions were generated');
       expect(card).not.toHaveTextContent('Steady ride.');
     });
   });
@@ -264,7 +270,19 @@ describe('ActivityView', () => {
       expect(card).toHaveTextContent('EF 1.50 → 1.45');
       expect(card).toHaveTextContent('over 60 min · high confidence');
       expect(card).toHaveTextContent('planned Zone 2 segment');
-      expect(card).toHaveTextContent('Under 5%');
+      expect(card).toHaveTextContent('Aerobic Decoupling');
+      expect(screen.getByTestId('decoupling-direction')).toHaveTextContent(
+        'Stable'
+      );
+      expect(card).toHaveTextContent('Lower is better.');
+      expect(card).toHaveTextContent('Under 5%Excellent stability');
+      expect(card).toHaveTextContent('5-10%Moderate drift');
+      expect(card).toHaveTextContent('Above 10%Check fuel & base');
+      // 3.24% sits in the first third of the track.
+      expect(screen.getByTestId('decoupling-track-marker')).toHaveAttribute(
+        'data-position',
+        '22'
+      );
     });
 
     it('should leave the card out when nothing was computed', () => {
@@ -528,14 +546,29 @@ describe('ActivityView', () => {
         '231 W+21vs 210 W avg'
       );
       expect(screen.getByTestId('comparison-kpi-decoupling')).toHaveTextContent(
-        '3.2%−2.8ptvs 6.0% avg'
+        '3.2%−2.8ptvs 6% avg'
       );
       expect(card).toHaveTextContent('More power for the same heart rate.');
       expect(card).toHaveTextContent('Higher power');
       expect(card).toHaveTextContent('Repeat in two weeks');
 
+      expect(card).toHaveTextContent(
+        'Sweet spot 3 x 15 versus the last 1 time it was ridden, over 12 months.'
+      );
+      expect(screen.getByTestId('comparison-trend')).toHaveTextContent(
+        'Across the last 2 repeats'
+      );
+      expect(
+        screen.getByTestId('comparison-trend-normalizedPower')
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('comparison-trend-avgHr')).toBeInTheDocument();
+      expect(card).toHaveTextContent('What improved');
+      expect(card).toHaveTextContent('Next time');
+      expect(screen.getByTestId('comparison-anchor-row')).toHaveTextContent(
+        '10 Dec 2026Sweet spot 3 x 15This ride'
+      );
       const rows = within(card).getAllByRole('row');
-      expect(rows[1]).toHaveTextContent('10 Dec 2026· This ride');
+      expect(rows[1]).toBe(screen.getByTestId('comparison-anchor-row'));
       expect(rows[2]).toHaveTextContent('1 Oct 2026');
       expect(card).toHaveTextContent('1 matching ride left out');
     });
@@ -557,7 +590,7 @@ describe('ActivityView', () => {
       );
 
       expect(screen.getByTestId('comparison-verdict')).toHaveTextContent(
-        'Held steadySent to TrainingPeaks: "Same as last time"'
+        'Held steadySent to TrainingPeaks: “Same as last time”'
       );
     });
 
@@ -565,7 +598,7 @@ describe('ActivityView', () => {
       draw(activity({ comparison: null }));
 
       expect(screen.getByTestId('card-activity-comparison')).toHaveTextContent(
-        'This ride has no comparable earlier session yet.'
+        'This ride has no comparable earlier session yet — a comparison needs a structurally-identical ride'
       );
     });
 
@@ -583,6 +616,23 @@ describe('ActivityView', () => {
         'No comparison has been generated for this ride yet.'
       );
     });
+  });
+
+  it('should show the written read as pending, and the numbers, while no verdict exists', () => {
+    draw(
+      activity({
+        comparison: {
+          status: 'ready',
+          data: { ...COMPARISON, verdict: null },
+        },
+      })
+    );
+
+    expect(screen.getByTestId('comparison-verdict-pending')).toHaveTextContent(
+      "The written read isn't available for this ride yet."
+    );
+    expect(screen.getByTestId('comparison-kpi-avgPower')).toBeInTheDocument();
+    expect(screen.queryByText('What improved')).not.toBeInTheDocument();
   });
 
   describe('compliance assessment', () => {

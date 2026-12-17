@@ -33,14 +33,25 @@ export function decouplingTier(pct: number): DecouplingTier {
   return 'concerning';
 }
 
-export const DECOUPLING_TIER_TEXT: Record<DecouplingTier, string> = {
-  efficiency_gain:
-    'Efficiency gain; usually a cold start where heart rate caught up to the effort.',
-  good: 'Under 5%: excellent aerobic stability.',
-  moderate: '5-10%: moderate drift; fatigue, heat or pacing showing up.',
-  concerning:
-    'Above 10%: significant decoupling; check fueling, heat or aerobic base.',
-};
+/**
+ * Where a decoupling value sits on the three-band track (good, caution,
+ * bad), as a percentage of its width. Each band is a third; the middle one
+ * spans 5-10%, and the outer ones reach one band's worth past their edge.
+ * Kept a little in from either end so the marker is always seen whole.
+ */
+export function decouplingTrackPosition(pct: number): number {
+  const low = DECOUPLING_GOOD_BELOW_PCT;
+  const high = DECOUPLING_HIGH_FROM_PCT;
+  const span = high - low;
+  const third = 100 / 3;
+  const position =
+    pct < low
+      ? ((pct - (low - span)) / span) * third
+      : pct <= high
+        ? third + ((pct - low) / span) * third
+        : 2 * third + ((pct - high) / span) * third;
+  return Math.min(98, Math.max(2, position));
+}
 
 export const DECOUPLING_DIRECTION_LABEL: Record<
   'positive_drift' | 'stable' | 'efficiency_gain',
@@ -56,17 +67,31 @@ const ALWAYS_SHOWN_REASON = 'no_power_or_ftp';
 
 const DECOUPLING_REASON_TEXT: Record<string, string> = {
   no_hr_stream:
-    "No heart-rate data was recorded for this workout, so aerobic decoupling can't be measured.",
+    "No heart-rate data was recorded for this workout, so we can't measure aerobic decoupling.",
   no_power_stream:
-    "No power data was recorded for this workout, so aerobic decoupling can't be measured.",
-  no_power_or_ftp:
-    'Aerobic decoupling needs recorded power and an FTP for the athlete.',
+    'We have your heart-rate data, but no power data — decoupling needs both to compare effort to response.',
+  no_work_intervals:
+    "We couldn't find a sustained steady effort in this session — decoupling is measured over time, not in short bursts.",
+  hr_unusable:
+    'The selected segment does not have enough usable heart-rate data in both halves for a reliable comparison.',
   duration_below_minimum:
     'The recorded Zone 2 segment is shorter than 45 minutes, so decoupling would not be meaningful.',
+  stop_go_motion_pattern:
+    'This workout has too much stop-and-go — decoupling needs a steady effort to measure the drift cleanly.',
+  no_planned_structure_and_telemetry_inconclusive:
+    "There was no planned workout to compare against, and we couldn't reliably pick out a steady effort from the data.",
+  no_power_or_ftp:
+    'We have your power data, but no FTP is set for the athlete — decoupling needs FTP for its baseline.',
   insufficient_zone2_duration:
-    'Aerobic decoupling needs a continuous Zone 2 segment of at least 45 minutes.',
+    'Aerobic decoupling needs a continuous planned Zone 2 segment of at least 45 minutes.',
+  power_unusable:
+    'The selected segment has incomplete or invalid power data, so decoupling would not be reliable.',
+  actual_zone2_execution_insufficient:
+    'The selected segment did not contain enough recorded Zone 2 riding for aerobic decoupling.',
+  effort_not_steady:
+    'Power varied too much across the selected segment for a reliable first-half to second-half comparison.',
   computation_error:
-    'Something went wrong working out aerobic decoupling for this workout.',
+    'Something went wrong working out aerobic decoupling for this workout. The other measurements are unaffected, and the problem has been logged for us to look into.',
 };
 
 const DECOUPLING_REASON_FALLBACK =
@@ -464,6 +489,11 @@ export interface ComparisonKpi {
   /** This ride minus the baseline. */
   delta: number | null;
   tone: ComparisonTone;
+  /**
+   * How far this ride sits from the baseline next to the widest any ride
+   * did, 0-100: the length of the bar under the tile.
+   */
+  barPct: number;
 }
 
 const KPI_FIELDS: readonly {
@@ -537,12 +567,23 @@ export function comparisonKpis(
     const delta = value !== null && baseline !== null ? value - baseline : null;
 
     let tone: ComparisonTone = 'neutral';
-    if (delta !== null && baseline !== null && baseline !== 0) {
-      if (Math.abs(delta) / Math.abs(baseline) > COMPARISON_NOISE_SHARE) {
+    if (delta !== null && baseline !== null) {
+      if (
+        Math.abs(delta) / (Math.abs(baseline) || 1) >
+        COMPARISON_NOISE_SHARE
+      ) {
         tone = delta > 0 !== lowerIsBetter ? 'better' : 'worse';
       }
     }
-    return [{ key, label, value, baseline, delta, tone }];
+    const widest = Math.max(
+      ...recorded.map((entry) => Math.abs(entry - (baseline ?? 0))),
+      Math.abs(delta ?? 0)
+    );
+    const barPct =
+      delta === null || widest === 0
+        ? 0
+        : Math.min(100, Math.round((Math.abs(delta) / widest) * 100));
+    return [{ key, label, value, baseline, delta, tone, barPct }];
   });
 }
 
@@ -562,6 +603,18 @@ export const COMPARISON_VERDICT_LABEL: Record<
   regressed: 'Down on last time',
 };
 
+/** The line under the comparison's heading. */
+export function comparisonDescription(
+  sessions: readonly ComparedRide[]
+): string {
+  const anchor = sessions.find((session) => session.isAnchor);
+  const earlier = sessions.filter((session) => !session.isAnchor).length;
+  if (!anchor || earlier === 0) {
+    return 'How this ride compares to the same session done before, over the last 12 months. Based on recorded power, heart rate, and intensity — not compliance.';
+  }
+  return `${anchor.label} versus the last ${earlier} ${earlier === 1 ? 'time' : 'times'} it was ridden, over 12 months. Based on recorded power, heart rate, and intensity — not compliance.`;
+}
+
 // ── Coach feedback ──────────────────────────────────────────────────────────
 
 /** What the feedback card says when there is no feedback to show. */
@@ -569,25 +622,26 @@ export function feedbackEmptyText(
   status: ActivityFeedbackStatus,
   activity: { isCompleted: boolean; isAnalyzable: boolean }
 ): string {
+  // PlanMyPeak's wording, without the buttons the panel does not have.
   if (status === 'awaiting_selection') {
-    return 'Two versions of the feedback are waiting for the coach to choose one in PlanMyPeak.';
+    return 'Two AI feedback versions were generated for this activity. Pick the one you think is better in PlanMyPeak.';
   }
   if (status === 'pending') {
-    return 'Feedback for this activity is being prepared.';
+    return 'Generating AI feedback…';
   }
   if (status === 'failed') {
-    return 'Feedback could not be generated for this activity.';
+    return 'AI coach feedback could not be generated for this activity. You can retry generation in PlanMyPeak.';
   }
   if (status === 'analysis_only') {
-    return 'This activity was too old for feedback when it was analysed.';
+    return "This activity was already more than 48 hours old when it first reached us, so it received the compliance analysis only — AI coach feedback isn't generated automatically for back-dated workouts. You can generate it in PlanMyPeak.";
   }
   if (!activity.isCompleted) {
-    return 'Feedback can be generated once the workout is completed.';
+    return 'AI feedback can be generated once the workout is completed.';
   }
   if (!activity.isAnalyzable) {
-    return "Feedback needs a recorded power stream and an FTP, so it isn't available for this ride.";
+    return "AI feedback needs a recorded power stream and an FTP, so it isn't available for this ride.";
   }
-  return 'No feedback has been generated for this activity yet.';
+  return 'No AI feedback has been generated for this activity yet.';
 }
 
 // ── Compliance ──────────────────────────────────────────────────────────────

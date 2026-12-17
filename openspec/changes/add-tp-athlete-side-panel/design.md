@@ -514,15 +514,28 @@ comparison with earlier rides of the same session.
   own), is offered on staging and local only, and replaces only the "which activity"
   answer: the review's athlete check still applies. Distribution builds are compiled
   without it. No such field exists for the athlete.
-- **Drawn as PlanMyPeak draws it.** Similar efforts and compliance use the layout and
-  wording of PlanMyPeak's activity review: similar efforts as one row per metric (range, a
-  line scaled to its own range, first → last, change toned good / watch / bad and untoned
-  inside 2%), with a metric picker, a hover read-out and a table toggle; compliance as a
-  score tile beside a coach-only note, the ride's indoor/outdoor classification and the
-  summary, under the time of the analysis. The panel is usually narrower than 560px, so the
-  efforts rows show in their narrow form (the line under each row, no header row); a wider
-  panel shows the four columns. Coach feedback, aerobic decoupling and progress comparison
-  still have the panel's own layout and are to be brought in line the same way.
+- **Drawn as PlanMyPeak draws it.** Every activity card uses the layout, wording, order
+  and colours of PlanMyPeak's activity review, without the actions the panel does not have
+  (edit, revert, generate, regenerate, choose a version):
+  - coach feedback: heading with its badge ("Cached" / "Coach edit"), narrative, then
+    Strengths, Areas for Improvement, Action Items and Segment Notes, each with its icon;
+  - aerobic decoupling: the signed value large and toned, a direction pill, EF first →
+    second half, duration and confidence, then "Lower is better" and the three-band track
+    (under 5%, 5-10%, above 10%) with a marker;
+  - similar efforts: one row per metric (range, a line scaled to its own range, first →
+    last, change toned good / watch / bad and untoned inside 2%), a metric picker, a hover
+    read-out and a table toggle;
+  - progress comparison: the description, the verdict panel (or a pending panel) beside
+    the four headline numbers with their bars, the trend across the rides (normalised
+    power and average heart rate by default, each line on its own range), the read-out
+    with "What improved" and "Next time", then the session detail table;
+  - compliance: a score tile beside a coach-only note, the ride's indoor/outdoor
+    classification and the summary, under the time of the analysis.
+    The panel is usually narrower than PlanMyPeak's page, so cards show the narrow form of
+    the same layout (stacked columns, rows wrapping). The coach's edited feedback is shown as
+    plain text, not rendered as markdown, and its editor is not named (that needs another
+    read); the trend has no axis labels or hover read-out and the session table has no
+    column picker.
 - **Five more sections** in the coach's section list (the fifth, compliance, comes from the
   review answer and costs no read), so each can be hidden and a hidden one is not
   requested.

@@ -369,8 +369,7 @@ this, and nothing SHALL be stored.
 For an open workout that PlanMyPeak has named an activity for, the activity view SHALL show
 the coach feedback, aerobic decoupling, the repeats of the same effort within the ride,
 the comparison with earlier rides and PlanMyPeak's compliance assessment, read-only. It
-SHALL lay out the similar efforts and the compliance assessment as PlanMyPeak's own activity
-review does. It SHALL show activity data only when PlanMyPeak says the activity belongs to
+SHALL lay out each of them as PlanMyPeak's own activity review does, without its actions. It SHALL show activity data only when PlanMyPeak says the activity belongs to
 the resolved athlete.
 
 #### Scenario: No activity is named
