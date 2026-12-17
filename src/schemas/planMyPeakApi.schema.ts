@@ -405,6 +405,31 @@ export const PlanMyPeakCoachSessionSchema = z
   .object({ coach: PlanMyPeakCoachSchema })
   .transform((session) => session.coach);
 
+/**
+ * A signed-in PlanMyPeak session that is explicitly not a coach: `/me`
+ * answered with `coach: null` (an athlete account). This is a normal account,
+ * not a contract break, so it is told apart from a body without a `coach` key
+ * at all, which still counts as an unusable answer.
+ */
+export function isPlanMyPeakNonCoachSession(body: unknown): boolean {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'coach' in body &&
+    (body as { coach: unknown }).coach === null
+  );
+}
+
+/** Stored under `mypeak_account_kind`; written by the background only. */
+export const PlanMyPeakAccountKindRecordSchema = z.object({
+  subject: z.string().min(1),
+  kind: z.enum(['coach', 'athlete']),
+});
+
+export type PlanMyPeakAccountKindRecord = z.infer<
+  typeof PlanMyPeakAccountKindRecordSchema
+>;
+
 export type PlanMyPeakCoachExternalId = z.infer<
   typeof PlanMyPeakCoachExternalIdSchema
 >;

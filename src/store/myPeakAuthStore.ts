@@ -4,6 +4,7 @@
 
 import { create } from 'zustand';
 import * as myPeakAuthService from '@/services/myPeakAuthService';
+import { PLANMYPEAK_AUTH_ERRORS } from '@/utils/uiStrings';
 
 interface MyPeakAuthState {
   isAuthenticated: boolean;
@@ -12,7 +13,15 @@ interface MyPeakAuthState {
   token: string | null;
   tokenAge: number | null;
   isRefreshing: boolean;
+  /**
+   * Whether the session is a real one without a coach profile (an athlete).
+   * Null until known: first from the background's record of the last
+   * validation for this same account, then from validation itself. Never
+   * reset by a re-read of the token, so the popup layout does not flip.
+   */
+  isNotCoachAccount: boolean | null;
 
+  loadRememberedAccountKind: () => Promise<void>;
   refreshAuth: () => Promise<void>;
   validateAuth: () => Promise<void>;
   clearAuth: () => Promise<void>;
@@ -31,6 +40,19 @@ export const useMyPeakAuthStore = create<MyPeakAuthState>((set, get) => ({
   token: null,
   tokenAge: null,
   isRefreshing: false,
+  isNotCoachAccount: null,
+
+  loadRememberedAccountKind: async () => {
+    try {
+      const remembered = await myPeakAuthService.getRememberedNotCoachAccount();
+      // Validation may already have answered; it wins.
+      if (get().isNotCoachAccount === null && remembered !== null) {
+        set({ isNotCoachAccount: remembered });
+      }
+    } catch {
+      // Only a head start: validation still answers.
+    }
+  },
 
   refreshAuth: async () => {
     if (get().isRefreshing) {
@@ -101,13 +123,14 @@ export const useMyPeakAuthStore = create<MyPeakAuthState>((set, get) => ({
           token: null,
           tokenAge: null,
           isLoading: false,
+          isNotCoachAccount: false,
         });
         return;
       }
 
-      const isValid = await myPeakAuthService.validateToken();
+      const validity = await myPeakAuthService.validateToken();
 
-      if (!isValid) {
+      if (validity !== 'valid') {
         const token = await myPeakAuthService.getAuthToken();
         const tokenAge = await myPeakAuthService.getTokenAge();
         set({
@@ -115,9 +138,12 @@ export const useMyPeakAuthStore = create<MyPeakAuthState>((set, get) => ({
           token,
           tokenAge,
           isLoading: false,
-          error: token
-            ? 'PlanMyPeak token present but validation failed'
-            : 'PlanMyPeak authentication token missing',
+          isNotCoachAccount: !!token && validity === 'not_coach',
+          error: !token
+            ? PLANMYPEAK_AUTH_ERRORS.TOKEN_MISSING
+            : validity === 'not_coach'
+              ? PLANMYPEAK_AUTH_ERRORS.NOT_COACH
+              : PLANMYPEAK_AUTH_ERRORS.VALIDATION_FAILED,
         });
         return;
       }
@@ -129,11 +155,14 @@ export const useMyPeakAuthStore = create<MyPeakAuthState>((set, get) => ({
         token,
         tokenAge,
         isLoading: false,
+        isNotCoachAccount: false,
         error: null,
       });
     } catch (error) {
       set({
         isLoading: false,
+        // Settle an unknown kind so the popup does not wait forever.
+        isNotCoachAccount: get().isNotCoachAccount ?? false,
         error:
           error instanceof Error
             ? error.message
@@ -151,6 +180,7 @@ export const useMyPeakAuthStore = create<MyPeakAuthState>((set, get) => ({
         token: null,
         tokenAge: null,
         isLoading: false,
+        isNotCoachAccount: false,
       });
     } catch (error) {
       set({
@@ -170,6 +200,13 @@ export const useMyPeakAuthStore = create<MyPeakAuthState>((set, get) => ({
     token: string | null,
     tokenAge: number | null
   ) => {
-    set({ isAuthenticated, token, tokenAge, error: null });
+    set({
+      isAuthenticated,
+      token,
+      tokenAge,
+      error: null,
+      // A cleared token is no longer an athlete session.
+      ...(token === null ? { isNotCoachAccount: false } : {}),
+    });
   },
 }));

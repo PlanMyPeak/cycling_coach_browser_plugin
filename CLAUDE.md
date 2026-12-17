@@ -877,7 +877,17 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   `src/popup/components/AthletePanelSectionsCard.tsx` — the coach's choice of
   what the panel shows
 - `src/popup/components/OpenAthletePanelButton.tsx`,
-  `AthletePanelChipSettingCard.tsx` — popup entry and chip setting
+  `AthletePanelChipSettingCard.tsx` — popup entry (a toggle: it reads
+  whether the panel is open from `chrome.runtime.getContexts` and closes it
+  with `closeAthletePanelForTab`) and chip setting
+- `src/popup/components/AthleteAccountView.tsx` — the popup's main screen
+  for a PlanMyPeak athlete account (`/me` answered `coach: null`): no import
+  tabs, the panel controls instead. Imports stay coach-only; this changes
+  what is shown, not what is allowed. The main screen draws nothing until
+  the account kind is known, so an athlete never glimpses the tabs; the
+  background records the last answer as `mypeak_account_kind`
+  (`{ subject, kind }`, the token's own `sub`), and the popup uses it only
+  while the stored token has that same subject
 
 **Rules — do not weaken these when extending the panel**:
 

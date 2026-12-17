@@ -16,6 +16,7 @@ import {
   formatTokenAge,
   buildProviderStatusLabel,
   AUTH_STATUS_STRINGS,
+  planMyPeakSignInHint,
 } from '@/utils/uiStrings';
 import { AuthRow } from './shared/AuthRow';
 
@@ -101,7 +102,7 @@ export function AuthStatus(): ReactElement {
 
   const myPeakSubtitle = isMyPeakAuthenticated
     ? `${AUTH_STATUS_STRINGS.TOKEN_AGE_PREFIX} ${formatTokenAge(myPeakTokenAge)} ${AUTH_STATUS_STRINGS.PLANMYPEAK.SUPABASE_SUFFIX}`
-    : AUTH_STATUS_STRINGS.PLANMYPEAK.openToSignIn(planMyPeakHostLabel);
+    : planMyPeakSignInHint(planMyPeakHostLabel, myPeakError);
 
   const myPeakTooltip = isMyPeakAuthenticated
     ? `PlanMyPeak (${planMyPeakHostLabel}) Supabase token obtained ${formatTokenAge(myPeakTokenAge)}`

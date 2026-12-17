@@ -56,18 +56,78 @@ export const ATHLETE_PANEL_SECTION_LABELS: Record<
   restingHr: 'Resting HR 7D',
   thisWeek: 'This week',
   loadCheck: 'Next week load check',
-  rangePeaks: 'Peaks, last 90 days',
+  rangePeaks: 'Peaks',
   dailyPeaks: 'Daily peaks',
   powerLevels: 'Power levels',
   powerCurve: 'Power-duration curve',
   fatigueResistance: 'Fatigue resistance',
-  coachFeedback: 'Activity: coach feedback',
-  activityProfile: 'Activity: activity profile',
-  aerobicDecoupling: 'Activity: aerobic decoupling',
-  similarEfforts: 'Activity: similar efforts',
-  activityComparison: 'Activity: progress comparison',
-  compliance: 'Activity: compliance assessment',
+  coachFeedback: 'Coach feedback',
+  activityProfile: 'Activity profile',
+  aerobicDecoupling: 'Aerobic decoupling',
+  similarEfforts: 'Similar efforts',
+  activityComparison: 'Progress comparison',
+  compliance: 'Compliance assessment',
 };
+
+/** One heading of sections inside a view of the settings list. */
+export interface AthletePanelSectionGroup {
+  /** Null when the view has a single unnamed group. */
+  title: string | null;
+  sections: readonly AthletePanelSectionKey[];
+}
+
+/** One view of the panel, as the settings list groups it. */
+export interface AthletePanelSectionView {
+  id: 'athlete' | 'workout';
+  title: string;
+  description: string;
+  groups: readonly AthletePanelSectionGroup[];
+}
+
+/**
+ * How the settings list groups the sections: the athlete view, then the
+ * workout (activity) view that replaces it while a workout is open. Every
+ * section appears exactly once, and the workout view holds exactly
+ * {@link ACTIVITY_VIEW_SECTIONS}.
+ */
+export const ATHLETE_PANEL_SECTION_VIEWS: readonly AthletePanelSectionView[] = [
+  {
+    id: 'athlete',
+    title: 'Athlete view',
+    description: "Shown while an athlete's calendar is open",
+    groups: [
+      {
+        title: 'Training load',
+        sections: ['fitness', 'fatigue', 'form', 'restingHr'],
+      },
+      { title: 'Week', sections: ['thisWeek', 'loadCheck'] },
+      {
+        title: 'Power, last 90 days',
+        sections: [
+          'rangePeaks',
+          'dailyPeaks',
+          'powerLevels',
+          'powerCurve',
+          'fatigueResistance',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'workout',
+    title: 'Workout view',
+    description:
+      'Replaces the athlete view while a workout is open on the calendar',
+    groups: [{ title: null, sections: ACTIVITY_VIEW_SECTIONS }],
+  },
+];
+
+/** Every section of a view, in drawn order. */
+export function athletePanelViewSections(
+  view: AthletePanelSectionView
+): AthletePanelSectionKey[] {
+  return view.groups.flatMap((group) => [...group.sections]);
+}
 
 /** The load check is drawn inside the This week card and needs its week. */
 export const ATHLETE_PANEL_SECTION_PARENT: Partial<

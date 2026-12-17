@@ -508,6 +508,13 @@ export const STORAGE_KEYS = {
    */
   MYPEAK_TOKEN_ENVIRONMENT: 'mypeak_token_environment',
   MYPEAK_SUPABASE_API_KEY: 'mypeak_supabase_api_key',
+  /**
+   * The last validation's answer to "is this a coach account?", with the
+   * token subject it was judged for: `{ subject, kind: 'coach' | 'athlete' }`.
+   * Lets the popup draw the right layout before validation answers again;
+   * ignored when the stored token belongs to another subject.
+   */
+  MYPEAK_ACCOUNT_KIND: 'mypeak_account_kind',
   INTERVALS_API_KEY: 'intervals_api_key',
   CONNECTION_ENABLE_PLANMYPEAK: 'connection_enable_planmypeak',
   CONNECTION_ENABLE_INTERVALS: 'connection_enable_intervals',

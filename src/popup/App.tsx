@@ -16,6 +16,7 @@ import { ExportProgressBanner } from './components/ExportProgressBanner';
 import { ApiErrorNotification } from './components/ApiErrorNotification';
 import { AccountMismatchBanner } from './components/AccountMismatchBanner';
 import { OpenAthletePanelButton } from './components/OpenAthletePanelButton';
+import { AthleteAccountView } from './components/AthleteAccountView';
 import { useAuth } from '@/hooks/useAuth';
 import { useMyPeakAuth } from '@/hooks/useMyPeakAuth';
 import { useIntervalsConnection } from '@/hooks/useIntervalsConnection';
@@ -41,10 +42,14 @@ function App(): ReactElement {
     isLoading: isTrainingPeaksAuthLoading,
     refreshAuth: refreshTrainingPeaksAuth,
   } = useAuth();
-  const { isAuthenticated: isPlanMyPeakAuthenticated } = useMyPeakAuth();
+  const {
+    isAuthenticated: isPlanMyPeakAuthenticated,
+    isNotCoachAccount: isPlanMyPeakAthleteAccount,
+  } = useMyPeakAuth();
   const { isAuthenticated: isIntervalsAuthenticated } =
     useIntervalsConnection();
   const {
+    isLoading: isConnectionSettingsLoading,
     isPlanMyPeakEnabled,
     isIntervalsEnabled,
     setPlanMyPeakEnabled,
@@ -54,7 +59,17 @@ function App(): ReactElement {
     usePlanMyPeakEnvironment();
   const { pendingCount: pendingCapturedCount } = useCapturedWorkouts();
   const tpAuthRefresh = useProviderAuthRefresh('trainingpeaks');
-  const canAccessTrainingPeaksData = isTrainingPeaksAuthenticated;
+  // An athlete account cannot import, so it gets the panel settings instead
+  // of the import tabs and never loads TrainingPeaks libraries. Nothing is
+  // drawn until the account kind is known, so an athlete never glimpses the
+  // tabs; the kind is usually remembered locally and known at once.
+  const isLayoutKnown =
+    !isConnectionSettingsLoading &&
+    (!isPlanMyPeakEnabled || isPlanMyPeakAthleteAccount !== null);
+  const showAthleteView =
+    isPlanMyPeakEnabled && isPlanMyPeakAthleteAccount === true;
+  const canAccessTrainingPeaksData =
+    isLayoutKnown && isTrainingPeaksAuthenticated && !showAthleteView;
   const recentErrorCutoff = popupOpenedAt - 15 * 60 * 1000;
   const latestFailedLog =
     logs.find((log) => !log.success && log.timestamp >= recentErrorCutoff) ??
@@ -167,6 +182,8 @@ function App(): ReactElement {
           onIntervalsEnabledChange={setIntervalsEnabled}
           openLogs={openLogs}
         />
+      ) : !isLayoutKnown ? null : showAthleteView ? (
+        <AthleteAccountView onOpenSettings={() => setActiveView('settings')} />
       ) : (
         <>
           <ConnectionHealthSummary

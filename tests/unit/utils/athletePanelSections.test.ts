@@ -89,3 +89,25 @@ describe('athletePanelSections', () => {
     expect(effective.fitness).toBe(true);
   });
 });
+
+describe('ATHLETE_PANEL_SECTION_VIEWS', () => {
+  it('should list every section exactly once, the workout view being the activity sections', async () => {
+    const {
+      ATHLETE_PANEL_SECTIONS,
+      ATHLETE_PANEL_SECTION_VIEWS,
+      ACTIVITY_VIEW_SECTIONS,
+      athletePanelViewSections,
+    } = await import('@/utils/athletePanelSections');
+
+    const listed = ATHLETE_PANEL_SECTION_VIEWS.flatMap(
+      athletePanelViewSections
+    );
+    expect([...listed].sort()).toEqual([...ATHLETE_PANEL_SECTIONS].sort());
+    expect(new Set(listed).size).toBe(listed.length);
+
+    const workout = ATHLETE_PANEL_SECTION_VIEWS.find((v) => v.id === 'workout');
+    expect(workout && athletePanelViewSections(workout)).toEqual([
+      ...ACTIVITY_VIEW_SECTIONS,
+    ]);
+  });
+});

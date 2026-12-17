@@ -19,6 +19,7 @@ import {
   buildProviderStatusLabel,
   SETTINGS_STRINGS,
   AUTH_STATUS_STRINGS,
+  planMyPeakSignInHint,
 } from '@/utils/uiStrings';
 import {
   AVAILABLE_TRAININGPEAKS_ENVIRONMENTS,
@@ -276,7 +277,7 @@ function SettingsPageContent({
 
   const myPeakSubtitle = isMyPeakAuthenticated
     ? `${AUTH_STATUS_STRINGS.TOKEN_AGE_PREFIX} ${formatTokenAge(myPeakTokenAge)}`
-    : `${AUTH_STATUS_STRINGS.PLANMYPEAK.openToSignIn(planMyPeakHostLabel)}.`;
+    : `${planMyPeakSignInHint(planMyPeakHostLabel, myPeakError)}.`;
 
   const intervalsLabel = buildProviderStatusLabel(
     'Intervals.icu',

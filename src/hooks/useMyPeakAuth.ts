@@ -12,6 +12,7 @@ export function useMyPeakAuth(): {
   error: string | null;
   token: string | null;
   tokenAge: number | null;
+  isNotCoachAccount: boolean | null;
   refreshAuth: () => Promise<void>;
   validateAuth: () => Promise<void>;
   clearAuth: () => Promise<void>;
@@ -23,6 +24,8 @@ export function useMyPeakAuth(): {
     error,
     token,
     tokenAge,
+    isNotCoachAccount,
+    loadRememberedAccountKind,
     refreshAuth,
     validateAuth,
     clearAuth,
@@ -32,10 +35,12 @@ export function useMyPeakAuth(): {
 
   useEffect(() => {
     void (async () => {
+      // Local read first, so the layout is known before the network answers.
+      await loadRememberedAccountKind();
       await refreshAuth();
       await validateAuth();
     })();
-  }, [refreshAuth, validateAuth]);
+  }, [loadRememberedAccountKind, refreshAuth, validateAuth]);
 
   useEffect(() => {
     let debounceTimer: number | null = null;
@@ -113,6 +118,7 @@ export function useMyPeakAuth(): {
     error,
     token,
     tokenAge,
+    isNotCoachAccount,
     refreshAuth,
     validateAuth,
     clearAuth,

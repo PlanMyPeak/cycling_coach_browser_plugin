@@ -494,7 +494,44 @@ describe('messageHandler', () => {
       expect(init.headers.authorization).toBe('Bearer user-token');
     });
 
-    it.each([null, undefined, { email: 'coach@example.com' }])(
+    it('should report an athlete session (coach: null) as not a coach, keep its token and remember the kind', async () => {
+      const payload = btoa(JSON.stringify({ sub: 'user-1' }))
+        .replace(/=+$/, '')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_');
+      const token = `header.${payload}.signature`;
+      const mockRemove = vi.fn();
+      const mockSet = vi.fn().mockResolvedValue(undefined);
+      global.chrome = {
+        storage: {
+          local: {
+            get: vi.fn().mockResolvedValue({ mypeak_auth_token: token }),
+            set: mockSet,
+            remove: mockRemove,
+          },
+        },
+      } as any;
+      global.fetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            userId: 'user-123',
+            roles: ['athlete'],
+            coach: null,
+            athlete: { id: 'athlete-1' },
+          })
+        )
+      );
+
+      expect(
+        await handleMessage({ type: 'VALIDATE_MY_PEAK_TOKEN' }, mockSender)
+      ).toEqual({ valid: false, reason: 'not_coach' });
+      expect(mockRemove).not.toHaveBeenCalled();
+      expect(mockSet).toHaveBeenCalledWith({
+        mypeak_account_kind: { subject: 'user-1', kind: 'athlete' },
+      });
+    });
+
+    it.each([undefined, { email: 'coach@example.com' }])(
       'should reject validation without a usable coach profile (%j)',
       async (coach) => {
         global.chrome = {

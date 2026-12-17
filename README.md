@@ -107,9 +107,15 @@ tabs. It is read-only.
 
 - click the **PlanMyPeak panel** button at the bottom right of an athlete's
   calendar, or
-- open the extension popup and choose **Open athlete panel**, or
+- open the extension popup and choose **Open athlete panel** (when the panel
+  is already open the same button reads **Close athlete panel**), or
 - use the keyboard command, after assigning a key under your browser's
   extension shortcuts
+
+Signed in to PlanMyPeak with an athlete account rather than a coach account,
+the popup shows no import tabs (importing needs a coach account); its main
+screen shows the panel button, the TrainingPeaks button setting and the panel
+contents instead.
 
 Once open, the panel follows the tab: switch athletes in TrainingPeaks and it
 shows the new athlete. The TrainingPeaks athlete id from the tab's address is

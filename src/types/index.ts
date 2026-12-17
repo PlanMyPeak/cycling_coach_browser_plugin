@@ -69,6 +69,17 @@ export interface ValidateMyPeakTokenMessage {
 }
 
 /**
+ * Answer to VALIDATE_MY_PEAK_TOKEN. `reason: 'not_coach'` means the session is
+ * valid but belongs to an account without a coach profile (an athlete), which
+ * the extension cannot act for.
+ */
+export interface MyPeakTokenValidationResult {
+  valid: boolean;
+  userId?: string;
+  reason?: 'not_coach';
+}
+
+/**
  * Refresh a provider's captured token by opening a temporary background tab
  * on the site and closing it once the token lands. Never touches the coach's
  * own tabs. Handled in the background so it completes if the popup closes.

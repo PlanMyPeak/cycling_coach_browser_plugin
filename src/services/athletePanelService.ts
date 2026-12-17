@@ -44,6 +44,8 @@ interface SidePanelApi {
     enabled: boolean;
   }) => Promise<void>;
   open: (options: { tabId: number }) => Promise<void>;
+  /** Newer browsers only. */
+  close?: (options: { tabId: number }) => Promise<void>;
 }
 
 function sidePanelApi(): SidePanelApi | null {
@@ -75,6 +77,11 @@ function swallow(action: string, promise: Promise<unknown>): void {
   });
 }
 
+/** The panel page URL for a tab; the page reads its tab from it. */
+function athletePanelPath(tabId: number): string {
+  return `${ATHLETE_PANEL_PAGE}?tabId=${tabId}`;
+}
+
 /** Enable the panel for a TrainingPeaks tab, disable it for any other. */
 export function configureAthletePanelForTab(
   tabId: number,
@@ -90,7 +97,7 @@ export function configureAthletePanelForTab(
     isAthletePanelTabUrl(url)
       ? api.setOptions({
           tabId,
-          path: `${ATHLETE_PANEL_PAGE}?tabId=${tabId}`,
+          path: athletePanelPath(tabId),
           enabled: true,
         })
       : api.setOptions({ tabId, enabled: false })
@@ -112,6 +119,68 @@ export function openAthletePanelForTab(tabId: number): void {
   } catch (error) {
     logger.debug('Athlete panel: open threw', error);
   }
+}
+
+/**
+ * Whether the panel page is open for a tab. Read from the extension's own
+ * open contexts, which carry the tab id in the page URL; nothing is stored.
+ * False when it cannot be told.
+ */
+export async function isAthletePanelOpenForTab(
+  tabId: number
+): Promise<boolean> {
+  const getContexts = (
+    globalThis.chrome?.runtime as
+      | { getContexts?: typeof chrome.runtime.getContexts }
+      | undefined
+  )?.getContexts;
+  if (!sidePanelApi() || typeof getContexts !== 'function') {
+    return false;
+  }
+
+  try {
+    const contexts = await getContexts({ contextTypes: ['SIDE_PANEL'] });
+    return contexts.some((context) => {
+      if (!context.documentUrl) {
+        return false;
+      }
+      try {
+        const url = new URL(context.documentUrl);
+        return url.searchParams.get('tabId') === String(tabId);
+      } catch {
+        return false;
+      }
+    });
+  } catch (error) {
+    logger.debug('Athlete panel: could not read open contexts', error);
+    return false;
+  }
+}
+
+/**
+ * Close the panel for a tab. Uses `sidePanel.close()` where the browser has
+ * it; elsewhere disabling the panel for the tab closes it, and it is enabled
+ * again at once so the chip and popup can reopen it.
+ */
+export function closeAthletePanelForTab(tabId: number): void {
+  const api = sidePanelApi();
+  if (!api) {
+    return;
+  }
+
+  if (typeof api.close === 'function') {
+    swallow('close', api.close({ tabId }));
+    return;
+  }
+
+  swallow(
+    'close',
+    api
+      .setOptions({ tabId, enabled: false })
+      .then(() =>
+        api.setOptions({ tabId, path: athletePanelPath(tabId), enabled: true })
+      )
+  );
 }
 
 /**
