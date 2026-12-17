@@ -1005,7 +1005,9 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   unless its `activity.athleteId` equals the resolved athlete, and the efforts
   and comparison reads are sent only after it passed
   (`src/hooks/useActivityPanel.ts`). The review body carries the ride's full
-  sample streams; the background returns only the fields the view shows.
+  sample streams; the background returns only the fields the view shows,
+  and the streams only as averaged time buckets for the activity profile
+  chart (`src/utils/activityProfileModel.ts`).
   Its schemas (`src/schemas/planMyPeakActivity.schema.ts`) are strict on
   identity and tolerant per block, so one unexpected block costs one card.
   The rules behind the cards (repeat grouping and metric rows, decoupling
@@ -1013,7 +1015,7 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   environment) live in `src/utils/activityPanelModel.ts`; the view
   (`src/sidepanel/ActivityView.tsx`, `ActivityReviewCards.tsx`,
   `SimilarEffortsCard.tsx`, `ProgressComparisonCard.tsx`) is read-only
-  and shows the coach's own text as text, never as markup. The five cards
+  and shows the coach's own text as text, never as markup. The six cards
   are sections like any other (`ACTIVITY_VIEW_SECTIONS`).
 - **What also exists in PlanMyPeak's app is drawn the way PlanMyPeak draws
   it**: same layout, labels, order and tone colours, so the coach reads one

@@ -138,8 +138,9 @@ on top of `chrome.storage.local`.
 **Not stored:** anything about an athlete shown in the side panel. The
 athlete's name, PlanMyPeak id, time zone, training load, weekly summary,
 resting heart rate, sleep and cycling power figures, and what PlanMyPeak has
-for an open activity (title and date, coach feedback, aerobic decoupling,
-efforts within the ride, comparison with earlier rides, compliance
+for an open activity (title and date, coach feedback, the ride's power,
+heart rate, cadence and elevation over time, aerobic decoupling, efforts
+within the ride, comparison with earlier rides, compliance
 assessment), are read from
 PlanMyPeak with the coach's own session, held in memory while the panel is
 open, and never written to extension storage.

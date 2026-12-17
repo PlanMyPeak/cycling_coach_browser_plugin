@@ -73,6 +73,7 @@ import {
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
 import { complianceScoreOf, rideEnvironment } from '@/utils/activityPanelModel';
+import { resampleActivityProfile } from '@/utils/activityProfileModel';
 import {
   PlanMyPeakAthleteDetailResponseSchema,
   PlanMyPeakAthleteLookupResponseSchema,
@@ -104,6 +105,7 @@ import {
   type PlanMyPeakActivityComparison,
   type PlanMyPeakActivityEfforts,
   type PlanMyPeakActivityReview,
+  type PlanMyPeakActivityReviewResponse,
 } from '@/schemas/planMyPeakActivity.schema';
 import { ZodError, z } from 'zod';
 
@@ -2455,8 +2457,28 @@ export async function fetchPlanMyPeakActivityReview(
               environment: rideEnvironment(activity.activitySubtype),
             },
       analyzedAt: feedback?.generatedAt?.trim() || null,
+      profile: activityProfileOf(activity.details),
     },
   };
+}
+
+/**
+ * The recording as the profile chart's buckets, with the power threshold the
+ * ride was analysed against. Nothing when the recording is not available.
+ */
+function activityProfileOf(
+  details: PlanMyPeakActivityReviewResponse['activity']['details']
+): PlanMyPeakActivityReview['profile'] {
+  if (!details || details.availability !== 'available') {
+    return null;
+  }
+  const threshold = details.zoneDefinitions.find(
+    (zone) => zone.kind === 'power' && zone.unit === 'watts'
+  )?.threshold;
+  return resampleActivityProfile(
+    details.samples,
+    threshold && threshold > 0 ? Math.round(threshold) : null
+  );
 }
 
 /**

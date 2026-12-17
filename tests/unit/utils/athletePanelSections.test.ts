@@ -36,6 +36,7 @@ describe('athletePanelSections', () => {
       powerCurve: true,
       fatigueResistance: true,
       coachFeedback: true,
+      activityProfile: true,
       aerobicDecoupling: true,
       similarEfforts: true,
       activityComparison: true,
@@ -49,6 +50,7 @@ describe('athletePanelSections', () => {
 
     expect([...ACTIVITY_VIEW_SECTIONS]).toEqual([
       'coachFeedback',
+      'activityProfile',
       'aerobicDecoupling',
       'similarEfforts',
       'activityComparison',

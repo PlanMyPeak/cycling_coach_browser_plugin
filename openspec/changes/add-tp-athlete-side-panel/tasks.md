@@ -81,6 +81,7 @@
 - [x] 5b.17b Dev-only field on the activity view to type a PlanMyPeak activity id: in memory, staging and local only, same athlete check, absent from distribution bundles; field, hook, panel and bundle tests; docs, design and spec
 - [x] 5b.17c Similar efforts drawn as PlanMyPeak draws it (metric rows, picker, table toggle) and a compliance assessment card from the review answer, with its section; model, handler and view tests; docs, privacy documents, design and spec
 - [x] 5b.17d Coach feedback, aerobic decoupling and progress comparison laid out and worded as PlanMyPeak's activity review (headings and icons, decoupling guidance track, verdict panel, headline bars, trend, read-out cards, session detail); model and view tests; design and spec
+- [x] 5b.17e Activity profile chart under the coach feedback, as PlanMyPeak draws it: samples bucketed in the background, power, heart rate, cadence and elevation toggles, FTP line, hover read-out, smoothing; its section; model, handler and view tests; docs, privacy documents, design and spec
 - [ ] 5b.18 On staging with the mocked activity: each of the five cards matches the same activity's page in PlanMyPeak; note any block that comes back empty because the answer has a different shape than expected
 - [ ] 5b.19 Agree with PlanMyPeak a read that names the activity for a TrainingPeaks workout id, and replace the "not available" answer with it
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches

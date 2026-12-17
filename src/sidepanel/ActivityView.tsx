@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import type { ActivityPanelState } from '@/hooks/useActivityPanel';
 import type { PlanMyPeakActivityReview } from '@/schemas/planMyPeakActivity.schema';
 import { ActivityIdField } from '@/sidepanel/ActivityIdField';
+import { ActivityProfileChart } from '@/sidepanel/ActivityProfileChart';
 import {
   AerobicDecouplingCard,
   CoachFeedbackCard,
@@ -196,6 +197,10 @@ export function ActivityView({
       {activity.kind === 'activity' && show !== null && (
         <>
           {show.coachFeedback && <CoachFeedbackCard review={activity.review} />}
+          {/* Under the feedback, as on PlanMyPeak's activity review. */}
+          {show.activityProfile && activity.review.profile !== null && (
+            <ActivityProfileChart profile={activity.review.profile} />
+          )}
           {show.aerobicDecoupling && (
             <AerobicDecouplingCard review={activity.review} />
           )}

@@ -367,8 +367,9 @@ this, and nothing SHALL be stored.
 ### Requirement: Activity view shows PlanMyPeak's read of the open workout
 
 For an open workout that PlanMyPeak has named an activity for, the activity view SHALL show
-the coach feedback, aerobic decoupling, the repeats of the same effort within the ride,
-the comparison with earlier rides and PlanMyPeak's compliance assessment, read-only. It
+the coach feedback, the activity profile chart, aerobic decoupling, the repeats of the same
+effort within the ride, the comparison with earlier rides and PlanMyPeak's compliance
+assessment, read-only. It
 SHALL lay out each of them as PlanMyPeak's own activity review does, without its actions. It SHALL show activity data only when PlanMyPeak says the activity belongs to
 the resolved athlete.
 
@@ -381,7 +382,7 @@ the resolved athlete.
 #### Scenario: Activity of the resolved athlete
 
 - **WHEN** an activity is named and its review says it belongs to the resolved athlete
-- **THEN** the view shows the activity's title and date and the five sections
+- **THEN** the view shows the activity's title and date and its sections
 
 #### Scenario: Activity of another athlete
 
@@ -422,6 +423,13 @@ the resolved athlete.
 - **WHEN** the review carries a compliance score or summary
 - **THEN** the view shows the time of the analysis, the score out of 10, a coach-only note,
   the ride's indoor or outdoor classification when its kind says so, and the summary
+
+#### Scenario: Activity profile
+
+- **WHEN** the review carries the ride's samples
+- **THEN** a chart under the coach feedback shows power and heart rate over time, with the
+  FTP, toggles for cadence and elevation when recorded, and a smoothing control, and the
+  panel receives the samples only as averaged time buckets
 
 #### Scenario: No compliance assessment
 

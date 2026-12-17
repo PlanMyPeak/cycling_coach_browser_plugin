@@ -19,6 +19,7 @@ export const ATHLETE_PANEL_SECTIONS = [
   'powerCurve',
   'fatigueResistance',
   'coachFeedback',
+  'activityProfile',
   'aerobicDecoupling',
   'similarEfforts',
   'activityComparison',
@@ -31,6 +32,7 @@ export const ATHLETE_PANEL_SECTIONS = [
  */
 export const ACTIVITY_VIEW_SECTIONS = [
   'coachFeedback',
+  'activityProfile',
   'aerobicDecoupling',
   'similarEfforts',
   'activityComparison',
@@ -60,6 +62,7 @@ export const ATHLETE_PANEL_SECTION_LABELS: Record<
   powerCurve: 'Power-duration curve',
   fatigueResistance: 'Fatigue resistance',
   coachFeedback: 'Activity: coach feedback',
+  activityProfile: 'Activity: activity profile',
   aerobicDecoupling: 'Activity: aerobic decoupling',
   similarEfforts: 'Activity: similar efforts',
   activityComparison: 'Activity: progress comparison',

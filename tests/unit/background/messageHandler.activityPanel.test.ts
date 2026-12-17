@@ -95,7 +95,23 @@ function reviewBody(overrides: Record<string, unknown> = {}): unknown {
       isCompleted: true,
       isAnalyzable: true,
       actual: { durationSeconds: 5400 },
-      details: { samples: { power: [200, 210, 220] } },
+      details: {
+        availability: 'available',
+        samples: [
+          {
+            offsetMilliseconds: 0,
+            values: { power_watts: 200, heart_rate_bpm: 120, speed_mps: 9 },
+          },
+          {
+            offsetMilliseconds: 5000,
+            values: { power_watts: 210, heart_rate_bpm: 124, speed_mps: 9 },
+          },
+        ],
+        zoneDefinitions: [
+          { kind: 'heart_rate', unit: 'bpm', threshold: 170 },
+          { kind: 'power', unit: 'watts', threshold: 249.6 },
+        ],
+      },
     },
     feedback: {
       generatedBy: 'model',
@@ -244,9 +260,20 @@ describe('activity view messages', () => {
             environment: 'indoor',
           },
           analyzedAt: '2026-12-10T09:05:03Z',
+          profile: {
+            bucketSeconds: 5,
+            durationSeconds: 10,
+            power: [200, 210],
+            heartRate: [120, 124],
+            cadence: null,
+            elevation: null,
+            ftpWatts: 250,
+          },
         },
       });
       expect(JSON.stringify(response)).not.toContain('samples');
+      expect(JSON.stringify(response)).not.toContain('offsetMilliseconds');
+      expect(JSON.stringify(response)).not.toContain('speed');
       expect(JSON.stringify(response)).not.toContain('generatedBy');
     });
 
@@ -262,6 +289,22 @@ describe('activity view messages', () => {
         error: { code: 'VALIDATION_ERROR' },
       });
       expect(JSON.stringify(response)).not.toContain('Sweet spot');
+    });
+
+    it('should send no profile when the samples are not available or in an unexpected shape', async () => {
+      const pending = reviewBody() as { activity: Record<string, unknown> };
+      pending.activity.details = { availability: 'pending', samples: [] };
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, pending));
+      const odd = reviewBody() as { activity: Record<string, unknown> };
+      odd.activity.details = { availability: 'available', samples: 'x' };
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, odd));
+
+      for (let answer = 0; answer < 2; answer += 1) {
+        expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
+          success: true,
+          data: { profile: null, title: 'Sweet spot 3 x 15' },
+        });
+      }
     });
 
     it('should refuse an answer for a different activity', async () => {

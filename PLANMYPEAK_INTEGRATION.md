@@ -721,12 +721,18 @@ GET {app}/api/backend/activities/{activityId}/comparison
   `activity.isAnalyzable`, `feedback` (`narrative`, `strengths`,
   `areasForImprovement`, `actionItems`, `segmentNotes`, `overallCompliance`,
   `generatedAt`), `feedbackStatus`, `coachEditedMarkdown`,
-  `complianceSummary`,
+  `complianceSummary`, `activity.details` (`availability`,
+  `samples[].offsetMilliseconds`, `samples[].values` `power_watts`,
+  `heart_rate_bpm`, `cadence`, `elevation_meters`, and `zoneDefinitions`
+  `kind`, `unit`, `threshold` for the FTP),
   `derivedMetrics.metrics.aerobicDecoupling`, `suppressEmptyMetrics` (absent
   means `true`) and `hasComparableSessions` (absent means `false`). The
   background refuses the answer unless `activity.athleteId` is the athlete
-  the panel resolved, and passes on only these fields: the sample streams in
-  the body never reach the panel.
+  the panel resolved, and passes on only these fields. The sample streams
+  in the body never reach the panel as recorded: when `availability` is
+  `available` the background averages them into time buckets (5 s, widened
+  so there are at most 2000) for the activity profile chart, and drops every
+  other channel.
 - **Efforts.** `efforts[]` with `id`, `athleteId`, `startSeconds`,
   `movingSeconds`, `zonePosition`, `avgPowerW`, `normalizedPowerW`,
   `avgHrBpm`, `efficiency`, `decouplingPct`, `maxHrBpm`, `pctFtp`,

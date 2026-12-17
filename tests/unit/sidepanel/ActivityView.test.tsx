@@ -45,6 +45,7 @@ const REVIEW: PlanMyPeakActivityReview = {
   hasComparableSessions: true,
   compliance: null,
   analyzedAt: null,
+  profile: null,
 };
 
 function effort(
@@ -198,6 +199,113 @@ describe('ActivityView', () => {
       screen.queryByTestId('card-activity-comparison')
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('card-aerobic-decoupling')).toBeInTheDocument();
+  });
+
+  describe('activity profile', () => {
+    const PROFILE = {
+      bucketSeconds: 5,
+      durationSeconds: 20,
+      power: [200, 300, null, 250],
+      heartRate: [120, 130, 140, 150],
+      cadence: [85, 90, 92, 88],
+      elevation: null,
+      ftpWatts: 250,
+    };
+
+    it('should draw power, heart rate and the FTP under the coach feedback', () => {
+      draw(activity({ review: { ...REVIEW, profile: PROFILE } }));
+
+      const card = screen.getByTestId('card-activity-profile');
+      expect(card).toHaveTextContent('Activity Profile');
+      expect(
+        screen
+          .getByTestId('card-coach-feedback')
+          .compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(
+        within(card).getByTestId('profile-line-power')
+      ).toBeInTheDocument();
+      expect(
+        within(card).getByTestId('profile-line-heartRate')
+      ).toBeInTheDocument();
+      expect(within(card).getByTestId('profile-ftp-label')).toHaveTextContent(
+        'FTP 250 W'
+      );
+      // A gap in the recording breaks the power line in two.
+      expect(
+        within(card)
+          .getByTestId('profile-line-power')
+          .querySelectorAll('polyline')
+      ).toHaveLength(1);
+      expect(
+        within(card).queryByTestId('profile-line-cadence')
+      ).not.toBeInTheDocument();
+      // Only the channels the ride recorded get a toggle.
+      expect(
+        within(card).queryByRole('button', { name: 'Elevation' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('should switch a stream on and off from the legend', () => {
+      draw(activity({ review: { ...REVIEW, profile: PROFILE } }));
+      const card = screen.getByTestId('card-activity-profile');
+
+      const cadence = within(card).getByRole('button', { name: 'Cadence' });
+      expect(cadence).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.click(cadence);
+      expect(cadence).toHaveAttribute('aria-pressed', 'true');
+      expect(
+        within(card).getByTestId('profile-line-cadence')
+      ).toBeInTheDocument();
+
+      fireEvent.click(within(card).getByRole('button', { name: 'Power' }));
+      expect(
+        within(card).queryByTestId('profile-line-power')
+      ).not.toBeInTheDocument();
+      expect(
+        within(card).queryByTestId('profile-ftp-line')
+      ).not.toBeInTheDocument();
+    });
+
+    it('should read out the values under the pointer and change the smoothing', () => {
+      draw(activity({ review: { ...REVIEW, profile: PROFILE } }));
+      const card = screen.getByTestId('card-activity-profile');
+      const chart = within(card).getByRole('img');
+      vi.spyOn(chart, 'getBoundingClientRect').mockReturnValue({
+        left: 0,
+        width: 300,
+      } as DOMRect);
+
+      const slider = within(card).getByLabelText('Smoothing window in seconds');
+      expect(card).toHaveTextContent('30 seconds');
+      fireEvent.change(slider, { target: { value: '0' } });
+      expect(card).toHaveTextContent('Off');
+
+      fireEvent.pointerMove(chart, { clientX: 100 });
+      const readout = within(card).getByTestId('profile-readout');
+      expect(readout).toHaveTextContent('0:05');
+      expect(readout).toHaveTextContent('Power300 W');
+      expect(readout).toHaveTextContent('HR130 bpm');
+
+      fireEvent.pointerLeave(chart);
+      expect(
+        within(card).queryByTestId('profile-readout')
+      ).not.toBeInTheDocument();
+    });
+
+    it('should leave the chart out without samples or when hidden', () => {
+      draw(activity());
+      expect(
+        screen.queryByTestId('card-activity-profile')
+      ).not.toBeInTheDocument();
+
+      draw(activity({ review: { ...REVIEW, profile: PROFILE } }), [
+        'activityProfile',
+      ]);
+      expect(
+        screen.queryByTestId('card-activity-profile')
+      ).not.toBeInTheDocument();
+    });
   });
 
   describe('coach feedback', () => {

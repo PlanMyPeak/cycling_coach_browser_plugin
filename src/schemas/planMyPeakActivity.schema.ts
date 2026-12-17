@@ -9,12 +9,13 @@
  * the feedback card and nothing more.
  *
  * The review answer carries the ride's full sample streams. The background
- * projects it to the handful of fields below; the streams never reach the
- * panel.
+ * projects it to the handful of fields below; the streams reach the panel
+ * only as the profile chart's time buckets, never as recorded.
  */
 
 import { z } from 'zod';
 
+import type { ActivityProfile } from '@/utils/activityProfileModel';
 import { logger } from '@/utils/logger';
 
 const PLANMYPEAK_ACTIVITY_ID =
@@ -120,6 +121,24 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
       .object({ durationSeconds: optionalNumber })
       .nullish()
       .catch(fallback('activity.actual', null)),
+    // The recording: read loosely here and sample by sample in the
+    // background, so one odd sample is skipped rather than failing the chart.
+    details: z
+      .object({
+        availability: z.string().catch(''),
+        samples: z.array(z.unknown()).catch([]),
+        zoneDefinitions: z
+          .array(
+            z.object({
+              kind: z.string().catch(''),
+              unit: z.string().catch(''),
+              threshold: optionalNumber,
+            })
+          )
+          .catch([]),
+      })
+      .nullish()
+      .catch(fallback('activity.details', null)),
   }),
   feedback: FeedbackSchema.nullish().catch(fallback('feedback', null)),
   feedbackStatus: z
@@ -207,6 +226,8 @@ export interface PlanMyPeakActivityReview {
   compliance: ActivityCompliance | null;
   /** When the feedback was written, as an ISO time; null when unknown. */
   analyzedAt: string | null;
+  /** The ride over time, in buckets; null without a usable recording. */
+  profile: ActivityProfile | null;
 }
 
 // ── Efforts within the ride ─────────────────────────────────────────────────

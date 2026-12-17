@@ -530,14 +530,21 @@ comparison with earlier rides of the same session.
     power and average heart rate by default, each line on its own range), the read-out
     with "What improved" and "Next time", then the session detail table;
   - compliance: a score tile beside a coach-only note, the ride's indoor/outdoor
-    classification and the summary, under the time of the analysis.
+    classification and the summary, under the time of the analysis;
+  - activity profile, under the coach feedback: power, heart rate, cadence and elevation
+    over time with legend toggles (power and heart rate on at first), the FTP as a dashed
+    line, watts and bpm axes, a hover read-out and the smoothing slider (off to 60 s, 30 s
+    at first). The review body carries the ride's samples; the background averages them
+    into 5-second buckets (wider for long rides, at most 2000) and sends only those four
+    channels and the FTP, so the panel never receives the recording. Not drawn yet: the
+    planned zone bars, detected segments, temperature and selection statistics.
     The panel is usually narrower than PlanMyPeak's page, so cards show the narrow form of
     the same layout (stacked columns, rows wrapping). The coach's edited feedback is shown as
     plain text, not rendered as markdown, and its editor is not named (that needs another
     read); the trend has no axis labels or hover read-out and the session table has no
     column picker.
-- **Five more sections** in the coach's section list (the fifth, compliance, comes from the
-  review answer and costs no read), so each can be hidden and a hidden one is not
+- **Six more sections** in the coach's section list (compliance and the activity profile
+  come from the review answer and cost no read), so each can be hidden and a hidden one is not
   requested.
 - **Fragile by nature.** The dialog is recognised by TrainingPeaks' markup. If that
   changes, the panel no longer follows workouts and stays on the athlete view.
