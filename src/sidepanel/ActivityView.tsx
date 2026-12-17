@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 
 import type { ActivityPanelState } from '@/hooks/useActivityPanel';
 import type { PlanMyPeakActivityReview } from '@/schemas/planMyPeakActivity.schema';
-import { ActivityIdField } from '@/sidepanel/ActivityIdField';
 import { ActivityProfileChart } from '@/sidepanel/ActivityProfileChart';
 import {
   AerobicDecouplingCard,
@@ -105,9 +104,6 @@ interface ActivityViewProps {
   /** The coach's visible sections; null until the stored choice is read. */
   show: AthletePanelSectionVisibility | null;
   onBack: () => void;
-  /** Development only: the typed activity id and its setter. */
-  typedActivityId?: string | null;
-  onTypedActivityId?: (activityId: string | null) => void;
 }
 
 /**
@@ -121,8 +117,6 @@ export function ActivityView({
   activity,
   show,
   onBack,
-  typedActivityId = null,
-  onTypedActivityId,
 }: ActivityViewProps): ReactElement {
   const review = activity.kind === 'activity' ? activity.review : null;
 
@@ -165,10 +159,6 @@ export function ActivityView({
           Back to athlete
         </button>
       </div>
-
-      {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE && onTypedActivityId && (
-        <ActivityIdField value={typedActivityId} onChange={onTypedActivityId} />
-      )}
 
       {activity.kind === 'resolving' && (
         <p className={`mt-3 ${QUIET_CLASS}`}>Loading…</p>

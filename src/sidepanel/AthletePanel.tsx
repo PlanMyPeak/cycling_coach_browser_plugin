@@ -181,8 +181,6 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
     setDismissedWorkoutId(null);
   }
 
-  // Development only, in memory only: see ActivityIdField.
-  const [typedActivityId, setTypedActivityId] = useState<string | null>(null);
   const activity = useActivityPanel(
     state.kind === 'athlete' && tabAthlete !== null && openWorkoutId !== null
       ? {
@@ -196,8 +194,7 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
     {
       efforts: sections.isLoaded && show.similarEfforts,
       comparison: sections.isLoaded && show.activityComparison,
-    },
-    typedActivityId
+    }
   );
 
   return (
@@ -251,10 +248,6 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
               tpWorkoutId={openWorkoutId}
               activity={activity}
               show={sections.isLoaded ? show : null}
-              typedActivityId={typedActivityId}
-              onTypedActivityId={
-                environment === 'production' ? undefined : setTypedActivityId
-              }
               onBack={() => setDismissedWorkoutId(openWorkoutId)}
             />
           )}

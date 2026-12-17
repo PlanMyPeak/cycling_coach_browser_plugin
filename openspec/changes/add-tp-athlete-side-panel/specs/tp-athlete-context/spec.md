@@ -73,28 +73,6 @@ developer lookup mock, which exists in local development builds only.
 - **WHEN** PlanMyPeak answers the lookup with "not found"
 - **THEN** the athlete is unresolved with the reason "not linked"
 
-### Requirement: Developer activity id field exists in local development builds only
-
-A local-target build SHALL offer a field on the activity view to type a PlanMyPeak
-activity id, on the staging and local PlanMyPeak environments only. The typed id SHALL be
-held in memory only, and the activity SHALL still be shown only when PlanMyPeak says it
-belongs to the resolved athlete. A distribution build SHALL NOT contain the field.
-
-#### Scenario: Typed activity of the resolved athlete
-
-- **WHEN** a developer types the id of an activity of the resolved athlete
-- **THEN** the activity view shows that activity, and nothing is written to storage
-
-#### Scenario: Typed activity of another athlete
-
-- **WHEN** the typed id is an activity of a different athlete
-- **THEN** no activity data is shown
-
-#### Scenario: Distribution build
-
-- **WHEN** the extension is built for distribution
-- **THEN** the bundle contains neither the field nor its strings
-
 ### Requirement: Developer lookup mock exists in local development builds only
 
 A local development build MAY be given one fixed pair of a TrainingPeaks athlete id and a

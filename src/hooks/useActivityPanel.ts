@@ -44,10 +44,9 @@ import type {
   GetPlanMyPeakActivityReviewMessage,
   ResolvePlanMyPeakActivityMessage,
 } from '@/types';
-import {
-  ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
-  type PlanMyPeakEnvironment,
-  type TrainingPeaksEnvironment,
+import type {
+  PlanMyPeakEnvironment,
+  TrainingPeaksEnvironment,
 } from '@/utils/constants';
 
 /**
@@ -88,23 +87,8 @@ export type ActivityPanelState =
 
 export function useActivityPanel(
   target: ActivityPanelTarget | null,
-  reads: ActivityPanelReads,
-  /**
-   * Development only: an activity id typed in the panel, used in place of the
-   * resolved one. Ignored in a distribution build and against production
-   * PlanMyPeak. It goes through the same review read, so it is still shown
-   * only when PlanMyPeak says it is this athlete's.
-   */
-  typedActivityId: string | null = null
+  reads: ActivityPanelReads
 ): ActivityPanelState {
-  let typed: string | null = null;
-  if (ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
-    typed =
-      target !== null && target.environment !== 'production'
-        ? typedActivityId
-        : null;
-  }
-
   const baseKey = [
     ATHLETE_PANEL_QUERY_KEY,
     target?.environment ?? null,
@@ -127,7 +111,7 @@ export function useActivityPanel(
           tpWorkoutId: (target as ActivityPanelTarget).tpWorkoutId,
         }
       ),
-    enabled: target !== null && typed === null,
+    enabled: target !== null,
     retry: false,
     staleTime: PANEL_STALE_MS,
     refetchOnMount: true,
@@ -139,7 +123,7 @@ export function useActivityPanel(
     resolution.data?.status === 'resolved'
       ? resolution.data
       : null;
-  const activityId = typed ?? resolved?.activityId ?? null;
+  const activityId = resolved?.activityId ?? null;
   const athleteId = target?.athleteId ?? null;
 
   const review = useQuery<PlanMyPeakActivityReview, Error>({
@@ -198,16 +182,14 @@ export function useActivityPanel(
   if (target === null) {
     return { kind: 'idle' };
   }
-  if (typed === null) {
-    if (resolution.isError) {
-      return { kind: 'unavailable', retry: () => void resolution.refetch() };
-    }
-    if (resolution.data === undefined) {
-      return { kind: 'resolving' };
-    }
-    if (resolved === null) {
-      return { kind: 'not_available' };
-    }
+  if (resolution.isError) {
+    return { kind: 'unavailable', retry: () => void resolution.refetch() };
+  }
+  if (resolution.data === undefined) {
+    return { kind: 'resolving' };
+  }
+  if (resolved === null) {
+    return { kind: 'not_available' };
   }
   if (review.isError) {
     return { kind: 'unavailable', retry: () => void review.refetch() };
@@ -218,7 +200,7 @@ export function useActivityPanel(
 
   return {
     kind: 'activity',
-    source: typed !== null ? 'override' : (resolved?.source ?? 'override'),
+    source: resolved.source,
     review: reviewed,
     efforts: section(efforts),
     comparison: comparable ? section(comparison) : null,

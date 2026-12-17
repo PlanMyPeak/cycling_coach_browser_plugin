@@ -830,12 +830,6 @@ Until the lookup endpoint is available, a **local-target build**
    The view is marked "Development activity mock", and shows the activity
    only if PlanMyPeak says it belongs to the mocked athlete.
 
-   The activity view of a local-target build also has a field,
-   "Development: PlanMyPeak activity id", to show another activity of that
-   athlete without rebuilding. The typed id is kept in the panel's memory
-   only and is gone when the panel closes; leave the field empty to go back
-   to the activity in the file. It is offered on Staging and Local only.
-
 2. Build. The pair is read when the bundle is built, so rebuild after
    changing the file.
 3. In Settings, select the PlanMyPeak **Staging** or **Local** environment and
@@ -847,8 +841,8 @@ Until the lookup endpoint is available, a **local-target build**
 5. Open any other athlete: the panel says "Athlete not found in PlanMyPeak",
    without sending a lookup request.
 
-Without the file, the real lookup is called. The panel has no field to type an
-id in, the pair is not written to extension storage, and a web page cannot
+Without the file, the real lookups are called. The panel has no field to type
+an id in, the pair is not written to extension storage, and a web page cannot
 set it. Distribution builds are compiled without the mock and never read the
 file.
 
