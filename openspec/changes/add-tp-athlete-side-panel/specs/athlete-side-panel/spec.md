@@ -397,13 +397,20 @@ the resolved athlete.
 
 - **WHEN** nothing names a PlanMyPeak activity for the open workout, including a lookup
   that answers "not found"
-- **THEN** the view names the TrainingPeaks workout and shows no PlanMyPeak data, and no
+- **THEN** the view says PlanMyPeak has no activity for the workout and shows no PlanMyPeak data, and no
   activity read is sent
 
 #### Scenario: Activity of the resolved athlete
 
 - **WHEN** an activity is named and its review says it belongs to the resolved athlete
-- **THEN** the view shows the activity's title and date and its sections
+- **THEN** the view opens with the header of PlanMyPeak's activity review (title, sport and
+  ride kind, date, FTP and duration), then its sections
+
+#### Scenario: No TrainingPeaks ids on the page
+
+- **WHEN** the panel shows an athlete or an activity
+- **THEN** neither the TrainingPeaks athlete id nor the workout id is shown; a sandbox athlete
+  is marked "TrainingPeaks sandbox"
 
 #### Scenario: Activity of another athlete
 

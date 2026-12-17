@@ -283,6 +283,8 @@ export interface PlanMyPeakActivityReview {
   /** `YYYY-MM-DD`, or null when the activity carries no usable date. */
   date: string | null;
   sport: string | null;
+  /** The ride's kind as PlanMyPeak labels it (`Indoor cycling`); null if none. */
+  kind: string | null;
   durationSeconds: number | null;
   isCompleted: boolean;
   isAnalyzable: boolean;

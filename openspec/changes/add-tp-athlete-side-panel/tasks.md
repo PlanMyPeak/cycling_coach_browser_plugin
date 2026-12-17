@@ -87,6 +87,7 @@
 - [ ] 5b.18 On staging with the mocked activity: each of the five cards matches the same activity's page in PlanMyPeak; note any block that comes back empty because the answer has a different shape than expected
 - [x] 5b.19 Agree with PlanMyPeak a read that names the activity for a TrainingPeaks workout id, and replace the "not available" answer with it: `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`, the resolve message carries the resolved athlete, 200 names the activity, 404 is "not available", other failures are "unavailable" and reported as `activity_lookup`, sandbox × production is not looked up, the dev mock answers first in local-target builds; handler, distribution, hook and view tests; docs, privacy documents, design and spec
 - [x] 5b.19a Remove the dev-only activity id field now that the activity lookup exists: field, hook argument, panel state, tests, bundle markers, docs, design and spec. Supersedes 5b.17b
+- [x] 5b.19b Remove the TrainingPeaks athlete and workout ids from the panel; athlete header with a sandbox mark; activity header as PlanMyPeak's activity review opens (title, sport and ride kind pills, date, FTP, duration); model, handler, view and panel tests; spec
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 
 ## 6. Integration checks

@@ -24,6 +24,7 @@ import {
   repeatMetricRow,
   repeatTakeaway,
   rideEnvironment,
+  rideKindLabel,
 } from '@/utils/activityPanelModel';
 
 function effort(
@@ -497,5 +498,18 @@ describe('activityPanelModel', () => {
     ] as const)('should explain %s', (status, activity, text) => {
       expect(feedbackEmptyText(status, activity)).toMatch(text);
     });
+  });
+});
+
+describe('rideKindLabel', () => {
+  it('should label a known cycling kind as PlanMyPeak does', () => {
+    expect(rideKindLabel('bike:indoor')).toBe('Indoor cycling');
+    expect(rideKindLabel('bike:e_bike')).toBe('E-bike');
+  });
+
+  it('should label nothing for no kind, an unknown kind or another sport', () => {
+    expect(rideKindLabel(null)).toBeNull();
+    expect(rideKindLabel('bike:other')).toBeNull();
+    expect(rideKindLabel('run:trail')).toBeNull();
   });
 });

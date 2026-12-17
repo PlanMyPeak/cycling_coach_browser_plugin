@@ -19,6 +19,7 @@ const REVIEW: PlanMyPeakActivityReview = {
   title: 'Sweet spot 3 x 15',
   date: '2026-12-10',
   sport: 'bike',
+  kind: 'Indoor cycling',
   durationSeconds: 5400,
   isCompleted: true,
   isAnalyzable: true,
@@ -128,7 +129,6 @@ function draw(
 ): void {
   render(
     <ActivityView
-      tpWorkoutId="9000001"
       activity={state}
       show={athletePanelSectionVisibility(hidden)}
       onBack={onBack}
@@ -137,15 +137,25 @@ function draw(
 }
 
 describe('ActivityView', () => {
-  it('should name the activity from its own record, beside the TrainingPeaks workout id', () => {
+  it('should open with the activity header as PlanMyPeak does, and no TrainingPeaks id', () => {
     draw(activity());
 
     const view = screen.getByTestId('activity-view');
     expect(
       within(view).getByRole('heading', { name: 'Sweet spot 3 x 15' })
     ).toBeInTheDocument();
-    expect(view).toHaveTextContent('10 Dec 2026 · bike · 1 h 30 min');
-    expect(view).toHaveTextContent('TrainingPeaks workout 9000001');
+    const header = screen.getByTestId('activity-header');
+    expect(within(header).getByText('bike')).toBeInTheDocument();
+    expect(within(header).getByText('Indoor cycling')).toBeInTheDocument();
+    expect(header).toHaveTextContent('Date:10 Dec 2026');
+    expect(header).toHaveTextContent('Duration:1 h 30 min');
+    expect(view).not.toHaveTextContent('9000001');
+    expect(view).not.toHaveTextContent('TrainingPeaks workout');
+  });
+
+  it('should show the FTP the profile was drawn against, else a dash', () => {
+    draw(activity());
+    expect(screen.getByTestId('activity-header')).toHaveTextContent('FTP:—');
   });
 
   it.each([
@@ -180,14 +190,7 @@ describe('ActivityView', () => {
   });
 
   it('should draw nothing until the stored section choice has been read', () => {
-    render(
-      <ActivityView
-        tpWorkoutId="9000001"
-        activity={activity()}
-        show={null}
-        onBack={vi.fn()}
-      />
-    );
+    render(<ActivityView activity={activity()} show={null} onBack={vi.fn()} />);
 
     expect(screen.queryByTestId('card-coach-feedback')).not.toBeInTheDocument();
   });

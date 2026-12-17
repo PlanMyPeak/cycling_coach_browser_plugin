@@ -204,31 +204,43 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
         hostLabel={hostLabel}
       />
 
-      {/* From the tab's own URL, so it is shown in every state: it says which
-          athlete the panel is answering for, linked or not. */}
-      {tabAthlete !== null && (
-        <p
-          data-testid="tp-athlete-id"
-          className="mb-2 text-xs tabular-nums text-[#4b5563]"
-        >
-          TrainingPeaks athlete {tabAthlete.tpAthleteId}
-          {tabAthlete.tpEnvironment === 'sandbox' && ' · sandbox'}
-        </p>
-      )}
-
       <StateNotice state={state} />
 
       {state.kind === 'athlete' && (
         <div>
-          <header className="flex flex-wrap items-start justify-between gap-2">
-            <h1 className="min-w-0 break-words text-base font-semibold text-gray-900">
-              {state.athlete.displayName}
-            </h1>
+          <header className="flex items-start justify-between gap-2 border-b border-[#e5e7eb] pb-3">
+            <div className="min-w-0">
+              <h1 className="break-words text-xl font-semibold leading-7 text-gray-900">
+                {state.athlete.displayName}
+              </h1>
+              {tabAthlete?.tpEnvironment === 'sandbox' && (
+                <span
+                  data-testid="tp-sandbox"
+                  className="mt-1 inline-flex items-center rounded-full border border-[#d1d5db] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#4b5563]"
+                >
+                  TrainingPeaks sandbox
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={refresh}
-              className="rounded border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              aria-label="Refresh"
+              title="Refresh"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
             >
+              <svg
+                viewBox="0 0 20 20"
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3h-3" />
+              </svg>
               Refresh
             </button>
           </header>
@@ -245,7 +257,6 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
               // A new workout starts from a fresh view: nothing chosen in the
               // previous one (a group of repeats) carries over.
               key={openWorkoutId}
-              tpWorkoutId={openWorkoutId}
               activity={activity}
               show={sections.isLoaded ? show : null}
               onBack={() => setDismissedWorkoutId(openWorkoutId)}

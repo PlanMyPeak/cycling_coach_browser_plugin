@@ -692,46 +692,27 @@ describe('AthletePanel', () => {
     expect(screen.getByText(/open an athlete's calendar/i)).toBeInTheDocument();
   });
 
-  describe('TrainingPeaks athlete id', () => {
-    it('should show the id of the athlete in the tab beside their data', () => {
+  describe('TrainingPeaks ids', () => {
+    it('should not show the TrainingPeaks athlete id', () => {
       show(athleteState());
 
       render(<AthletePanel tabId={7} />);
 
-      expect(screen.getByTestId('tp-athlete-id')).toHaveTextContent(
-        'TrainingPeaks athlete 4100001'
-      );
+      expect(screen.getByRole('main')).not.toHaveTextContent('4100001');
+      expect(screen.queryByTestId('tp-sandbox')).not.toBeInTheDocument();
     });
 
-    it('should show the id when the athlete is not linked', () => {
-      show({ kind: 'not_linked' });
+    it('should mark an athlete of the TrainingPeaks sandbox', () => {
+      show(athleteState(), {
+        tabAthlete: { tpAthleteId: '4100002', tpEnvironment: 'sandbox' },
+      });
 
       render(<AthletePanel tabId={7} />);
 
-      expect(screen.getByTestId('tp-athlete-id')).toHaveTextContent(
-        'TrainingPeaks athlete 4100001'
+      expect(screen.getByTestId('tp-sandbox')).toHaveTextContent(
+        'TrainingPeaks sandbox'
       );
-    });
-
-    it('should name the sandbox when the tab is on it', () => {
-      show(
-        { kind: 'unsupported' },
-        { tabAthlete: { tpAthleteId: '4100002', tpEnvironment: 'sandbox' } }
-      );
-
-      render(<AthletePanel tabId={7} />);
-
-      expect(screen.getByTestId('tp-athlete-id')).toHaveTextContent(
-        'TrainingPeaks athlete 4100002 · sandbox'
-      );
-    });
-
-    it('should show no id when the tab shows no athlete', () => {
-      show({ kind: 'no_athlete' }, { tabAthlete: null });
-
-      render(<AthletePanel tabId={7} />);
-
-      expect(screen.queryByTestId('tp-athlete-id')).not.toBeInTheDocument();
+      expect(screen.getByRole('main')).not.toHaveTextContent('4100002');
     });
   });
 
@@ -765,9 +746,8 @@ describe('AthletePanel', () => {
 
       render(<AthletePanel tabId={7} />);
 
-      expect(screen.getByTestId('activity-view')).toHaveTextContent(
-        'TrainingPeaks workout 9000001'
-      );
+      expect(screen.getByTestId('activity-view')).toBeInTheDocument();
+      expect(screen.getByRole('main')).not.toHaveTextContent('9000001');
       expect(screen.queryByTestId('card-this-week')).not.toBeInTheDocument();
       expect(screen.queryByText('Form (TSB)')).not.toBeInTheDocument();
       expect(
@@ -853,7 +833,11 @@ describe('AthletePanel', () => {
       workoutViewMock.mockReturnValue({ ...OPEN, tpWorkoutId: '9000002' });
       rerender(<AthletePanel tabId={7} />);
 
-      expect(screen.getByTestId('activity-view')).toHaveTextContent('9000002');
+      expect(screen.getByTestId('activity-view')).toBeInTheDocument();
+      expect(activityMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tpWorkoutId: '9000002' }),
+        expect.anything()
+      );
     });
 
     it('should show a workout again after moving to another one and back', () => {
@@ -867,7 +851,11 @@ describe('AthletePanel', () => {
       workoutViewMock.mockReturnValue(OPEN);
       rerender(<AthletePanel tabId={7} />);
 
-      expect(screen.getByTestId('activity-view')).toHaveTextContent('9000001');
+      expect(screen.getByTestId('activity-view')).toBeInTheDocument();
+      expect(activityMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tpWorkoutId: '9000001' }),
+        expect.anything()
+      );
     });
 
     it('should show the same workout again once it was closed and reopened', () => {

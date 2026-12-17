@@ -672,6 +672,26 @@ export function rideEnvironment(
   return OUTDOOR_RIDE_KINDS.includes(kind) ? 'outdoor' : null;
 }
 
+const RIDE_KIND_LABEL: Readonly<Record<string, string>> = {
+  'bike:road': 'Road cycling',
+  'bike:gravel': 'Gravel cycling',
+  'bike:mountain': 'Mountain biking',
+  'bike:track': 'Track cycling',
+  'bike:cyclocross': 'Cyclocross',
+  'bike:indoor': 'Indoor cycling',
+  'bike:virtual': 'Virtual cycling',
+  'bike:e_bike': 'E-bike',
+  'bike:hand_cycling': 'Hand cycling',
+};
+
+/**
+ * The label of a ride's kind as PlanMyPeak shows it beside the sport. Only a
+ * known cycling kind has one; anything else shows the sport alone.
+ */
+export function rideKindLabel(kind: string | null | undefined): string | null {
+  return (kind && RIDE_KIND_LABEL[kind]) || null;
+}
+
 /** A compliance score is a whole number from 0 to 10; anything else is none. */
 export function complianceScoreOf(
   value: number | null | undefined

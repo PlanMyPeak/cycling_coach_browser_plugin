@@ -8,7 +8,6 @@ import {
   CoachFeedbackCard,
 } from '@/sidepanel/ActivityReviewCards';
 import {
-  CAPTION_CLASS,
   CARD_CLASS,
   ERROR_CLASS,
   QUIET_CLASS,
@@ -96,10 +95,92 @@ function ComplianceCard({
   );
 }
 
+// ── Header ──────────────────────────────────────────────────────────────────
+
+const PILL_CLASS =
+  'inline-flex items-center rounded-full border border-[#d1d5db] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#4b5563]';
+
+type MetaIcon = 'date' | 'ftp' | 'duration';
+
+const META_ICON_PATH: Record<MetaIcon, string> = {
+  date: 'M3 6.5h14M6.5 2.5v3M13.5 2.5v3M4 4.5h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z',
+  ftp: 'M11 2.5 4.5 11h5l-1 6.5L15 9h-5l1-6.5z',
+  duration:
+    'M10 6.5V10l2.5 1.5M8 2.5h4M10 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z',
+};
+
+function MetaItem({
+  icon,
+  label,
+  children,
+}: {
+  icon: MetaIcon;
+  label: string;
+  children: string;
+}): ReactElement {
+  return (
+    <div className="flex min-w-0 items-center gap-1.5 text-[#4b5563]">
+      <svg
+        viewBox="0 0 20 20"
+        className="h-3.5 w-3.5 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={META_ICON_PATH[icon]} />
+      </svg>
+      <dt className="sr-only">{label}</dt>
+      <dd className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-1">
+        <span>{label}:</span>
+        <span className="font-semibold tabular-nums text-gray-900">
+          {children}
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The activity's header as PlanMyPeak's activity review opens: the title, the
+ * sport and ride kind as pills, then the date, FTP and duration.
+ */
+function ActivityHeader({
+  review,
+}: {
+  review: PlanMyPeakActivityReview;
+}): ReactElement {
+  const ftp = review.profile?.ftpWatts ?? null;
+  return (
+    <div data-testid="activity-header" className="min-w-0">
+      <h2 className="break-words text-lg font-semibold leading-6 text-gray-900">
+        {review.title ?? 'Untitled workout'}
+      </h2>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {review.sport && <span className={PILL_CLASS}>{review.sport}</span>}
+        {review.kind && <span className={PILL_CLASS}>{review.kind}</span>}
+        <span className="text-xs text-[#4b5563]">Compliance Analysis</span>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+        <MetaItem icon="date" label="Date">
+          {formatDay(review.date)}
+        </MetaItem>
+        <MetaItem icon="ftp" label="FTP">
+          {ftp === null ? '—' : `${Math.round(ftp)} W`}
+        </MetaItem>
+        <MetaItem icon="duration" label="Duration">
+          {formatDuration(review.durationSeconds)}
+        </MetaItem>
+      </dl>
+    </div>
+  );
+}
+
 // ── The view ────────────────────────────────────────────────────────────────
 
 interface ActivityViewProps {
-  tpWorkoutId: string;
   activity: ActivityPanelState;
   /** The coach's visible sections; null until the stored choice is read. */
   show: AthletePanelSectionVisibility | null;
@@ -113,7 +194,6 @@ interface ActivityViewProps {
  * belongs to this athlete; every other state is an explanation with no data.
  */
 export function ActivityView({
-  tpWorkoutId,
   activity,
   show,
   onBack,
@@ -122,43 +202,29 @@ export function ActivityView({
 
   return (
     <section data-testid="activity-view" className="mt-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="break-words text-sm font-semibold text-gray-900">
-            {review?.title ?? 'Activity'}
-          </h2>
-          {review && (
-            <p className={`${CAPTION_CLASS} tabular-nums`}>
-              {[
-                review.date ? formatDay(review.date) : null,
-                review.sport,
-                review.durationSeconds !== null
-                  ? formatDuration(review.durationSeconds)
-                  : null,
-              ]
-                .filter((part): part is string => Boolean(part))
-                .join(' · ')}
-            </p>
-          )}
-          <p className="text-xs tabular-nums text-[#4b5563]">
-            TrainingPeaks workout {tpWorkoutId}
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-[#4b5563] hover:text-gray-900"
+      >
+        <span aria-hidden="true">←</span>
+        Back to athlete
+      </button>
+
+      {review ? (
+        <ActivityHeader review={review} />
+      ) : (
+        <h2 className="text-lg font-semibold leading-6 text-gray-900">
+          Activity
+        </h2>
+      )}
+      {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
+        activity.kind === 'activity' &&
+        activity.source === 'override' && (
+          <p className="mt-1 text-xs font-medium text-amber-700">
+            Development activity mock
           </p>
-          {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
-            activity.kind === 'activity' &&
-            activity.source === 'override' && (
-              <p className="text-xs font-medium text-amber-700">
-                Development activity mock
-              </p>
-            )}
-        </div>
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-800 hover:bg-gray-50"
-        >
-          Back to athlete
-        </button>
-      </div>
+        )}
 
       {activity.kind === 'resolving' && (
         <p className={`mt-3 ${QUIET_CLASS}`}>Loading…</p>

@@ -362,6 +362,7 @@ describe('activity view messages', () => {
           title: 'Sweet spot 3 x 15',
           date: '2026-12-10',
           sport: 'bike',
+          kind: 'Indoor cycling',
           durationSeconds: 5400,
           isCompleted: true,
           isAnalyzable: true,

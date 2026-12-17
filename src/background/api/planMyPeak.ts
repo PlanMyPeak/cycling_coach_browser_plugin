@@ -73,7 +73,11 @@ import {
   type PlanMyPeakAuthErrorCode,
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
-import { complianceScoreOf, rideEnvironment } from '@/utils/activityPanelModel';
+import {
+  complianceScoreOf,
+  rideEnvironment,
+  rideKindLabel,
+} from '@/utils/activityPanelModel';
 import {
   buildActivityProfile,
   resampleActivityProfile,
@@ -2461,6 +2465,7 @@ export async function fetchPlanMyPeakActivityReview(
         datePart(activity.startTime) ??
         datePart(activity.plannedAt),
       sport: activity.workoutType?.trim() || null,
+      kind: rideKindLabel(activity.activitySubtype),
       durationSeconds: activity.actual?.durationSeconds ?? null,
       isCompleted: activity.isCompleted,
       isAnalyzable: activity.isAnalyzable,
