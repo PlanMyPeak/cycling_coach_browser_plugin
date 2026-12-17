@@ -1013,6 +1013,16 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   (`src/sidepanel/ActivityView.tsx`) is read-only and shows the coach's own
   text as text, never as markup. The four cards are sections like any other
   (`ACTIVITY_VIEW_SECTIONS`).
+- **The typed activity id is dev-only and changes nothing about the checks.**
+  A local-target build shows a field on the activity view
+  (`src/sidepanel/ActivityIdField.tsx`) to type a PlanMyPeak activity id, on
+  staging and local only. The id is held in the panel's memory: not stored,
+  no runtime message of its own, unreachable from a page. It replaces only
+  the "which activity" answer; the review read still refuses an activity that
+  is not the resolved athlete's. It sits behind
+  `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` and the bundle test asserts a
+  distribution build carries neither the field nor its strings. This is for
+  the activity only: there is still no field to type an athlete id in.
 
 **Known limits**: the workout dialog is recognised by TrainingPeaks' own
 markup and can stop being recognised when they change it (the panel then

@@ -789,7 +789,8 @@ describe('AthletePanel', () => {
           athleteId: ATHLETE_ID,
           tpWorkoutId: '9000001',
         },
-        { efforts: true, comparison: true }
+        { efforts: true, comparison: true },
+        null
       );
     });
 
@@ -798,7 +799,11 @@ describe('AthletePanel', () => {
 
       render(<AthletePanel tabId={7} />);
 
-      expect(activityMock).toHaveBeenLastCalledWith(null, expect.anything());
+      expect(activityMock).toHaveBeenLastCalledWith(
+        null,
+        expect.anything(),
+        null
+      );
     });
 
     it('should not ask for the reads of hidden activity sections', () => {
@@ -814,9 +819,77 @@ describe('AthletePanel', () => {
 
       render(<AthletePanel tabId={7} />);
 
-      expect(activityMock).toHaveBeenLastCalledWith(expect.anything(), {
-        efforts: false,
-        comparison: false,
+      expect(activityMock).toHaveBeenLastCalledWith(
+        expect.anything(),
+        { efforts: false, comparison: false },
+        null
+      );
+    });
+
+    describe('dev-only activity id field', () => {
+      const TYPED = '00000000-0000-4000-8000-0000000000b2';
+
+      it('should use the typed activity id, in memory, and go back to the mock when cleared', () => {
+        show(athleteState(), { environment: 'staging' });
+        workoutViewMock.mockReturnValue(OPEN);
+        render(<AthletePanel tabId={7} />);
+        vi.mocked(chrome.storage.local.set).mockClear();
+
+        const field = screen.getByLabelText(
+          'Development: PlanMyPeak activity id'
+        );
+        fireEvent.change(field, {
+          target: { value: ` ${TYPED.toUpperCase()} ` },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+
+        expect(activityMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({ tpWorkoutId: '9000001' }),
+          expect.anything(),
+          TYPED
+        );
+        expect(chrome.storage.local.set).not.toHaveBeenCalled();
+
+        fireEvent.change(field, { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+
+        expect(activityMock).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.anything(),
+          null
+        );
+      });
+
+      it('should refuse text that is not an activity id', () => {
+        show(athleteState(), { environment: 'staging' });
+        workoutViewMock.mockReturnValue(OPEN);
+        render(<AthletePanel tabId={7} />);
+
+        fireEvent.change(
+          screen.getByLabelText('Development: PlanMyPeak activity id'),
+          { target: { value: '../athletes/1' } }
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+
+        expect(
+          screen.getByText('That is not a PlanMyPeak activity id.')
+        ).toBeInTheDocument();
+        expect(activityMock).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.anything(),
+          null
+        );
+      });
+
+      it('should not be offered against production PlanMyPeak', () => {
+        show(athleteState());
+        workoutViewMock.mockReturnValue(OPEN);
+
+        render(<AthletePanel tabId={7} />);
+
+        expect(
+          screen.queryByTestId('activity-id-field')
+        ).not.toBeInTheDocument();
       });
     });
 

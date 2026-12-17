@@ -508,6 +508,12 @@ comparison with earlier rides of the same session.
   of one zone within 10% of the shortest moving time; decoupling tiers at 0, 5 and 10%;
   this ride against the mean of the earlier ones with a 2% noise band. The coach's own
   edit of the feedback is shown as plain text, never interpreted as markup.
+- **A typed activity id, in development only.** Looking at a second activity meant
+  editing the ignored file and rebuilding, so a local-target build has a field on the
+  activity view. The typed id lives in the panel's state (not stored, no message of its
+  own), is offered on staging and local only, and replaces only the "which activity"
+  answer: the review's athlete check still applies. Distribution builds are compiled
+  without it. No such field exists for the athlete.
 - **Four more sections** in the coach's section list, so each can be hidden and a hidden
   one is not requested.
 - **Fragile by nature.** The dialog is recognised by TrainingPeaks' markup. If that
