@@ -2,7 +2,7 @@
 
 ## 1. Spike: prove the two assumptions
 
-- [ ] 1.1 Compare one linked athlete's TrainingPeaks identity, as listed in PlanMyPeak's athlete roster response, with the id in that athlete's TrainingPeaks calendar URL; verify they are equal and record the result in design.md (no endpoint or code needed; if they differ, stop and revisit the design)
+- [x] 1.1 Compare one linked athlete's TrainingPeaks identity, as listed in PlanMyPeak's athlete roster response, with the id in that athlete's TrainingPeaks calendar URL; verify they are equal and record the result in design.md (no endpoint or code needed; if they differ, stop and revisit the design)
 - [ ] 1.2 In a throwaway branch, add the `sidePanel` permission and a blank panel page, send a message from a content-script click on TrainingPeaks and call `sidePanel.open({ tabId })` synchronously in the `onMessage` listener; verify in a built extension that the panel opens, and record the result in design.md (Risks)
 - [x] 1.3 In the same branch verify and record three behaviours: a fragment change on TrainingPeaks reaches `tabs.onUpdated` with the new URL; a `?tabId=` query on the panel path set through `sidePanel.setOptions` is readable by the panel page; a message sent from the panel page arrives with no `sender.tab`
 - [ ] 1.4 Load the built extension as an update over the current release and note whether Chrome shows a permission prompt for `sidePanel`; record it in design.md
@@ -98,7 +98,7 @@
 - [ ] 6.2 Run `make build-local`, select PlanMyPeak staging, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, a linked athlete shows data that matches the athlete's PlanMyPeak page and any other athlete shows "Athlete not found in PlanMyPeak" with no field, a synced workout opens its activity, switching athletes updates the panel, the toolbar icon still opens the popup
 - [ ] 6.3 Verify on a PlanMyPeak page that the import overlay and site-control `PING` behave as before
 - [x] 6.4 Run `openspec validate add-tp-athlete-side-panel --strict`; verify it passes
-- [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "Athlete not found in PlanMyPeak", a synced workout opens its activity)
+- [x] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "Athlete not found in PlanMyPeak", a synced workout opens its activity)
 
 ## Workflow follow-up
 
