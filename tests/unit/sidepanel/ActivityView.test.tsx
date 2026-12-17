@@ -20,6 +20,7 @@ const REVIEW: PlanMyPeakActivityReview = {
   date: '2026-12-10',
   sport: 'bike',
   kind: 'Indoor cycling',
+  tss: 84.6,
   durationSeconds: 5400,
   isCompleted: true,
   isAnalyzable: true,
@@ -149,6 +150,7 @@ describe('ActivityView', () => {
     expect(within(header).getByText('Indoor cycling')).toBeInTheDocument();
     expect(header).toHaveTextContent('Date:10 Dec 2026');
     expect(header).toHaveTextContent('Duration:1 h 30 min');
+    expect(header).toHaveTextContent('TSS:85');
     expect(view).not.toHaveTextContent('9000001');
     expect(view).not.toHaveTextContent('TrainingPeaks workout');
   });

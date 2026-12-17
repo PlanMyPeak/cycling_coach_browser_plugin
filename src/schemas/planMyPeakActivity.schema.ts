@@ -163,9 +163,19 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
     isCompleted: z.boolean().catch(false),
     isAnalyzable: z.boolean().catch(true),
     actual: z
-      .object({ durationSeconds: optionalNumber })
+      .object({ durationSeconds: optionalNumber, tss: optionalNumber })
       .nullish()
       .catch(fallback('activity.actual', null)),
+    // The activity's resolved load, and its planned target for a ride
+    // without one: read for the TSS in the header only.
+    load: z
+      .object({ tss: optionalNumber })
+      .nullish()
+      .catch(fallback('activity.load', null)),
+    planned: z
+      .object({ tss: optionalNumber })
+      .nullish()
+      .catch(fallback('activity.planned', null)),
     // The recording: read loosely here and sample by sample in the
     // background, so one odd sample is skipped rather than failing the chart.
     details: z
@@ -226,6 +236,13 @@ export const PlanMyPeakActivityReviewResponseSchema = z.object({
           aerobicDecoupling: DecouplingSchema.nullish().catch(
             fallback('derivedMetrics.metrics.aerobicDecoupling', null)
           ),
+          completedLoad: z
+            .object({
+              available: z.boolean().catch(false),
+              completedLoadTss: optionalNumber,
+            })
+            .nullish()
+            .catch(fallback('derivedMetrics.metrics.completedLoad', null)),
         })
         .nullish()
         .catch(fallback('derivedMetrics.metrics', null)),
@@ -286,6 +303,8 @@ export interface PlanMyPeakActivityReview {
   /** The ride's kind as PlanMyPeak labels it (`Indoor cycling`); null if none. */
   kind: string | null;
   durationSeconds: number | null;
+  /** The ride's TSS as PlanMyPeak shows it in the review header; null if none. */
+  tss: number | null;
   isCompleted: boolean;
   isAnalyzable: boolean;
   feedback: ActivityFeedback | null;

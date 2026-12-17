@@ -24,6 +24,7 @@ import {
   repeatMetricRow,
   repeatTakeaway,
   rideEnvironment,
+  activityTss,
   rideKindLabel,
 } from '@/utils/activityPanelModel';
 
@@ -511,5 +512,44 @@ describe('rideKindLabel', () => {
     expect(rideKindLabel(null)).toBeNull();
     expect(rideKindLabel('bike:other')).toBeNull();
     expect(rideKindLabel('run:trail')).toBeNull();
+  });
+});
+
+describe('activityTss', () => {
+  const none = {
+    loadTss: null,
+    actualTss: null,
+    completedLoad: null,
+    plannedTss: null,
+  };
+
+  it('should prefer the resolved load, then the provider, then the completed load, then the plan', () => {
+    expect(
+      activityTss({
+        loadTss: 84,
+        actualTss: 80,
+        completedLoad: { available: true, completedLoadTss: 78 },
+        plannedTss: 90,
+      })
+    ).toBe(84);
+    expect(activityTss({ ...none, actualTss: 80, plannedTss: 90 })).toBe(80);
+    expect(
+      activityTss({
+        ...none,
+        completedLoad: { available: true, completedLoadTss: 78 },
+        plannedTss: 90,
+      })
+    ).toBe(78);
+    expect(activityTss({ ...none, plannedTss: 90 })).toBe(90);
+  });
+
+  it('should skip a completed load that is not available, and say nothing with no figure', () => {
+    expect(
+      activityTss({
+        ...none,
+        completedLoad: { available: false, completedLoadTss: 78 },
+      })
+    ).toBeNull();
+    expect(activityTss(none)).toBeNull();
   });
 });

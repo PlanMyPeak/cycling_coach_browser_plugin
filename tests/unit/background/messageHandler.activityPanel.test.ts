@@ -95,7 +95,9 @@ function reviewBody(overrides: Record<string, unknown> = {}): unknown {
       activitySubtype: 'bike:indoor',
       isCompleted: true,
       isAnalyzable: true,
-      actual: { durationSeconds: 5400 },
+      actual: { durationSeconds: 5400, tss: 80 },
+      load: { tss: 84.6 },
+      planned: { tss: 90 },
       plannedStructure: {
         availability: 'available',
         structure: {
@@ -363,6 +365,7 @@ describe('activity view messages', () => {
           date: '2026-12-10',
           sport: 'bike',
           kind: 'Indoor cycling',
+          tss: 84.6,
           durationSeconds: 5400,
           isCompleted: true,
           isAnalyzable: true,

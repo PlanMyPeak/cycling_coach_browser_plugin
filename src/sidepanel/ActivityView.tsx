@@ -100,13 +100,14 @@ function ComplianceCard({
 const PILL_CLASS =
   'inline-flex items-center rounded-full border border-[#d1d5db] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#4b5563]';
 
-type MetaIcon = 'date' | 'ftp' | 'duration';
+type MetaIcon = 'date' | 'ftp' | 'duration' | 'tss';
 
 const META_ICON_PATH: Record<MetaIcon, string> = {
   date: 'M3 6.5h14M6.5 2.5v3M13.5 2.5v3M4 4.5h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z',
   ftp: 'M11 2.5 4.5 11h5l-1 6.5L15 9h-5l1-6.5z',
   duration:
     'M10 6.5V10l2.5 1.5M8 2.5h4M10 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z',
+  tss: 'M10 17.5a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15zM10 5.5V10h3.5',
 };
 
 function MetaItem({
@@ -119,7 +120,7 @@ function MetaItem({
   children: string;
 }): ReactElement {
   return (
-    <div className="flex min-w-0 items-center gap-1.5 text-[#4b5563]">
+    <div className="flex items-center gap-1.5 whitespace-nowrap text-[#4b5563]">
       <svg
         viewBox="0 0 20 20"
         className="h-3.5 w-3.5 shrink-0"
@@ -133,7 +134,7 @@ function MetaItem({
         <path d={META_ICON_PATH[icon]} />
       </svg>
       <dt className="sr-only">{label}</dt>
-      <dd className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-1">
+      <dd className="m-0 flex items-baseline gap-x-1">
         <span>{label}:</span>
         <span className="font-semibold tabular-nums text-gray-900">
           {children}
@@ -163,7 +164,8 @@ function ActivityHeader({
         {review.kind && <span className={PILL_CLASS}>{review.kind}</span>}
         <span className="text-xs text-[#4b5563]">Compliance Analysis</span>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+      {/* One line, wrapping item by item when the panel is narrow. */}
+      <dl className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
         <MetaItem icon="date" label="Date">
           {formatDay(review.date)}
         </MetaItem>
@@ -172,6 +174,9 @@ function ActivityHeader({
         </MetaItem>
         <MetaItem icon="duration" label="Duration">
           {formatDuration(review.durationSeconds)}
+        </MetaItem>
+        <MetaItem icon="tss" label="TSS">
+          {review.tss === null ? '—' : String(Math.round(review.tss))}
         </MetaItem>
       </dl>
     </div>

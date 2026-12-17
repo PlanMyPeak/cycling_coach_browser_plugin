@@ -741,7 +741,10 @@ GET {app}/api/backend/activities/{activityId}/comparison
 - **Review.** Read first. Used fields: `activity.id`, `activity.athleteId`,
   `activity.title`, `activity.workoutDate` (else `startTime`, `plannedAt`),
   `activity.workoutType`, `activity.activitySubtype`,
-  `activity.actual.durationSeconds`, `activity.isCompleted`,
+  `activity.actual.durationSeconds`, `activity.actual.tss`, `activity.load.tss`,
+  `activity.planned.tss`, `derivedMetrics.metrics.completedLoad`
+  (`available`, `completedLoadTss`) for the TSS in the header,
+  `activity.isCompleted`,
   `activity.isAnalyzable`, `feedback` (`narrative`, `strengths`,
   `areasForImprovement`, `actionItems`, `segmentNotes`, `overallCompliance`,
   `generatedAt`), `feedbackStatus`, `coachEditedMarkdown`,

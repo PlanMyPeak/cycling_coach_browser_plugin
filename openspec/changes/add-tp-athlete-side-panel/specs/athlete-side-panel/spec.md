@@ -404,7 +404,7 @@ the resolved athlete.
 
 - **WHEN** an activity is named and its review says it belongs to the resolved athlete
 - **THEN** the view opens with the header of PlanMyPeak's activity review (title, sport and
-  ride kind, date, FTP and duration), then its sections
+  ride kind, then date, FTP, duration and TSS on one line that wraps when narrow), then its sections
 
 #### Scenario: No TrainingPeaks ids on the page
 

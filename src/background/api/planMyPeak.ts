@@ -74,6 +74,7 @@ import {
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
 import {
+  activityTss,
   complianceScoreOf,
   rideEnvironment,
   rideKindLabel,
@@ -2467,6 +2468,12 @@ export async function fetchPlanMyPeakActivityReview(
       sport: activity.workoutType?.trim() || null,
       kind: rideKindLabel(activity.activitySubtype),
       durationSeconds: activity.actual?.durationSeconds ?? null,
+      tss: activityTss({
+        loadTss: activity.load?.tss,
+        actualTss: activity.actual?.tss,
+        completedLoad: derivedMetrics?.metrics?.completedLoad,
+        plannedTss: activity.planned?.tss,
+      }),
       isCompleted: activity.isCompleted,
       isAnalyzable: activity.isAnalyzable,
       feedback: feedback

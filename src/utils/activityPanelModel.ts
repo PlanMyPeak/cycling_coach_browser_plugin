@@ -692,6 +692,38 @@ export function rideKindLabel(kind: string | null | undefined): string | null {
   return (kind && RIDE_KIND_LABEL[kind]) || null;
 }
 
+/** The figures an activity's TSS may come from, as the review sends them. */
+export interface ActivityTssSources {
+  loadTss: number | null | undefined;
+  actualTss: number | null | undefined;
+  completedLoad:
+    | { available: boolean; completedLoadTss?: number | null }
+    | null
+    | undefined;
+  plannedTss: number | null | undefined;
+}
+
+function finiteOrNull(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * The TSS PlanMyPeak's review header shows: the activity's resolved load,
+ * else the provider's figure, else the in-house completed load, else the
+ * planned target of a ride with none yet.
+ */
+export function activityTss(sources: ActivityTssSources): number | null {
+  const completed = sources.completedLoad?.available
+    ? finiteOrNull(sources.completedLoad.completedLoadTss)
+    : null;
+  return (
+    finiteOrNull(sources.loadTss) ??
+    finiteOrNull(sources.actualTss) ??
+    completed ??
+    finiteOrNull(sources.plannedTss)
+  );
+}
+
 /** A compliance score is a whole number from 0 to 10; anything else is none. */
 export function complianceScoreOf(
   value: number | null | undefined
