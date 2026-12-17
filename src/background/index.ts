@@ -6,7 +6,8 @@
  * DEBUG MODE: Enhanced logging to troubleshoot message handling
  */
 
-import { handleMessage } from './messageHandler';
+import { onRuntimeMessage } from './runtimeMessageListener';
+import { registerAthletePanel } from '@/services/athletePanelService';
 import { refreshBadge } from '@/services/badgeService';
 import { recoverInterruptedOperations } from './capturedImports/importOperations';
 import { captureTelemetry } from '@/services/telemetryService';
@@ -43,28 +44,12 @@ chrome.runtime.onStartup.addListener(() => {
   void refreshBadge();
 });
 
-// Listen for messages from content scripts and popup
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  logDebug('📨 Message received:', {
-    type: message?.type,
-    from: sender.tab ? `tab ${sender.tab.id}` : 'popup',
-    url: sender.tab?.url || sender.url,
-  });
+// Listen for messages from content scripts and popup. The listener opens the
+// athlete side panel itself, synchronously, ahead of the async router.
+chrome.runtime.onMessage.addListener(onRuntimeMessage);
 
-  // Handle message asynchronously
-  handleMessage(message, sender)
-    .then((response) => {
-      logDebug('✅ Message handled successfully, response:', response);
-      sendResponse(response);
-    })
-    .catch((error) => {
-      logDebug('❌ Error handling message:', error);
-      console.error('Error handling message:', error);
-      sendResponse({ success: false, error: error.message });
-    });
-
-  // Return true to indicate we'll send a response asynchronously
-  return true;
-});
+// Athlete side panel: enable it on TrainingPeaks tabs only, wire the chip
+// visibility and the keyboard command.
+void registerAthletePanel();
 
 export {};

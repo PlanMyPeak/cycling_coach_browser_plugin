@@ -584,6 +584,222 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 
 ---
 
+## Athlete Side Panel Reads
+
+The athlete side panel (an extension page shown beside TrainingPeaks) reads
+nine PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL,
+and three more for an activity of that athlete.
+All are `GET` requests sent by the background worker with the signed-in
+coach's stored session; the panel never writes. They are served to the
+extension's own pages only and are **not** site-control request types, so a
+PlanMyPeak page cannot call them.
+
+### Athlete lookup
+
+> The path lives in one constant, `PLANMYPEAK_ATHLETE_LOOKUP_PATH` in
+> `src/utils/constants.ts`. Until PlanMyPeak serves it on an environment,
+> that environment answers `404` and every athlete reads "not found".
+
+```
+GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
+```
+
+`{trainingPeaksAthleteId}` is the numeric id from
+`https://app.trainingpeaks.com/#calendar/athletes/{id}`.
+
+| Answer | Body                                                                  | Meaning for the panel                           |
+| ------ | --------------------------------------------------------------------- | ----------------------------------------------- |
+| `200`  | `{ "athleteId": "<PlanMyPeak athlete id>", "displayName": "<name>" }` | Athlete resolved                                |
+| `404`  | any (`{ "code": "not_found", ... }`)                                  | "Athlete not found in PlanMyPeak"               |
+| other  | any                                                                   | "PlanMyPeak could not be reached", with a retry |
+
+- `athleteId` must be 1 to 64 letters, digits and hyphens; `displayName` must
+  be a string. Extra fields are ignored. A `200` without a valid `athleteId`
+  is treated as a failure, never as a match.
+- The answer must be scoped to the signed-in coach: an athlete the coach
+  cannot see answers `404`, the same as an athlete that does not exist or
+  one linked ambiguously.
+- The extension never infers an athlete from a failure, a name or a previous
+  answer.
+
+### Training load, weeks, athlete record and wellness
+
+```
+GET /api/backend/athletes/{athleteId}/training-load?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+GET /api/backend/athletes/{athleteId}/weekly-summary?weeks=5
+GET /api/backend/athletes/{athleteId}
+GET /api/backend/athletes/{athleteId}/daily-wellness?from=YYYY-MM-DD&to=YYYY-MM-DD
+GET /api/backend/athletes/{athleteId}/weeks/{isoWeek}/absorption
+```
+
+- **Training load** is requested from 45 days ago through tomorrow (UTC).
+  Entries of `days` whose `projected` is `true` are dropped. The panel shows
+  `ctl`, `atl` and `tsb` of the latest remaining day on or before the
+  athlete's local today, the change since the day 7 days earlier, and a trend
+  line of the last 28 days. `warmUp: true` on the day shown adds "Still
+  calibrating". A body with `available: false` shows "Fitness unavailable".
+- **Weekly summary**: the last `weeks` entry is the current week and the four
+  before it are the completed weeks behind "Compliance 28D" and "4-week avg".
+  Per week the panel reads `isoWeek`, `totals.tss`, `totals.durationSeconds`,
+  `totals.activityCount`, `totals.distanceMeters`, `totals.energyKilojoules`,
+  `plannedTss` and `plannedTotals.{tss,durationSeconds,activityCount}`.
+  Planned TSS is `plannedTotals.tss` when present, else `plannedTss`. Missing
+  optional figures are shown as a dash.
+- **Athlete record**: only `athlete.timeZone` is parsed. It decides which
+  day is "today"; the name shown is the lookup's `displayName`.
+- **Daily wellness** is requested for the last 30 days through tomorrow
+  (UTC). Per entry of `days` the panel reads `date`, `restingHeartRateBpm`
+  and `sleepHours` (each number or `null`). The resting heart rate card
+  averages the last 7 days that have a reading and is left out when the last
+  28 days have none.
+
+- **Load check** is requested for the current week named by the weekly
+  summary (`YYYY-Www`). Only `components.loadProgression` is parsed: with
+  `available: true` the panel shows `score` out of 100 and the first entry of
+  `evidence`; with `available: false` it explains `suppressedReason`
+  (`insufficient_chronic_history`, `no_planned_next_week`, anything else).
+
+The figures, rounding and wording match the athlete dashboard in PlanMyPeak.
+
+### Power analysis
+
+PlanMyPeak serves its power analysis on the app's own origin under
+`/performance/api`, beside the main API, and accepts the same coach session.
+The panel reads three of its routes for the 90 days ending on the athlete's
+own today (`start` and `end` as `YYYY-MM-DD`, the last 90 days including
+today):
+
+```http
+GET {app}/performance/api/athletes/{athleteId}/performance?start=…&end=…&today=…
+GET {app}/performance/api/athletes/{athleteId}/power-duration-model?start=…&end=…
+GET {app}/performance/api/athletes/{athleteId}/fatigue-resistance?start=…&end=…
+```
+
+- **Peak power** feeds two sections. The panel reads `range`,
+  `workoutsWithPower`, `recentBests.allTime.peaks[]` (`durationSeconds`,
+  `watts`) and `days[]` (`date`, `values`, where `power<seconds>` is the day's
+  best power over that duration and `normalized<seconds>` its best normalized
+  power). The peaks section takes the range's best at 5 s, 1, 5 and 20 min
+  against the best ever; the daily section draws each day's best with a
+  least-squares trend per duration.
+- **Power-duration model** feeds two sections. The panel reads `range`,
+  `workoutsWithPower`, `points[]` (`durationSeconds`, `watts`) and, from
+  `model` (which may be `null`), `parameters.ftp`, `maxPower`, `levels[]`
+  (`key`, `minPower`, `maxPower`, `minDurationSeconds`, `maxDurationSeconds`)
+  and `curve[]` (`durationSeconds`, `power`).
+- **Fatigue resistance**: `workoutsWithPower`, `fresh.peaks[]` and, per entry
+  of `afterWork[]`, `thresholdKj`, `workoutsPastThreshold` and `peaks[]`
+  (`durationSeconds`, `watts`, `decline`, `rating`). The rating is shown as
+  sent. With no ride past a threshold the raw 0 W / −100% / `bad` means
+  "nothing to compare" and is shown as a dash.
+
+A `401` from these routes fails that section only: unlike the main API's
+reads, it does not remove the stored session. A `404` is a failure; the panel
+never tries another id.
+
+### Activity view
+
+While the coach has a workout of the athlete open on the TrainingPeaks
+calendar, the panel shows an activity view. It first asks PlanMyPeak which of
+the resolved athlete's activities was synced from that workout:
+
+```
+GET {app}/api/backend/athletes/{athleteId}/activities/lookup/training-peaks/{trainingPeaksWorkoutId}
+```
+
+`{athleteId}` is the athlete the lookup above resolved and
+`{trainingPeaksWorkoutId}` the numeric id of the open workout. The path lives
+in one constant, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`.
+
+| Answer | Body                                           | Meaning for the panel                                           |
+| ------ | ---------------------------------------------- | --------------------------------------------------------------- |
+| `200`  | `{ "activityId": "<PlanMyPeak activity id>" }` | The activity is named; the reads below follow                   |
+| `404`  | any                                            | "PlanMyPeak has no activity synced from this workout"           |
+| other  | any                                            | "This activity could not be read from PlanMyPeak", with a retry |
+
+- `activityId` must be a UUID; a `200` without one is a failure, never a
+  match. Extra fields are ignored.
+- PlanMyPeak answers `200` only for an activity linked to exactly that
+  workout and belonging to that athlete. When TrainingPeaks keeps two
+  entries for one ride (the completed planned workout and the device
+  upload), either answers with the activity PlanMyPeak shows for the ride,
+  which may not be the entry the coach opened. A workout of another athlete,
+  more than one match, or an athlete the coach cannot see all answer `404`.
+- A sandbox TrainingPeaks workout is never looked up against production
+  PlanMyPeak.
+- The extension never matches an activity by day, title or duration.
+
+The three reads below are used once the lookup has named an activity.
+
+```
+GET {app}/api/backend/activities/{activityId}/review
+GET {app}/api/backend/activities/{activityId}/efforts
+GET {app}/api/backend/activities/{activityId}/comparison
+```
+
+- **Review.** Read first. Used fields: `activity.id`, `activity.athleteId`,
+  `activity.title`, `activity.workoutDate` (else `startTime`, `plannedAt`),
+  `activity.workoutType`, `activity.activitySubtype`,
+  `activity.actual.durationSeconds`, `activity.actual.tss`, `activity.load.tss`,
+  `activity.planned.tss`, `derivedMetrics.metrics.completedLoad`
+  (`available`, `completedLoadTss`) for the TSS in the header,
+  `activity.isCompleted`,
+  `activity.isAnalyzable`, `feedback` (`narrative`, `strengths`,
+  `areasForImprovement`, `actionItems`, `segmentNotes`, `overallCompliance`,
+  `generatedAt`), `feedbackStatus`, `coachEditedMarkdown`,
+  `complianceSummary`, `activity.details` (`availability`,
+  `samples[].offsetMilliseconds`, `samples[].values` `power_watts`,
+  `heart_rate_bpm`, `cadence`, `elevation_meters`, `temperature_celsius`,
+  and `zoneDefinitions` `kind`, `unit`, `threshold`, `zones[]`
+  (`label`, `minimum`) for the FTP and the zone colours),
+  `pythonAnalysis.analysis.segments[]` (`planned_duration_sec`,
+  `planned_power_low`, `planned_power_high`, `planned_zone`,
+  `planned_cadence_low`, `planned_cadence_high`) and
+  `pythonAnalysis.context.athlete_ftp` for the planned zone bars,
+  `athleteFtpWatts` and `athletePowerZones` (`label`, `minimum`) as their
+  fallbacks without an analysis, `activity.plannedStructure`
+  (`availability`, and `structure.structure[]` blocks with `type`,
+  `length.value` and `steps[]` of `name`, `length` (`unit`, `value`) and
+  `targets[]` (`type`, `minValue`, `maxValue`, `unit`)) for the PLAN lane,
+  its repeat sets and the bars of a ride not yet analysed, `analysisKind`,
+  `feedback.detectedSegments[]` (`detectedSegmentId`, `segmentType`,
+  `startSeconds`, `endSeconds`, `plannedSegmentIds`, `matchConfidence`),
+  `derivedMetrics.metrics.aerobicDecoupling`, `suppressEmptyMetrics` (absent
+  means `true`) and `hasComparableSessions` (absent means `false`). The
+  background refuses the answer unless `activity.athleteId` is the athlete
+  the panel resolved, and passes on only these fields. The sample streams
+  in the body never reach the panel as recorded: when `availability` is
+  `available` the background averages them into time buckets (5 s, widened
+  so there are at most 2000) for the activity profile chart, cropped to
+  where power was produced, and drops every other channel. Of the analysis
+  only the planned steps' durations, targets and zones and its FTP are
+  passed on. Detected segments are passed on only where PlanMyPeak offers
+  them: on a performance report whenever there are any, on a compliance
+  report once `overallCompliance` reaches 6.
+- **Efforts.** `efforts[]` with `id`, `athleteId`, `startSeconds`,
+  `movingSeconds`, `zonePosition`, `avgPowerW`, `normalizedPowerW`,
+  `avgHrBpm`, `efficiency`, `decouplingPct`, `maxHrBpm`, `pctFtp`,
+  `avgCadenceRpm`, `powerCvPct`, `hrDrop60sBpm`. An effort of another
+  athlete fails the read. The panel groups repeats itself: same zone, moving
+  time within 10% of the shortest, two or more.
+- **Compliance.** From the review: a whole `feedback.overallCompliance` from
+  0 to 10 (anything else is no score) and `complianceSummary`; the card is
+  drawn when either is present, with the ride classified indoor
+  (`bike:indoor`, `bike:virtual`) or outdoor (`bike:road`, `bike:gravel`,
+  `bike:mountain`, `bike:cyclocross`, `bike:e_bike`) from
+  `activity.activitySubtype`, and nothing said for any other kind.
+- **Comparison.** Sent only when the review said `hasComparableSessions`.
+  Used fields: `eligible`, `comparison.sessions` (else top-level `sessions`),
+  `comparison.verdict`, `comparison.feedback` (`narrative`, `strengths`,
+  `actionItems`) and the number of `droppedMatches`. Per session:
+  `activityId`, `workoutDate`, `label`, `isAnchor`, `durationSeconds`,
+  `avgPowerWatts`, `normalizedPowerWatts`, `tss`, `avgHeartRateBpm`,
+  `aerobicDecouplingPct`.
+
+Only identity is validated strictly. Every other block is read on its own, so
+a block in an unexpected shape leaves its card empty and the rest intact. The
+view never writes: no regenerate, no choice between feedback versions.
+
 ## Real API Integration (Future)
 
 When PlanMyPeak expands its API surface, extend `src/background/api/planMyPeak.ts`:

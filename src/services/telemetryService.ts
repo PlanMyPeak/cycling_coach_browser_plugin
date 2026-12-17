@@ -56,6 +56,7 @@ const THROTTLED_EVENTS: ReadonlySet<TelemetryEvent['name']> = new Set([
   'extension_auth_validation',
   'extension_api_request_failed',
   'extension_ui_error',
+  'extension_athlete_panel_read_failed',
 ]);
 
 type TelemetryProperties = Record<string, TelemetryPropertyValue>;
@@ -118,6 +119,12 @@ export function buildTelemetryProperties(
       };
     case 'extension_ui_error':
       return { surface: event.surface };
+    case 'extension_athlete_panel_read_failed':
+      return {
+        operation: event.operation,
+        failure_code: event.failureCode,
+        ...httpStatusProperty(event.httpStatus),
+      };
   }
 }
 

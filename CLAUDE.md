@@ -76,7 +76,9 @@ cycling_coach_browser_plugin/
 │   │   ├── isolatedWorldBridge.ts
 │   │   ├── workoutCaptureDetection.ts  # Pure TP calendar-write matcher
 │   │   ├── siteControlBridge.ts   # PlanMyPeak site-control channel
+│   │   ├── athletePanelChip.ts    # TrainingPeaks chip that opens the side panel
 │   │   └── overlay/               # In-page import overlay (lazy-loaded)
+│   ├── sidepanel/          # Athlete side panel page (chrome.sidePanel)
 │   ├── popup/              # Extension popup UI
 │   │   ├── components/
 │   │   ├── App.tsx
@@ -837,6 +839,180 @@ TrainingPeaks API hosts, via `fetch` and XHR. Full design:
 library item to the calendar, copy/paste and plan application use other
 routes and are out of scope until observed); athlete names are not available,
 so rows show the athlete id and workout day.
+
+## Athlete Side Panel (PlanMyPeak data beside TrainingPeaks)
+
+A native `chrome.sidePanel`, enabled on TrainingPeaks tabs only, that shows a
+read-only PlanMyPeak summary (name, CTL/ATL/TSB, current week, "Open in
+PlanMyPeak") of the athlete in the tab URL (`#calendar/athletes/{id}`). Full
+design: `openspec/changes/add-tp-athlete-side-panel/design.md`. Request and
+response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
+
+**Key files**:
+
+- `src/utils/trainingPeaksAthleteRoute.ts` — the one rule for "which athlete
+  is this tab showing" (exact fragment match, digits only)
+- `src/background/athletePanel/handlers.ts` — the reads
+  (`RESOLVE_PLANMYPEAK_ATHLETE`, `GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD`,
+  `GET_PLANMYPEAK_ATHLETE_WEEK`, `GET_PLANMYPEAK_ATHLETE_PROFILE`,
+  `GET_PLANMYPEAK_ATHLETE_WELLNESS`, `GET_PLANMYPEAK_ATHLETE_LOAD_CHECK`,
+  `GET_PLANMYPEAK_ATHLETE_PEAK_POWER`, `GET_PLANMYPEAK_ATHLETE_POWER_MODEL`,
+  `GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE`)
+  and their health event
+- `src/utils/athletePanelModel.ts`, `src/sidepanel/format.ts` — the UI-free
+  rules and rounding behind every number the panel shows
+- `src/background/api/planMyPeak.ts` — `lookupPlanMyPeakAthlete`,
+  `fetchPlanMyPeakAthleteTrainingLoad`, `fetchPlanMyPeakAthleteWeek`
+- `src/schemas/planMyPeakAthlete.schema.ts` — response schemas and result types
+- `src/services/athletePanelService.ts` — per-tab availability and opening
+- `src/background/runtimeMessageListener.ts` — opens the panel synchronously,
+  ahead of the async router
+- `src/content/athletePanelChip.ts` — the chip on the TrainingPeaks page
+- `src/content/workoutViewWatcher.ts`, `src/hooks/useTabWorkoutView.ts` — which
+  workout is open on the calendar (TrainingPeaks does not put it in the URL)
+- `src/hooks/useTabAthlete.ts`, `src/hooks/useAthletePanel.ts` — the panel's
+  tab tracking and state machine
+- `src/sidepanel/` — the page (`SidePanelApp`, `AthletePanel`, own QueryClient)
+- `src/utils/athletePanelSections.ts`, `src/hooks/useAthletePanelSections.ts`,
+  `src/popup/components/AthletePanelSectionsCard.tsx` — the coach's choice of
+  what the panel shows
+- `src/popup/components/OpenAthletePanelButton.tsx`,
+  `AthletePanelChipSettingCard.tsx` — popup entry and chip setting
+
+**Rules — do not weaken these when extending the panel**:
+
+- **Fail closed on resolution.** An athlete is resolved only by a successful
+  lookup answer. A 404 is "not found"; every other failure, including a 200
+  with a malformed body, is "unavailable". Nothing is inferred from a name, a
+  previous answer or a failure. Being wrong here shows one athlete's data
+  under another athlete's name, and nothing downstream would catch it.
+- **Extension pages only.** The read messages are refused for any sender
+  with a `tab`, before anything else. They are `RuntimeMessage` types only: not
+  site-control request types, not in `PING.supports`, and the site-control
+  test asserts it. A PlanMyPeak or TrainingPeaks page cannot resolve an
+  athlete or read athlete data.
+- **No PlanMyPeak data in the TrainingPeaks page.** The chip has a fixed
+  label and carries no data, name or id; it imports nothing and its two
+  messages (open, close) are payload-free. Data is rendered only in the side
+  panel page.
+- **The chip toggles the panel, and the panel closes itself.** The panel page
+  holds a port to its tab's chip while it is open
+  (`src/hooks/useAthletePanelChipLink.ts`); the chip reads "open" from that
+  port, so it works where the browser has no panel open/close events and no
+  close button. A click with the panel open asks the panel to close over the
+  port and the panel calls `window.close()`. The background is not involved
+  and keeps no per-tab state.
+- **Nothing about an athlete is persisted.** Names, PlanMyPeak ids and data
+  live in the panel's in-memory QueryClient. The only storage this feature
+  writes is two booleans (`athlete_panel_supported`,
+  `athlete_panel_chip_dismissed`) and the coach's list of hidden section
+  names (`athlete_panel_hidden_sections`), which is the same for every
+  athlete.
+- **The coach chooses the sections, in one place.** The section list, labels
+  and the rule that the load check belongs to This week live in
+  `src/utils/athletePanelSections.ts`; the Settings card
+  (`AthletePanelSectionsCard`) and the panel both read it through
+  `useAthletePanelSections`. A hidden section is not requested, and nothing
+  is drawn or requested before the stored choice has been read. Add a
+  section there, not as a flag in a component.
+- **Data is addressed by athlete.** Every query key carries the PlanMyPeak
+  environment, the TrainingPeaks environment and athlete id, and the resolved
+  athlete id; no previous data is kept as a placeholder. That is what keeps a
+  late answer for a previous athlete from rendering under the current one.
+- **Read-only and passive.** The panel sends `GET`s only, with no auth run: a
+  missing or rejected session never opens a sign-in tab, and there is no retry
+  loop.
+- **Same gates as imports.** No data without a PlanMyPeak session, with the
+  connection off, or on a confirmed account mismatch
+  (`usePlanMyPeakAccountMatch` + `accountMatchBlocksImport`; do not add a
+  second comparison). A sandbox TrainingPeaks id is never looked up against
+  production PlanMyPeak.
+- **Opened only on a user gesture, on TrainingPeaks tabs only.** No
+  `side_panel.default_path` in the manifest; the background enables the panel
+  per tab. `sidePanel.open()` is called in the same tick as the click message,
+  the popup click or the command, with nothing awaited first. The tab is the
+  sender's, never one named by a message. `setPanelBehavior` is never called:
+  the toolbar icon keeps opening the popup, and the badge is untouched.
+- **Health events carry no athlete information and none for normal use.**
+  `extension_athlete_panel_read_failed` has an operation enum, a failure code
+  and an HTTP status. A lookup 404, a missing session, opening the panel,
+  switching athletes and successful reads are not reported. A render crash
+  reports the `side-panel` surface only.
+- **Each lookup path lives in one constant**
+  (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`). Do
+  not spell them anywhere else.
+- **No stand-in for the lookups, and no field to type an id in.** An athlete
+  or activity is resolved by PlanMyPeak's answer only, in every build.
+  Testing uses invented ids; a real athlete's ids never go into source,
+  tests, docs or a commit message.
+
+- **Same numbers as the PlanMyPeak athlete dashboard.** Which day is today
+  (the athlete's time zone), the change over 7 days, the form zones, the
+  resting-HR average, compliance and every rounding rule live in
+  `athletePanelModel.ts` and `format.ts`. A component that computes or rounds
+  on its own will drift from the dashboard; change the model instead.
+- **Power sections read a second service and must not sign the coach out.**
+  Peaks, daily peaks, power levels, the power-duration curve and fatigue
+  resistance come from PlanMyPeak's power analysis, served on the app origin
+  under `PLANMYPEAK_PERFORMANCE_API_PATH` (spelled in that constant only).
+  `performanceRequest` in `src/background/api/planMyPeak.ts` sends them with
+  the stored session but, unlike `makeApiRequest`, never removes it on a 401:
+  that failure belongs to the section. Three reads feed five sections, each
+  gated on the OR of its sections. Their rules (the 90-day range, trends,
+  shares of the best ever, level rows, "nothing to compare") live in
+  `src/utils/athletePowerModel.ts`; the fatigue rating is shown as PlanMyPeak
+  sent it and is never worked out here. Charts are inline SVG in
+  `src/sidepanel/PowerCharts.tsx`, placed by shares of the plot so they follow
+  the panel's width.
+- **Projections never reach the panel.** The background drops projected days
+  from the training-load answer, so a forecast cannot be shown as a
+  measurement.
+
+- **An open workout needs two signals, and only ids leave the page.**
+  TrainingPeaks opens a workout in a dialog without changing the URL. The
+  main-world interceptor reports the ids of
+  `GET …/athletes/{id}/workouts/{id}` (`matchTrainingPeaksWorkoutView`, exact
+  path, response never read, separate from the capture matcher), and
+  `workoutViewWatcher.ts` reports a workout only while the dialog is also on
+  screen (`.quickViewContainer` is empty when closed; closing sends no
+  request). A request with no dialog, a dialog with no fresh request, or a
+  workout of an athlete other than the tab's is "nothing open": the wrong
+  activity is the failure to avoid. The panel connects to its tab with a
+  port, so the service worker and storage are not involved; the watcher
+  serves extension pages only, imports nothing and adds nothing to the page.
+  Do not match a PlanMyPeak activity by day or title; that needs a lookup
+  by id from PlanMyPeak.
+- **An activity is shown only when an answer names it and PlanMyPeak says it
+  is this athlete's.** `RESOLVE_PLANMYPEAK_ACTIVITY` asks PlanMyPeak's
+  lookup by TrainingPeaks workout id, scoped in its path to the resolved
+  athlete; a 404 is "not available", any other failure is "unavailable".
+  A sandbox workout is never looked up against production. The review read
+  (`GET /api/backend/activities/{id}/review`) is refused in the background
+  unless its `activity.athleteId` equals the resolved athlete, and the efforts
+  and comparison reads are sent only after it passed
+  (`src/hooks/useActivityPanel.ts`). The review body carries the ride's full
+  sample streams; the background returns only the fields the view shows,
+  and the streams only as averaged time buckets for the activity profile
+  chart (`src/utils/activityProfileModel.ts`).
+  Its schemas (`src/schemas/planMyPeakActivity.schema.ts`) are strict on
+  identity and tolerant per block, so one unexpected block costs one card.
+  The rules behind the cards (repeat grouping and metric rows, decoupling
+  tiers, this ride against earlier ones, the compliance score and ride
+  environment) live in `src/utils/activityPanelModel.ts`; the view
+  (`src/sidepanel/ActivityView.tsx`, `ActivityReviewCards.tsx`,
+  `SimilarEffortsCard.tsx`, `ProgressComparisonCard.tsx`) is read-only
+  and shows the coach's own text as text, never as markup. The six cards
+  are sections like any other (`ACTIVITY_VIEW_SECTIONS`).
+- **What also exists in PlanMyPeak's app is drawn the way PlanMyPeak draws
+  it**: same layout, labels, order and tone colours, so the coach reads one
+  product. Take the look from what a signed-in coach sees, not from
+  PlanMyPeak's source names; a card's own layout in the panel is the
+  exception only where the panel's width forces it.
+
+**Known limits**: the workout dialog is recognised by TrainingPeaks' own
+markup and can stop being recognised when they change it (the panel then
+stays on the athlete view); only the `{view}/athletes/{id}` route is recognised;
+the keyboard command ships without a default key.
 
 ## Health Telemetry (PostHog)
 

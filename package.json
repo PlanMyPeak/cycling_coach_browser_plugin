@@ -20,7 +20,7 @@
     "type-check": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "test": "vitest",
-    "test:unit": "vitest run tests/unit",
+    "test:unit": "vitest run tests/unit tests/components",
     "test:components": "vitest run tests/components",
     "test:e2e": "playwright test",
     "coverage": "vitest run --coverage",

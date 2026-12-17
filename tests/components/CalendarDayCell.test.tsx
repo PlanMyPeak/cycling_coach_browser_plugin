@@ -1,12 +1,15 @@
 /**
  * Unit tests for CalendarDayCell component
  *
- * Tests calendar day cell rendering with workouts, notes, and events
+ * The cell shows one icon badge per workout, note and event; details
+ * appear in a popup on hover.
  */
 
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { CalendarDayCell } from '@/popup/components/CalendarDayCell';
+import type { UnifiedWorkout } from '@/popup/components/PlanCalendar';
 import type {
   PlanWorkout,
   CalendarNote,
@@ -115,398 +118,204 @@ const mockEvent: CalendarEvent = {
   legs: [],
 };
 
+const classicWorkout: UnifiedWorkout = {
+  ...mockWorkout,
+  workoutSource: 'classic',
+};
+
+const rxWorkout: UnifiedWorkout = {
+  workoutSource: 'rxBuilder',
+  id: 'rx-1',
+  calendarId: 123,
+  title: 'Lower Body Strength',
+  instructions: 'Rest 90s between sets',
+  prescribedDate: '2026-02-24',
+  prescribedStartTime: null,
+  startDateTime: null,
+  completedDateTime: null,
+  orderOnDay: null,
+  workoutType: 'StructuredStrength',
+  workoutSubTypeId: null,
+  isLocked: false,
+  isHidden: false,
+  totalBlocks: 2,
+  completedBlocks: 0,
+  totalPrescriptions: 2,
+  completedPrescriptions: 0,
+  totalSets: 6,
+  completedSets: 0,
+  compliancePercent: 0,
+  sequenceSummary: [
+    { sequenceOrder: 'A', title: 'Back Squat', compliancePercent: 0 },
+    { sequenceOrder: 'B', title: 'Romanian Deadlift', compliancePercent: 0 },
+  ],
+  rpe: null,
+  feel: null,
+  prescribedDurationInSeconds: null,
+  executedDurationInSeconds: null,
+  lastUpdatedAt: '2026-02-01T00:00:00Z',
+};
+
+function renderCell(
+  props: Partial<{
+    workouts: UnifiedWorkout[];
+    notes: CalendarNote[];
+    events: CalendarEvent[];
+  }> = {}
+): ReturnType<typeof render> {
+  return render(
+    <CalendarDayCell
+      dayOfWeek={0}
+      workouts={props.workouts ?? []}
+      notes={props.notes ?? []}
+      events={props.events ?? []}
+    />
+  );
+}
+
+/** The badge that wraps a Lucide icon, found by the icon's class. */
+function badgeFor(container: HTMLElement, iconClass: string): HTMLElement {
+  const icon = container.querySelector(`.${iconClass}`);
+  if (!icon?.parentElement) {
+    throw new Error(`No badge with icon .${iconClass}`);
+  }
+  return icon.parentElement;
+}
+
+function badges(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>('.cursor-pointer'));
+}
+
 describe('CalendarDayCell', () => {
-  describe('day label rendering', () => {
-    it('should render Monday label for dayOfWeek=0', () => {
-      render(
-        <CalendarDayCell dayOfWeek={0} workouts={[]} notes={[]} events={[]} />
-      );
+  describe('empty state', () => {
+    it('should render a dash when the day has no items', () => {
+      const { container } = renderCell();
 
-      expect(screen.getByText('Mon')).toBeInTheDocument();
-    });
-
-    it('should render Tuesday label for dayOfWeek=1', () => {
-      render(
-        <CalendarDayCell dayOfWeek={1} workouts={[]} notes={[]} events={[]} />
-      );
-
-      expect(screen.getByText('Tue')).toBeInTheDocument();
-    });
-
-    it('should render Wednesday label for dayOfWeek=2', () => {
-      render(
-        <CalendarDayCell dayOfWeek={2} workouts={[]} notes={[]} events={[]} />
-      );
-
-      expect(screen.getByText('Wed')).toBeInTheDocument();
-    });
-
-    it('should render Thursday label for dayOfWeek=3', () => {
-      render(
-        <CalendarDayCell dayOfWeek={3} workouts={[]} notes={[]} events={[]} />
-      );
-
-      expect(screen.getByText('Thu')).toBeInTheDocument();
-    });
-
-    it('should render Friday label for dayOfWeek=4', () => {
-      render(
-        <CalendarDayCell dayOfWeek={4} workouts={[]} notes={[]} events={[]} />
-      );
-
-      expect(screen.getByText('Fri')).toBeInTheDocument();
-    });
-
-    it('should render Saturday label for dayOfWeek=5', () => {
-      render(
-        <CalendarDayCell dayOfWeek={5} workouts={[]} notes={[]} events={[]} />
-      );
-
-      expect(screen.getByText('Sat')).toBeInTheDocument();
-    });
-
-    it('should render Sunday label for dayOfWeek=6', () => {
-      render(
-        <CalendarDayCell dayOfWeek={6} workouts={[]} notes={[]} events={[]} />
-      );
-
-      expect(screen.getByText('Sun')).toBeInTheDocument();
+      expect(container.textContent).toBe('-');
+      expect(badges(container)).toHaveLength(0);
     });
   });
 
-  describe('empty state rendering', () => {
-    it('should render empty state when no items', () => {
-      render(
-        <CalendarDayCell dayOfWeek={0} workouts={[]} notes={[]} events={[]} />
-      );
+  describe('workout badges', () => {
+    it('should render one badge per workout without showing details', () => {
+      const bike: UnifiedWorkout = {
+        ...classicWorkout,
+        workoutId: 2,
+        title: 'Bike Ride',
+        workoutTypeValueId: 2,
+      };
+      const { container } = renderCell({ workouts: [classicWorkout, bike] });
 
-      expect(screen.getByText('Mon')).toBeInTheDocument();
-      // Should not show any workout/note/event content
+      expect(badges(container)).toHaveLength(2);
       expect(screen.queryByText('Recovery Run')).not.toBeInTheDocument();
     });
 
-    it('should have minimal content when no items', () => {
-      const { container } = render(
-        <CalendarDayCell dayOfWeek={0} workouts={[]} notes={[]} events={[]} />
-      );
+    it('should pick the icon from the workout type', () => {
+      const bike: UnifiedWorkout = {
+        ...classicWorkout,
+        workoutId: 2,
+        workoutTypeValueId: 2,
+      };
+      const unknown: UnifiedWorkout = {
+        ...classicWorkout,
+        workoutId: 3,
+        workoutTypeValueId: 999,
+      };
+      const { container } = renderCell({
+        workouts: [classicWorkout, bike, unknown],
+      });
 
-      // Should only have day label
-      expect(container.textContent).toBe('Mon');
-    });
-  });
-
-  describe('workout rendering', () => {
-    it('should render single workout', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[]}
-          events={[]}
-        />
-      );
-
-      expect(screen.getByText('Recovery Run')).toBeInTheDocument();
+      expect(container.querySelector('.lucide-person-standing')).not.toBeNull();
+      expect(container.querySelector('.lucide-bike')).not.toBeNull();
+      expect(container.querySelector('.lucide-activity')).not.toBeNull();
     });
 
-    it('should render multiple workouts', () => {
-      const workout2 = { ...mockWorkout, workoutId: 2, title: 'Bike Ride' };
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout, workout2]}
-          notes={[]}
-          events={[]}
-        />
-      );
+    it('should show the workout metrics on hover', async () => {
+      const user = userEvent.setup();
+      const { container } = renderCell({ workouts: [classicWorkout] });
 
-      expect(screen.getByText('Recovery Run')).toBeInTheDocument();
-      expect(screen.getByText('Bike Ride')).toBeInTheDocument();
+      await user.hover(badgeFor(container, 'lucide-person-standing'));
+
+      expect(await screen.findByText('Recovery Run')).toBeInTheDocument();
+      expect(screen.getByText('30m')).toBeInTheDocument();
+      expect(screen.getByText('5.0 km')).toBeInTheDocument();
+      expect(screen.getByText('42')).toBeInTheDocument();
+      expect(screen.getByText('0.65')).toBeInTheDocument();
+      expect(screen.getByText('Easy 5k run')).toBeInTheDocument();
+      expect(screen.queryByText('Elevation:')).not.toBeInTheDocument();
     });
 
-    it('should pass workout data to WorkoutCard component', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[]}
-          events={[]}
-        />
-      );
+    it('should hide the details when the pointer leaves', async () => {
+      const user = userEvent.setup();
+      const { container } = renderCell({ workouts: [classicWorkout] });
+      const badge = badgeFor(container, 'lucide-person-standing');
 
-      // WorkoutCard should display workout details
-      expect(screen.getByText('Recovery Run')).toBeInTheDocument();
-      expect(screen.getByText(/30m/)).toBeInTheDocument(); // Duration
-    });
-  });
+      await user.hover(badge);
+      expect(await screen.findByText('Recovery Run')).toBeInTheDocument();
 
-  describe('note rendering', () => {
-    it('should render single note', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[]}
-          notes={[mockNote]}
-          events={[]}
-        />
-      );
-
-      expect(screen.getByText('Week 2 starting')).toBeInTheDocument();
+      await user.unhover(badge);
+      await waitFor(() => {
+        expect(screen.queryByText('Recovery Run')).not.toBeInTheDocument();
+      });
     });
 
-    it('should render multiple notes', () => {
-      const note2 = { ...mockNote, id: 2, title: 'Important reminder' };
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[]}
-          notes={[mockNote, note2]}
-          events={[]}
-        />
-      );
+    it('should show the exercise sequence for a structured strength workout', async () => {
+      const user = userEvent.setup();
+      const { container } = renderCell({ workouts: [rxWorkout] });
 
-      expect(screen.getByText('Week 2 starting')).toBeInTheDocument();
-      expect(screen.getByText('Important reminder')).toBeInTheDocument();
-    });
+      await user.hover(badgeFor(container, 'lucide-dumbbell'));
 
-    it('should pass note data to NoteCard component', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[]}
-          notes={[mockNote]}
-          events={[]}
-        />
-      );
-
-      // NoteCard should display note details
-      expect(screen.getByText('Week 2 starting')).toBeInTheDocument();
-      expect(screen.getByText(/📝/)).toBeInTheDocument();
-    });
-  });
-
-  describe('event rendering', () => {
-    it('should render single event', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[]}
-          notes={[]}
-          events={[mockEvent]}
-        />
-      );
-
-      expect(screen.getByText('Husky')).toBeInTheDocument();
-    });
-
-    it('should render multiple events', () => {
-      const event2 = { ...mockEvent, id: 2, name: 'Marathon' };
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[]}
-          notes={[]}
-          events={[mockEvent, event2]}
-        />
-      );
-
-      expect(screen.getByText('Husky')).toBeInTheDocument();
-      expect(screen.getByText('Marathon')).toBeInTheDocument();
-    });
-
-    it('should pass event data to EventCard component', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[]}
-          notes={[]}
-          events={[mockEvent]}
-        />
-      );
-
-      // EventCard should display event details
-      expect(screen.getByText('Husky')).toBeInTheDocument();
-      expect(screen.getByText(/🏁/)).toBeInTheDocument();
-    });
-  });
-
-  describe('mixed content rendering', () => {
-    it('should render workouts, notes, and events together', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[mockNote]}
-          events={[mockEvent]}
-        />
-      );
-
-      expect(screen.getByText('Recovery Run')).toBeInTheDocument();
-      expect(screen.getByText('Week 2 starting')).toBeInTheDocument();
-      expect(screen.getByText('Husky')).toBeInTheDocument();
-    });
-
-    it('should render items in order: workouts, notes, events', () => {
-      const { container } = render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[mockNote]}
-          events={[mockEvent]}
-        />
-      );
-
-      const items = container.querySelectorAll('[aria-label]');
-      expect(items.length).toBeGreaterThanOrEqual(3);
-    });
-
-    it('should handle many items per day', () => {
-      const workouts = [
-        mockWorkout,
-        { ...mockWorkout, workoutId: 2, title: 'Bike' },
-        { ...mockWorkout, workoutId: 3, title: 'Swim' },
-      ];
-      const notes = [mockNote, { ...mockNote, id: 2, title: 'Note 2' }];
-      const events = [mockEvent];
-
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={workouts}
-          notes={notes}
-          events={events}
-        />
-      );
-
-      expect(screen.getByText('Recovery Run')).toBeInTheDocument();
-      expect(screen.getByText('Bike')).toBeInTheDocument();
-      expect(screen.getByText('Swim')).toBeInTheDocument();
-      expect(screen.getByText('Week 2 starting')).toBeInTheDocument();
-      expect(screen.getByText('Note 2')).toBeInTheDocument();
-      expect(screen.getByText('Husky')).toBeInTheDocument();
-    });
-  });
-
-  describe('styling', () => {
-    it('should have compact layout for calendar cells', () => {
-      const { container } = render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[]}
-          events={[]}
-        />
-      );
-
-      // Should have appropriate padding
-      const cell = container.querySelector('.p-2');
-      expect(cell).toBeInTheDocument();
-    });
-
-    it('should have border for cell separation', () => {
-      const { container } = render(
-        <CalendarDayCell dayOfWeek={0} workouts={[]} notes={[]} events={[]} />
-      );
-
-      const cell = container.querySelector('.border');
-      expect(cell).toBeInTheDocument();
-    });
-
-    it('should be scrollable when many items', () => {
-      const { container } = render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[]}
-          events={[]}
-        />
-      );
-
-      // Should have overflow styling for scrolling
-      const scrollContainer = container.querySelector('.overflow-y-auto');
-      expect(scrollContainer).toBeInTheDocument();
-    });
-
-    it('should have fixed or minimum height', () => {
-      const { container } = render(
-        <CalendarDayCell dayOfWeek={0} workouts={[]} notes={[]} events={[]} />
-      );
-
-      // Should have min-height styling
-      const cell = container.querySelector('.min-h-32');
-      expect(cell).toBeInTheDocument();
-    });
-  });
-
-  describe('accessibility', () => {
-    it('should have semantic HTML structure', () => {
-      render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[]}
-          events={[]}
-        />
-      );
-
-      // Day label should be in a heading
-      const dayLabel = screen.getByText('Mon');
-      expect(dayLabel.tagName).toMatch(/H[1-6]|STRONG|P/);
-    });
-
-    it('should have aria-label for screen readers', () => {
-      const { container } = render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[mockNote]}
-          events={[mockEvent]}
-        />
-      );
-
-      const cell = container.firstChild as HTMLElement;
-      expect(cell).toHaveAttribute('aria-label');
-    });
-
-    it('should describe cell content in aria-label', () => {
-      const { container } = render(
-        <CalendarDayCell
-          dayOfWeek={0}
-          workouts={[mockWorkout]}
-          notes={[mockNote]}
-          events={[mockEvent]}
-        />
-      );
-
-      const cell = container.firstChild as HTMLElement;
-      const ariaLabel = cell.getAttribute('aria-label');
-
-      // Should mention Monday and item counts
-      expect(ariaLabel).toContain('Monday');
-    });
-  });
-
-  describe('edge cases', () => {
-    it('should handle invalid dayOfWeek gracefully', () => {
-      render(
-        <CalendarDayCell dayOfWeek={7} workouts={[]} notes={[]} events={[]} />
-      );
-
-      // Should render something or fallback
       expect(
-        screen.getByText(/Mon|Tue|Wed|Thu|Fri|Sat|Sun|Invalid/)
+        await screen.findByText('Lower Body Strength')
       ).toBeInTheDocument();
+      expect(screen.getByText('Rest 90s between sets')).toBeInTheDocument();
+      expect(screen.getByText('A. Back Squat')).toBeInTheDocument();
+      expect(screen.getByText('B. Romanian Deadlift')).toBeInTheDocument();
+      expect(screen.getByText(/6 sets • 2\s+exercises/)).toBeInTheDocument();
     });
+  });
 
-    it('should handle negative dayOfWeek gracefully', () => {
-      render(
-        <CalendarDayCell dayOfWeek={-1} workouts={[]} notes={[]} events={[]} />
+  describe('note badges', () => {
+    it('should show the note on hover', async () => {
+      const user = userEvent.setup();
+      const { container } = renderCell({ notes: [mockNote] });
+
+      expect(screen.queryByText('Week 2 starting')).not.toBeInTheDocument();
+      await user.hover(badgeFor(container, 'lucide-sticky-note'));
+
+      expect(await screen.findByText('Week 2 starting')).toBeInTheDocument();
+      expect(screen.getByText('Recovery week focus')).toBeInTheDocument();
+    });
+  });
+
+  describe('event badges', () => {
+    it('should show the event on hover', async () => {
+      const user = userEvent.setup();
+      const { container } = renderCell({ events: [mockEvent] });
+
+      await user.hover(badgeFor(container, 'lucide-flag'));
+
+      expect(await screen.findByText('Husky')).toBeInTheDocument();
+      expect(screen.getByText('MultisportTriathlon')).toBeInTheDocument();
+      expect(screen.getByText('Distance: 51.5 km')).toBeInTheDocument();
+    });
+  });
+
+  describe('mixed content', () => {
+    it('should render workouts, then notes, then events', () => {
+      const { container } = renderCell({
+        workouts: [classicWorkout],
+        notes: [mockNote],
+        events: [mockEvent],
+      });
+
+      const icons = badges(container).map(
+        (badge) => badge.querySelector('svg')?.getAttribute('class') ?? ''
       );
-
-      // Should render something or fallback
-      expect(
-        screen.getByText(/Mon|Tue|Wed|Thu|Fri|Sat|Sun|Invalid/)
-      ).toBeInTheDocument();
+      expect(icons).toHaveLength(3);
+      expect(icons[0]).toContain('lucide-person-standing');
+      expect(icons[1]).toContain('lucide-sticky-note');
+      expect(icons[2]).toContain('lucide-flag');
     });
   });
 });

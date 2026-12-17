@@ -25,6 +25,8 @@ import type {
   IntervalsPlanConflictAction,
 } from '@/types/intervalsicu.types';
 import type { SiteControlRequest } from '@/types/siteControl.types';
+import type { TrainingPeaksEnvironment } from '@/utils/constants';
+import type { UiErrorSurface } from '@/types/telemetry.types';
 import type {
   CapturedWorkoutRecord,
   CapturedWorkoutStatus,
@@ -552,9 +554,110 @@ export interface ClearDebugLogsMessage {
  * A popup error boundary caught a render crash. Deliberately payload-free:
  * the background reports that it happened (health telemetry) and nothing else.
  */
+/**
+ * Athlete side panel reads. Served to the extension's own pages only (no
+ * `sender.tab`); none is a site-control request type.
+ */
+export interface ResolvePlanMyPeakAthleteMessage {
+  type: 'RESOLVE_PLANMYPEAK_ATHLETE';
+  /** Digits, as read from the TrainingPeaks tab URL. */
+  tpAthleteId: string;
+  tpEnvironment: TrainingPeaksEnvironment;
+}
+
+export interface GetPlanMyPeakAthleteTrainingLoadMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD';
+  athleteId: string;
+}
+
+export interface GetPlanMyPeakAthleteWeekMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_WEEK';
+  athleteId: string;
+}
+
+/** Extension pages only: the athlete's name and time zone. */
+export interface GetPlanMyPeakAthleteProfileMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_PROFILE';
+  athleteId: string;
+}
+
+/** Extension pages only: the athlete's recent resting heart rate and sleep. */
+export interface GetPlanMyPeakAthleteWellnessMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_WELLNESS';
+  athleteId: string;
+}
+
+/** Extension pages only: next week's load checked against recent training. */
+export interface GetPlanMyPeakAthleteLoadCheckMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK';
+  athleteId: string;
+  /** The athlete's current ISO week, e.g. `2026-W51`. */
+  isoWeek: string;
+}
+
+/** Extension pages only: the athlete's peak cycling power over a range. */
+export interface GetPlanMyPeakAthletePeakPowerMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER';
+  athleteId: string;
+  /** First and last day of the range, `YYYY-MM-DD`. */
+  start: string;
+  end: string;
+  /** The athlete's current day, `YYYY-MM-DD`. */
+  today: string;
+}
+
+/** Extension pages only: the athlete's power-duration model and levels. */
+export interface GetPlanMyPeakAthletePowerModelMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL';
+  athleteId: string;
+  start: string;
+  end: string;
+}
+
+/** Extension pages only: the athlete's power after work, against fresh. */
+export interface GetPlanMyPeakAthleteFatigueResistanceMessage {
+  type: 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE';
+  athleteId: string;
+  start: string;
+  end: string;
+}
+
+/**
+ * Activity view of the athlete side panel. Extension pages only, like every
+ * panel read; none is a site-control request type.
+ */
+export interface ResolvePlanMyPeakActivityMessage {
+  type: 'RESOLVE_PLANMYPEAK_ACTIVITY';
+  /** The resolved PlanMyPeak athlete the workout must belong to. */
+  athleteId: string;
+  /** Digits, as TrainingPeaks named them in the tab. */
+  tpAthleteId: string;
+  tpEnvironment: TrainingPeaksEnvironment;
+  tpWorkoutId: string;
+}
+
+/** The activity, its coach feedback and aerobic decoupling. */
+export interface GetPlanMyPeakActivityReviewMessage {
+  type: 'GET_PLANMYPEAK_ACTIVITY_REVIEW';
+  activityId: string;
+  /** The resolved athlete; an activity of anyone else is refused. */
+  athleteId: string;
+}
+
+export interface GetPlanMyPeakActivityEffortsMessage {
+  type: 'GET_PLANMYPEAK_ACTIVITY_EFFORTS';
+  activityId: string;
+  athleteId: string;
+}
+
+export interface GetPlanMyPeakActivityComparisonMessage {
+  type: 'GET_PLANMYPEAK_ACTIVITY_COMPARISON';
+  activityId: string;
+}
+
 export interface ReportUiErrorMessage {
   type: 'REPORT_UI_ERROR';
-  surface: 'popup';
+  surface: UiErrorSurface;
 }
 
 /**
@@ -630,6 +733,19 @@ export type RuntimeMessage =
   | RemoveCapturedWorkoutsMessage
   | ClaimCapturedWorkoutsMessage
   | ReportUiErrorMessage
+  | ResolvePlanMyPeakAthleteMessage
+  | GetPlanMyPeakAthleteTrainingLoadMessage
+  | GetPlanMyPeakAthleteWeekMessage
+  | GetPlanMyPeakAthleteProfileMessage
+  | GetPlanMyPeakAthleteWellnessMessage
+  | GetPlanMyPeakAthleteLoadCheckMessage
+  | GetPlanMyPeakAthletePeakPowerMessage
+  | GetPlanMyPeakAthletePowerModelMessage
+  | GetPlanMyPeakAthleteFatigueResistanceMessage
+  | ResolvePlanMyPeakActivityMessage
+  | GetPlanMyPeakActivityReviewMessage
+  | GetPlanMyPeakActivityEffortsMessage
+  | GetPlanMyPeakActivityComparisonMessage
   | SiteControlRequestMessage;
 
 export interface FindIntervalsPlanFolderByNameResponse {

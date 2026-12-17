@@ -549,6 +549,15 @@ export const STORAGE_KEYS = {
   TELEMETRY_INSTALL_ID: 'telemetry_install_id',
   /** When each once-a-day health signal was last delivered. */
   TELEMETRY_THROTTLE: 'telemetry_throttle',
+  /**
+   * Whether this browser has a side panel. Written by the background on every
+   * start; read by the TrainingPeaks chip, which cannot see `chrome.sidePanel`.
+   */
+  ATHLETE_PANEL_SUPPORTED: 'athlete_panel_supported',
+  /** True once the coach dismissed the TrainingPeaks chip. A boolean only. */
+  ATHLETE_PANEL_CHIP_DISMISSED: 'athlete_panel_chip_dismissed',
+  /** Names of the athlete panel sections the coach has hidden. */
+  ATHLETE_PANEL_HIDDEN_SECTIONS: 'athlete_panel_hidden_sections',
 } as const;
 
 /**
@@ -600,3 +609,27 @@ export function createApiHeaders(
     // Note: user-agent is a forbidden header and cannot be set by extensions
   };
 }
+
+/**
+ * Where PlanMyPeak serves its power analysis, on the app's own origin and
+ * beside the main API. Spelled here only.
+ */
+export const PLANMYPEAK_PERFORMANCE_API_PATH = '/performance/api';
+
+/**
+ * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id, relative to the
+ * PlanMyPeak API base. This is the only place the path is spelled; a rename
+ * on the PlanMyPeak side is a change here and nowhere else.
+ */
+export const PLANMYPEAK_ATHLETE_LOOKUP_PATH = (tpAthleteId: string): string =>
+  `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
+
+/**
+ * Lookup of the PlanMyPeak activity synced from one TrainingPeaks workout of a
+ * resolved athlete, relative to the PlanMyPeak API base. Spelled here only.
+ */
+export const PLANMYPEAK_ACTIVITY_LOOKUP_PATH = (
+  athleteId: string,
+  tpWorkoutId: string
+): string =>
+  `/backend/athletes/${athleteId}/activities/lookup/training-peaks/${tpWorkoutId}`;

@@ -26,6 +26,35 @@ import {
 } from '@/background/api/planMyPeakAuthRecovery';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { captureTelemetry } from '@/services/telemetryService';
+import {
+  handleGetPlanMyPeakActivityComparison,
+  handleGetPlanMyPeakActivityEfforts,
+  handleGetPlanMyPeakActivityReview,
+  handleResolvePlanMyPeakActivity,
+} from '@/background/athletePanel/activityHandlers';
+import {
+  handleGetPlanMyPeakAthleteFatigueResistance,
+  handleGetPlanMyPeakAthleteLoadCheck,
+  handleGetPlanMyPeakAthletePeakPower,
+  handleGetPlanMyPeakAthletePowerModel,
+  handleGetPlanMyPeakAthleteProfile,
+  handleGetPlanMyPeakAthleteTrainingLoad,
+  handleGetPlanMyPeakAthleteWeek,
+  handleGetPlanMyPeakAthleteWellness,
+  handleResolvePlanMyPeakAthlete,
+} from '@/background/athletePanel/handlers';
+import type {
+  PlanMyPeakAthleteResolution,
+  PlanMyPeakAthleteFatigueResistance,
+  PlanMyPeakAthleteLoadCheck,
+  PlanMyPeakAthletePeakPower,
+  PlanMyPeakAthletePowerModel,
+  PlanMyPeakAthleteProfile,
+  PlanMyPeakAthleteTrainingLoad,
+  PlanMyPeakAthleteWeeks,
+  PlanMyPeakAthleteWellness,
+} from '@/schemas/planMyPeakAthlete.schema';
+import { UI_ERROR_SURFACES } from '@/types/telemetry.types';
 import { classifyErrorMessage } from '@/utils/errorReport';
 import type { ErrorReportFailureCode } from '@/utils/errorReport';
 import {
@@ -222,6 +251,15 @@ type MessageResponse =
   | ApiResponse<PlanMyPeakTrainingPlanNote>
   | ApiResponse<PlanMyPeakIngestAthleteGroupsResponse>
   | ApiResponse<PlanMyPeakCoach>
+  | ApiResponse<PlanMyPeakAthleteResolution>
+  | ApiResponse<PlanMyPeakAthleteTrainingLoad>
+  | ApiResponse<PlanMyPeakAthleteWeeks>
+  | ApiResponse<PlanMyPeakAthleteProfile>
+  | ApiResponse<PlanMyPeakAthleteWellness>
+  | ApiResponse<PlanMyPeakAthleteLoadCheck>
+  | ApiResponse<PlanMyPeakAthletePeakPower>
+  | ApiResponse<PlanMyPeakAthletePowerModel>
+  | ApiResponse<PlanMyPeakAthleteFatigueResistance>
   | ApiResponse<null>
   | ApiResponse<CapturedWorkoutsListResult>
   | ApiResponse<CapturedWorkoutRecord | null>
@@ -1906,10 +1944,55 @@ export async function handleMessage(
     case 'REPORT_UI_ERROR':
       // The message carries no detail on purpose: a crash is reported as
       // having happened, never as what was on screen.
-      if (message.surface === 'popup') {
-        captureTelemetry({ name: 'extension_ui_error', surface: 'popup' });
+      {
+        const surface = UI_ERROR_SURFACES.find(
+          (candidate) => candidate === message.surface
+        );
+        if (surface) {
+          captureTelemetry({ name: 'extension_ui_error', surface });
+        }
       }
       return { success: true };
+
+    // Athlete side panel reads: extension pages only, gated in the handlers.
+    case 'RESOLVE_PLANMYPEAK_ATHLETE':
+      return await handleResolvePlanMyPeakAthlete(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD':
+      return await handleGetPlanMyPeakAthleteTrainingLoad(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_WEEK':
+      return await handleGetPlanMyPeakAthleteWeek(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_PROFILE':
+      return await handleGetPlanMyPeakAthleteProfile(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_WELLNESS':
+      return await handleGetPlanMyPeakAthleteWellness(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK':
+      return await handleGetPlanMyPeakAthleteLoadCheck(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_PEAK_POWER':
+      return await handleGetPlanMyPeakAthletePeakPower(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_POWER_MODEL':
+      return await handleGetPlanMyPeakAthletePowerModel(message, sender);
+
+    case 'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE':
+      return await handleGetPlanMyPeakAthleteFatigueResistance(message, sender);
+
+    case 'RESOLVE_PLANMYPEAK_ACTIVITY':
+      return await handleResolvePlanMyPeakActivity(message, sender);
+
+    case 'GET_PLANMYPEAK_ACTIVITY_REVIEW':
+      return await handleGetPlanMyPeakActivityReview(message, sender);
+
+    case 'GET_PLANMYPEAK_ACTIVITY_EFFORTS':
+      return await handleGetPlanMyPeakActivityEfforts(message, sender);
+
+    case 'GET_PLANMYPEAK_ACTIVITY_COMPARISON':
+      return await handleGetPlanMyPeakActivityComparison(message, sender);
 
     case 'SITE_CONTROL_REQUEST':
       return await handleSiteControlRequest(message, sender);

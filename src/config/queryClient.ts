@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, type DefaultOptions } from '@tanstack/react-query';
 
 /**
  * React Query client configured for Chrome extension context
@@ -12,25 +12,28 @@ import { QueryClient } from '@tanstack/react-query';
  * - refetchOnMount: false - Trust cache on popup re-open (staleTime handles freshness)
  * - throwOnError: false - Let hooks handle errors gracefully
  */
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Caching Strategy
-      staleTime: 5 * 60 * 1000, // 5 minutes
-      gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
+/** Shared by every QueryClient in the extension (popup, side panel). */
+export const QUERY_CLIENT_DEFAULT_OPTIONS: DefaultOptions = {
+  queries: {
+    // Caching Strategy
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
 
-      // Retry Strategy
-      retry: 2,
-      retryDelay: (attemptIndex: number): number =>
-        Math.min(1000 * 2 ** attemptIndex, 30000),
+    // Retry Strategy
+    retry: 2,
+    retryDelay: (attemptIndex: number): number =>
+      Math.min(1000 * 2 ** attemptIndex, 30000),
 
-      // Refetch Behavior
-      refetchOnWindowFocus: true,
-      refetchOnReconnect: true,
-      refetchOnMount: false,
+    // Refetch Behavior
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchOnMount: false,
 
-      // Error Handling
-      throwOnError: false,
-    },
+    // Error Handling
+    throwOnError: false,
   },
+};
+
+export const queryClient = new QueryClient({
+  defaultOptions: QUERY_CLIENT_DEFAULT_OPTIONS,
 });

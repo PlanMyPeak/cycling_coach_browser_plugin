@@ -106,6 +106,45 @@ describe('telemetryService', () => {
       expect(first.distinct_id).toBe(second.distinct_id);
     });
 
+    it('should send a failed panel read with only its kind, code and status', async () => {
+      captureTelemetry({
+        name: 'extension_athlete_panel_read_failed',
+        operation: 'training_load',
+        failureCode: 'operation_failed',
+        httpStatus: 500,
+      });
+      await flushTelemetry();
+
+      const [body] = sentBodies();
+      expect(body.event).toBe('extension_athlete_panel_read_failed');
+      const { operation, failure_code, http_status } = body.properties;
+      expect({ operation, failure_code, http_status }).toEqual({
+        operation: 'training_load',
+        failure_code: 'operation_failed',
+        http_status: 500,
+      });
+    });
+
+    it('should throttle a repeated failed panel read to one per day', async () => {
+      const event = {
+        name: 'extension_athlete_panel_read_failed',
+        operation: 'lookup',
+        failureCode: 'validation_failed',
+      } as const;
+
+      captureTelemetry(event);
+      await flushTelemetry();
+      captureTelemetry(event);
+      await flushTelemetry();
+      captureTelemetry({ ...event, operation: 'week' });
+      await flushTelemetry();
+
+      expect(sentBodies().map((body) => body.properties.operation)).toEqual([
+        'lookup',
+        'week',
+      ]);
+    });
+
     it('should send nothing when the build has no telemetry config', async () => {
       configHolder.value = null;
 

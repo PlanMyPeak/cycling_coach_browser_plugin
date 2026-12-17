@@ -23,7 +23,7 @@ help:
 	@echo ""
 	@echo "Testing:"
 	@echo "  make test         Run tests in watch mode"
-	@echo "  make test-unit    Run unit tests once"
+	@echo "  make test-unit    Run unit and component tests once"
 	@echo "  make test-e2e     Run E2E tests (headed mode)"
 	@echo "  make test-e2e-ui  Run E2E tests in UI mode"
 	@echo "  make setup-e2e    Install Playwright browsers"

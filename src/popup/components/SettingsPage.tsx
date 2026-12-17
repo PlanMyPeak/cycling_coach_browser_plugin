@@ -36,6 +36,8 @@ import {
 } from './IntegrationHelpModal';
 import { DebugLogPanel } from './DebugLogPanel';
 import { TelemetrySettingCard } from './TelemetrySettingCard';
+import { AthletePanelChipSettingCard } from './AthletePanelChipSettingCard';
+import { AthletePanelSectionsCard } from './AthletePanelSectionsCard';
 
 interface SettingsPageProps {
   isPlanMyPeakEnabled: boolean;
@@ -517,6 +519,10 @@ function SettingsPageContent({
           <IntervalsApiKeyBanner />
         </div>
       </OptionalConnectionCard>
+
+      <AthletePanelChipSettingCard />
+
+      <AthletePanelSectionsCard />
 
       <TelemetrySettingCard />
 

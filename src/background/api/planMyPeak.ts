@@ -4,7 +4,15 @@
  * Handles authenticated requests to PlanMyPeak workout and training-plan endpoints.
  */
 
-import { getPlanMyPeakApiUrl } from '@/services/planMyPeakConfigService';
+import {
+  getPlanMyPeakApiUrl,
+  getPlanMyPeakAppUrl,
+} from '@/services/planMyPeakConfigService';
+import {
+  PLANMYPEAK_ACTIVITY_LOOKUP_PATH,
+  PLANMYPEAK_ATHLETE_LOOKUP_PATH,
+  PLANMYPEAK_PERFORMANCE_API_PATH,
+} from '@/utils/constants';
 import {
   startExport,
   updateExportItem,
@@ -65,6 +73,52 @@ import {
   type PlanMyPeakAuthErrorCode,
 } from '@/utils/planMyPeakAuthErrors';
 import { PLANMYPEAK_AUTH_MESSAGES } from '@/utils/uiStrings';
+import {
+  activityTss,
+  complianceScoreOf,
+  rideEnvironment,
+  rideKindLabel,
+} from '@/utils/activityPanelModel';
+import {
+  buildActivityProfile,
+  resampleActivityProfile,
+} from '@/utils/activityProfileModel';
+import {
+  PlanMyPeakAthleteDetailResponseSchema,
+  PlanMyPeakAthleteLookupResponseSchema,
+  PlanMyPeakDailyWellnessResponseSchema,
+  PlanMyPeakTrainingLoadResponseSchema,
+  PlanMyPeakWeeklyAbsorptionResponseSchema,
+  PlanMyPeakWeeklySummaryResponseSchema,
+  isPlanMyPeakAthleteId,
+  type PlanMyPeakAthleteResolution,
+  type PlanMyPeakAthleteLoadCheck,
+  type PlanMyPeakAthleteFatigueResistance,
+  type PlanMyPeakAthletePeakPower,
+  type PlanMyPeakAthletePowerModel,
+  type PlanMyPeakDateRange,
+  PlanMyPeakFatigueResistanceResponseSchema,
+  PlanMyPeakPeakPowerResponseSchema,
+  PlanMyPeakPowerModelResponseSchema,
+  isDateKey,
+  type PlanMyPeakAthleteProfile,
+  type PlanMyPeakAthleteTrainingLoad,
+  type PlanMyPeakAthleteWeeks,
+  type PlanMyPeakAthleteWellness,
+} from '@/schemas/planMyPeakAthlete.schema';
+import {
+  PlanMyPeakActivityComparisonResponseSchema,
+  PlanMyPeakActivityEffortsResponseSchema,
+  PlanMyPeakActivityLookupResponseSchema,
+  DetectedSegmentSchema,
+  PlanMyPeakActivityReviewResponseSchema,
+  isPlanMyPeakActivityId,
+  type PlanMyPeakActivityComparison,
+  type PlanMyPeakActivityEfforts,
+  type PlanMyPeakActivityResolution,
+  type PlanMyPeakActivityReview,
+  type PlanMyPeakActivityReviewResponse,
+} from '@/schemas/planMyPeakActivity.schema';
 import { ZodError, z } from 'zod';
 
 // The server splits these one character apart and they are different
@@ -80,6 +134,8 @@ const PLAN_CONTAINERS_ENDPOINT = '/backend/workout-plan-libraries';
 const ATHLETE_TAGS_INGEST_ENDPOINT =
   '/backend/athlete-tags/ingest/training-peaks';
 const COACH_ME_ENDPOINT = '/backend/me';
+const ATHLETES_ENDPOINT = '/backend/athletes';
+const ACTIVITIES_ENDPOINT = '/backend/activities';
 
 type PlanMyPeakApiWorkoutType =
   | 'endurance'
@@ -869,36 +925,44 @@ async function apiRequest<T>(
 
     return { success: true, data: validated };
   } catch (error) {
-    const authFailure = credentialFailure(error);
-    if (authFailure) {
-      return authFailure;
-    }
+    return requestFailure(error, operationName);
+  }
+}
 
-    if (error instanceof ZodError) {
-      logger.error('[PlanMyPeak API] Response validation failed:', error);
-      const firstIssue = error.issues[0];
-      const issuePath =
-        firstIssue && firstIssue.path.length > 0
-          ? firstIssue.path.join('.')
-          : 'response';
-      const issueMessage = firstIssue?.message || 'Unknown validation error';
-      return {
-        success: false,
-        error: {
-          message: `Response validation failed (${issuePath}: ${issueMessage})`,
-          code: 'VALIDATION_ERROR',
-        },
-      };
-    }
+/** The `ApiResponse` failure for anything thrown while making a request. */
+function requestFailure(
+  error: unknown,
+  operationName: string
+): { success: false; error: ApiError } {
+  const authFailure = credentialFailure(error);
+  if (authFailure) {
+    return authFailure;
+  }
 
-    logger.error(`[PlanMyPeak API] ${operationName} failed:`, error);
+  if (error instanceof ZodError) {
+    logger.error('[PlanMyPeak API] Response validation failed:', error);
+    const firstIssue = error.issues[0];
+    const issuePath =
+      firstIssue && firstIssue.path.length > 0
+        ? firstIssue.path.join('.')
+        : 'response';
+    const issueMessage = firstIssue?.message || 'Unknown validation error';
     return {
       success: false,
       error: {
-        message: error instanceof Error ? error.message : 'Unknown error',
+        message: `Response validation failed (${issuePath}: ${issueMessage})`,
+        code: 'VALIDATION_ERROR',
       },
     };
   }
+
+  logger.error(`[PlanMyPeak API] ${operationName} failed:`, error);
+  return {
+    success: false,
+    error: {
+      message: error instanceof Error ? error.message : 'Unknown error',
+    },
+  };
 }
 
 /**
@@ -1116,6 +1180,298 @@ export async function fetchPlanMyPeakCoach(
     'Fetching PlanMyPeak coach profile',
     init
   );
+}
+
+const VALIDATION_FAILURE_PREFIX = 'Response validation failed';
+
+function invalidRequest(message: string): { success: false; error: ApiError } {
+  return { success: false, error: { message, code: 'VALIDATION_ERROR' } };
+}
+
+/**
+ * Resolve a TrainingPeaks athlete id to the signed-in coach's PlanMyPeak
+ * athlete.
+ *
+ * Passive: no auth run, so a missing or rejected credential never opens a
+ * sign-in tab. A 404 is the normal "not linked or not visible to this coach"
+ * answer and is a success; every other non-2xx, a network failure and a
+ * malformed body are failures, which the panel shows as "unavailable". Nothing
+ * is ever inferred from a failure.
+ */
+export async function lookupPlanMyPeakAthlete(
+  tpAthleteId: string
+): Promise<ApiResponse<PlanMyPeakAthleteResolution>> {
+  if (!/^\d+$/.test(tpAthleteId)) {
+    return invalidRequest('Invalid TrainingPeaks athlete id');
+  }
+
+  const result = await apiRequest(
+    PLANMYPEAK_ATHLETE_LOOKUP_PATH(tpAthleteId),
+    PlanMyPeakAthleteLookupResponseSchema,
+    'Looking up PlanMyPeak athlete'
+  );
+
+  if (result.success) {
+    return {
+      success: true,
+      data: {
+        status: 'resolved',
+        athleteId: result.data.athleteId,
+        displayName: result.data.displayName,
+      },
+    };
+  }
+
+  if (result.error.status === 404) {
+    return { success: true, data: { status: 'not_linked' } };
+  }
+
+  return result;
+}
+
+/**
+ * Find the PlanMyPeak activity synced from one TrainingPeaks workout of a
+ * resolved athlete.
+ *
+ * Passive like the athlete lookup. A 404 is the normal "no such activity for
+ * this athlete" answer and is a success (`not_available`); every other
+ * failure, including a malformed body, is returned as a failure. Nothing is
+ * matched by day, title or duration.
+ */
+export async function lookupPlanMyPeakActivity(
+  athleteId: string,
+  tpWorkoutId: string
+): Promise<ApiResponse<PlanMyPeakActivityResolution>> {
+  if (!isPlanMyPeakAthleteId(athleteId) || !/^\d{1,20}$/.test(tpWorkoutId)) {
+    return invalidRequest('Invalid activity lookup');
+  }
+
+  const result = await apiRequest(
+    PLANMYPEAK_ACTIVITY_LOOKUP_PATH(athleteId, tpWorkoutId),
+    PlanMyPeakActivityLookupResponseSchema,
+    'Looking up PlanMyPeak activity'
+  );
+
+  if (result.success) {
+    return {
+      success: true,
+      data: {
+        status: 'resolved',
+        activityId: result.data.activityId,
+      },
+    };
+  }
+
+  if (result.error.status === 404) {
+    return { success: true, data: { status: 'not_available' } };
+  }
+
+  return result;
+}
+
+function utcCalendarDate(date: Date, offsetDays: number): string {
+  const shifted = new Date(date.getTime() + offsetDays * 24 * 60 * 60 * 1000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+/** Days of fitness history read: a 28-day trend plus the day 7 days before it. */
+const TRAINING_LOAD_HISTORY_DAYS = 45;
+/** Days of wellness read: the 28-day trend, with a day of slack either side. */
+const WELLNESS_HISTORY_DAYS = 30;
+/** The current week and the four completed weeks before it. */
+const WEEKLY_SUMMARY_WEEKS = 5;
+
+/**
+ * The athlete's recent completed days of training load, oldest first.
+ *
+ * The range ends tomorrow in UTC, which contains "today" in every athlete
+ * time zone; projected days are dropped here, so the panel can never show a
+ * forecast as a measured value. Values are passed through at full precision;
+ * rounding belongs to the component.
+ */
+export async function fetchPlanMyPeakAthleteTrainingLoad(
+  athleteId: string,
+  now: Date = new Date()
+): Promise<ApiResponse<PlanMyPeakAthleteTrainingLoad>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const query = buildQuery({
+    startDate: utcCalendarDate(now, -TRAINING_LOAD_HISTORY_DAYS),
+    endDate: utcCalendarDate(now, 1),
+  });
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/training-load${query}`,
+    PlanMyPeakTrainingLoadResponseSchema,
+    'Fetching PlanMyPeak athlete training load'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  if (!result.data.available) {
+    return { success: true, data: { available: false } };
+  }
+
+  const days = result.data.days
+    .filter((entry) => !entry.projected)
+    .map(({ date, ctl, atl, tsb, warmUp }) => ({ date, ctl, atl, tsb, warmUp }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (days.length === 0) {
+    return { success: true, data: { available: false } };
+  }
+
+  return { success: true, data: { available: true, days } };
+}
+
+/**
+ * The athlete's current week and the four completed weeks before it, as
+ * PlanMyPeak buckets them, oldest first.
+ */
+export async function fetchPlanMyPeakAthleteWeek(
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakAthleteWeeks>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/weekly-summary${buildQuery({ weeks: WEEKLY_SUMMARY_WEEKS })}`,
+    PlanMyPeakWeeklySummaryResponseSchema,
+    'Fetching PlanMyPeak athlete week'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  // The window ends at the current week, so the last entry is the current one.
+  if (result.data.weeks.length === 0) {
+    return invalidRequest(`${VALIDATION_FAILURE_PREFIX} (weeks: empty)`);
+  }
+
+  const weeks = [...result.data.weeks]
+    .sort((a, b) =>
+      a.isoWeek < b.isoWeek ? -1 : a.isoWeek > b.isoWeek ? 1 : 0
+    )
+    .map((week) => ({
+      isoWeek: week.isoWeek,
+      completedTss: week.totals.tss,
+      // The planned totals when the server sends them, else the older field.
+      plannedTss: week.plannedTotals?.tss ?? week.plannedTss,
+      durationSeconds: week.totals.durationSeconds,
+      plannedDurationSeconds: week.plannedTotals?.durationSeconds ?? null,
+      activityCount: week.totals.activityCount,
+      plannedActivityCount: week.plannedTotals?.activityCount ?? null,
+      distanceMeters: week.totals.distanceMeters ?? null,
+      energyKilojoules: week.totals.energyKilojoules ?? null,
+    }));
+
+  return { success: true, data: { weeks } };
+}
+
+/** The athlete's time zone, from their own PlanMyPeak record. */
+export async function fetchPlanMyPeakAthleteProfile(
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakAthleteProfile>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}`,
+    PlanMyPeakAthleteDetailResponseSchema,
+    'Fetching PlanMyPeak athlete'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  const { timeZone } = result.data.athlete;
+  return { success: true, data: { timeZone: timeZone?.trim() || null } };
+}
+
+/**
+ * Next week's planned load checked against recent training, for the given
+ * (current) ISO week. A read: PlanMyPeak answers from what it already holds.
+ */
+export async function fetchPlanMyPeakAthleteLoadCheck(
+  athleteId: string,
+  isoWeek: string
+): Promise<ApiResponse<PlanMyPeakAthleteLoadCheck>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!/^\d{4}-W\d{2}$/.test(isoWeek)) {
+    return invalidRequest('Invalid week');
+  }
+
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/weeks/${isoWeek}/absorption`,
+    PlanMyPeakWeeklyAbsorptionResponseSchema,
+    'Fetching PlanMyPeak athlete load check'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  const check = result.data.components.loadProgression;
+  if (check.available) {
+    return {
+      success: true,
+      data: {
+        available: true,
+        score: check.score,
+        headline: check.evidence[0]?.trim() || null,
+      },
+    };
+  }
+
+  return {
+    success: true,
+    data: {
+      available: false,
+      reason:
+        check.suppressedReason === 'insufficient_chronic_history'
+          ? 'insufficient_history'
+          : check.suppressedReason === 'no_planned_next_week'
+            ? 'no_planned_next_week'
+            : 'other',
+    },
+  };
+}
+
+/** The athlete's recent resting heart rate and sleep, oldest first. */
+export async function fetchPlanMyPeakAthleteWellness(
+  athleteId: string,
+  now: Date = new Date()
+): Promise<ApiResponse<PlanMyPeakAthleteWellness>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const query = buildQuery({
+    from: utcCalendarDate(now, -WELLNESS_HISTORY_DAYS),
+    to: utcCalendarDate(now, 1),
+  });
+  const result = await apiRequest(
+    `${ATHLETES_ENDPOINT}/${athleteId}/daily-wellness${query}`,
+    PlanMyPeakDailyWellnessResponseSchema,
+    'Fetching PlanMyPeak athlete wellness'
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  const days = [...result.data.days].sort((a, b) =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : 0
+  );
+  return { success: true, data: { days } };
 }
 
 /**
@@ -1845,3 +2201,513 @@ export async function exportWorkoutsToPlanMyPeakLibrary(
 /**
  * Create a training plan template.
  */
+
+/**
+ * One `GET` to PlanMyPeak's power analysis, which is served beside the main
+ * API on the app's origin.
+ *
+ * Passive like the other panel reads, and one step further: a rejection here
+ * is only this section's failure. It does not remove the stored credential,
+ * because this is a second service and its verdict on a session must not
+ * sign the coach out of the first; the main API's reads already do that for a
+ * session that has really ended.
+ */
+async function performanceRequest<T>(
+  path: string,
+  schema: z.ZodSchema<T>,
+  operationName: string
+): Promise<ApiResponse<T>> {
+  try {
+    logger.debug(`[PlanMyPeak API] ${operationName}`);
+
+    const credential = await resolveCredential();
+    if (!credential.usable || credential.token === null) {
+      throw new Error('NO_TOKEN');
+    }
+
+    const appUrl = await getPlanMyPeakAppUrl();
+    const response = await fetch(
+      `${appUrl}${PLANMYPEAK_PERFORMANCE_API_PATH}${path}`,
+      {
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${credential.token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      return await responseFailure(response);
+    }
+
+    return { success: true, data: schema.parse(await response.json()) };
+  } catch (error) {
+    return requestFailure(error, operationName);
+  }
+}
+
+function isDateRange(range: PlanMyPeakDateRange): boolean {
+  return (
+    isDateKey(range.start) && isDateKey(range.end) && range.start <= range.end
+  );
+}
+
+function rangeQuery(range: PlanMyPeakDateRange): string {
+  return `start=${range.start}&end=${range.end}`;
+}
+
+/**
+ * The athlete's peak cycling power over a range: the best of each day with a
+ * ride, and the best ever to compare with.
+ */
+export async function fetchPlanMyPeakAthletePeakPower(
+  athleteId: string,
+  range: PlanMyPeakDateRange,
+  today: string
+): Promise<ApiResponse<PlanMyPeakAthletePeakPower>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!isDateRange(range) || !isDateKey(today)) {
+    return invalidRequest('Invalid dates');
+  }
+
+  const result = await performanceRequest(
+    `/athletes/${athleteId}/performance?${rangeQuery(range)}&today=${today}`,
+    PlanMyPeakPeakPowerResponseSchema,
+    'Fetching PlanMyPeak athlete peak power'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  return {
+    success: true,
+    data: {
+      range: result.data.range,
+      workoutsWithPower: result.data.workoutsWithPower,
+      allTime: result.data.recentBests.allTime.peaks,
+      days: [...result.data.days].sort((a, b) => a.date.localeCompare(b.date)),
+    },
+  };
+}
+
+/**
+ * The athlete's cycling power-duration model over a range, with its power
+ * levels and the best power per duration it was fitted to.
+ */
+export async function fetchPlanMyPeakAthletePowerModel(
+  athleteId: string,
+  range: PlanMyPeakDateRange
+): Promise<ApiResponse<PlanMyPeakAthletePowerModel>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!isDateRange(range)) {
+    return invalidRequest('Invalid dates');
+  }
+
+  const result = await performanceRequest(
+    `/athletes/${athleteId}/power-duration-model?${rangeQuery(range)}`,
+    PlanMyPeakPowerModelResponseSchema,
+    'Fetching PlanMyPeak athlete power model'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  const byDuration = <P extends { durationSeconds: number }>(
+    a: P,
+    b: P
+  ): number => a.durationSeconds - b.durationSeconds;
+  const hasDuration = (point: { durationSeconds: number }): boolean =>
+    point.durationSeconds > 0;
+  const { model } = result.data;
+  return {
+    success: true,
+    data: {
+      range: result.data.range,
+      workoutsWithPower: result.data.workoutsWithPower,
+      // A point with no duration has no place on a time axis.
+      points: result.data.points.filter(hasDuration).sort(byDuration),
+      model: model && {
+        ftp: model.parameters.ftp,
+        maxPower: model.maxPower,
+        levels: model.levels,
+        curve: model.curve
+          .filter(hasDuration)
+          .map((point) => ({
+            durationSeconds: point.durationSeconds,
+            watts: point.power,
+          }))
+          .sort(byDuration),
+      },
+    },
+  };
+}
+
+/**
+ * How much of the athlete's fresh cycling power is left after work done
+ * within a ride, with PlanMyPeak's rating of the loss.
+ */
+export async function fetchPlanMyPeakAthleteFatigueResistance(
+  athleteId: string,
+  range: PlanMyPeakDateRange
+): Promise<ApiResponse<PlanMyPeakAthleteFatigueResistance>> {
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+  if (!isDateRange(range)) {
+    return invalidRequest('Invalid dates');
+  }
+
+  const result = await performanceRequest(
+    `/athletes/${athleteId}/fatigue-resistance?${rangeQuery(range)}`,
+    PlanMyPeakFatigueResistanceResponseSchema,
+    'Fetching PlanMyPeak athlete fatigue resistance'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  return {
+    success: true,
+    data: {
+      range: result.data.range,
+      workoutsWithPower: result.data.workoutsWithPower,
+      freshPeaks: result.data.fresh.peaks,
+      afterWork: [...result.data.afterWork].sort(
+        (a, b) => a.thresholdKj - b.thresholdKj
+      ),
+    },
+  };
+}
+
+// ── Activity view of the athlete side panel ────────────────────────────────
+
+const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+
+function datePart(value: string | null | undefined): string | null {
+  return typeof value === 'string' && DATE_PREFIX.test(value)
+    ? value.slice(0, 10)
+    : null;
+}
+
+/** Whether an answer is about the activity that was asked for. */
+function isSameActivity(answered: string, asked: string): boolean {
+  return answered.toLowerCase() === asked.toLowerCase();
+}
+
+function notThisAthlete(): { success: false; error: ApiError } {
+  return invalidRequest(`${VALIDATION_FAILURE_PREFIX} (activity: identity)`);
+}
+
+/**
+ * One activity as PlanMyPeak reviews it: what it is, the coach feedback and
+ * aerobic decoupling.
+ *
+ * Passive, like every panel read. The answer carries the ride's full sample
+ * streams; only the fields the panel shows are returned. An activity that
+ * PlanMyPeak says belongs to another athlete is a failure, never a result:
+ * the panel is showing one athlete, and a ride of anyone else under their
+ * name is the mistake nothing downstream would catch.
+ */
+export async function fetchPlanMyPeakActivityReview(
+  activityId: string,
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakActivityReview>> {
+  if (!isPlanMyPeakActivityId(activityId)) {
+    return invalidRequest('Invalid PlanMyPeak activity id');
+  }
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ACTIVITIES_ENDPOINT}/${activityId}/review`,
+    PlanMyPeakActivityReviewResponseSchema,
+    'Fetching PlanMyPeak activity review'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  const { activity, feedback, derivedMetrics } = result.data;
+  if (
+    activity.athleteId !== athleteId ||
+    !isSameActivity(activity.id, activityId)
+  ) {
+    return notThisAthlete();
+  }
+
+  const decoupling = derivedMetrics?.metrics?.aerobicDecoupling ?? null;
+  const complianceScore = complianceScoreOf(feedback?.overallCompliance);
+  const complianceSummary = result.data.complianceSummary?.trim() || null;
+  return {
+    success: true,
+    data: {
+      activityId: activity.id,
+      title: activity.title?.trim() || null,
+      date:
+        datePart(activity.workoutDate) ??
+        datePart(activity.startTime) ??
+        datePart(activity.plannedAt),
+      sport: activity.workoutType?.trim() || null,
+      kind: rideKindLabel(activity.activitySubtype),
+      durationSeconds: activity.actual?.durationSeconds ?? null,
+      tss: activityTss({
+        loadTss: activity.load?.tss,
+        actualTss: activity.actual?.tss,
+        completedLoad: derivedMetrics?.metrics?.completedLoad,
+        plannedTss: activity.planned?.tss,
+      }),
+      isCompleted: activity.isCompleted,
+      isAnalyzable: activity.isAnalyzable,
+      feedback: feedback
+        ? {
+            narrative: feedback.narrative,
+            strengths: feedback.strengths,
+            areasForImprovement: feedback.areasForImprovement,
+            actionItems: feedback.actionItems,
+            segmentNotes: feedback.segmentNotes,
+          }
+        : null,
+      feedbackStatus: result.data.feedbackStatus,
+      coachEditedMarkdown: result.data.coachEditedMarkdown?.trim() || null,
+      decoupling:
+        decoupling === null
+          ? null
+          : decoupling.available
+            ? {
+                available: true,
+                totalDecayPct: decoupling.totalDecayPct,
+                firstHalfEf: decoupling.firstHalfEf,
+                secondHalfEf: decoupling.secondHalfEf,
+                direction: decoupling.direction,
+                confidence: decoupling.confidence,
+                durationSec: decoupling.durationSec,
+                segmentSource: decoupling.segmentSource ?? null,
+                ftpUnverified: decoupling.ftpUnverified === true,
+              }
+            : {
+                available: false,
+                suppressedReason: decoupling.suppressedReason,
+              },
+      suppressEmptyMetrics: result.data.suppressEmptyMetrics,
+      hasComparableSessions: result.data.hasComparableSessions,
+      compliance:
+        complianceScore === null && complianceSummary === null
+          ? null
+          : {
+              score: complianceScore,
+              summary: complianceSummary,
+              environment: rideEnvironment(activity.activitySubtype),
+            },
+      analyzedAt: feedback?.generatedAt?.trim() || null,
+      profile: activityProfileOf(result.data, complianceScore),
+    },
+  };
+}
+
+/**
+ * The recording as the profile chart's buckets, with the plan behind it, the
+ * FTP and zones it is drawn against and the detected segments PlanMyPeak
+ * offers. Nothing when the recording is not available.
+ */
+function activityProfileOf(
+  review: PlanMyPeakActivityReviewResponse,
+  overallCompliance: number | null
+): PlanMyPeakActivityReview['profile'] {
+  const details = review.activity.details;
+  if (!details || details.availability !== 'available') {
+    return null;
+  }
+  const powerDefinition = details.zoneDefinitions.find(
+    (zone) => zone.kind === 'power' && zone.unit === 'watts'
+  );
+  const positive = (watts: number | null | undefined): number | null =>
+    typeof watts === 'number' && watts > 0 ? Math.round(watts) : null;
+  // With an analysis, the FTP it scored the ride against; otherwise the
+  // ride's own threshold, then the athlete's current FTP.
+  const analysis = review.pythonAnalysis;
+  const ftpWatts = analysis
+    ? positive(analysis.context?.athlete_ftp)
+    : (positive(powerDefinition?.threshold) ??
+      positive(review.athleteFtpWatts));
+  const zones =
+    (powerDefinition?.zones?.length ? powerDefinition.zones : null) ??
+    (review.athletePowerZones?.length ? review.athletePowerZones : null);
+  const detected = (review.feedback?.detectedSegments ?? []).flatMap(
+    (entry) => {
+      const parsed = DetectedSegmentSchema.safeParse(entry);
+      return parsed.success
+        ? [
+            {
+              id: parsed.data.detectedSegmentId,
+              type: parsed.data.segmentType,
+              startSeconds: parsed.data.startSeconds,
+              endSeconds: parsed.data.endSeconds,
+              plannedStepIds: parsed.data.plannedSegmentIds,
+              confidence: parsed.data.matchConfidence,
+            },
+          ]
+        : [];
+    }
+  );
+  return buildActivityProfile({
+    recording: resampleActivityProfile(details.samples),
+    ftpWatts,
+    plannedStructure:
+      review.activity.plannedStructure?.availability === 'available'
+        ? review.activity.plannedStructure.structure
+        : null,
+    plannedSteps: !analysis
+      ? null
+      : (analysis.analysis?.segments ?? []).map((step) => ({
+          durationSeconds: step.planned_duration_sec,
+          powerLow: step.planned_power_low ?? null,
+          powerHigh: step.planned_power_high ?? null,
+          zone: step.planned_zone,
+          cadenceLow: step.planned_cadence_low ?? null,
+          cadenceHigh: step.planned_cadence_high ?? null,
+        })),
+    zones: zones
+      ? zones.map((zone) => ({
+          minimum: zone.minimum ?? null,
+          label: zone.label ?? null,
+        }))
+      : null,
+    detectedSegments: detected,
+    performanceReport: review.analysisKind === 'performance',
+    overallCompliance,
+  });
+}
+
+/**
+ * The efforts PlanMyPeak found within one ride, in ride order. An effort of
+ * another athlete fails the whole read, for the same reason as the review.
+ */
+export async function fetchPlanMyPeakActivityEfforts(
+  activityId: string,
+  athleteId: string
+): Promise<ApiResponse<PlanMyPeakActivityEfforts>> {
+  if (!isPlanMyPeakActivityId(activityId)) {
+    return invalidRequest('Invalid PlanMyPeak activity id');
+  }
+  if (!isPlanMyPeakAthleteId(athleteId)) {
+    return invalidRequest('Invalid PlanMyPeak athlete id');
+  }
+
+  const result = await apiRequest(
+    `${ACTIVITIES_ENDPOINT}/${activityId}/efforts`,
+    PlanMyPeakActivityEffortsResponseSchema,
+    'Fetching PlanMyPeak activity efforts'
+  );
+  if (!result.success) {
+    return result;
+  }
+  if (
+    !isSameActivity(result.data.activityId, activityId) ||
+    result.data.efforts.some((effort) => effort.athleteId !== athleteId)
+  ) {
+    return notThisAthlete();
+  }
+
+  return {
+    success: true,
+    data: {
+      efforts: result.data.efforts
+        .map((effort) => ({
+          id: effort.id,
+          startSeconds: effort.startSeconds,
+          movingSeconds: effort.movingSeconds,
+          zonePosition: effort.zonePosition,
+          avgPowerW: effort.avgPowerW ?? null,
+          normalizedPowerW: effort.normalizedPowerW ?? null,
+          avgHrBpm: effort.avgHrBpm ?? null,
+          efficiency: effort.efficiency ?? null,
+          decouplingPct: effort.decouplingPct ?? null,
+          maxHrBpm: effort.maxHrBpm ?? null,
+          pctFtp: effort.pctFtp ?? null,
+          avgCadenceRpm: effort.avgCadenceRpm ?? null,
+          powerCvPct: effort.powerCvPct ?? null,
+          hrDrop60sBpm: effort.hrDrop60sBpm ?? null,
+        }))
+        .sort((a, b) => a.startSeconds - b.startSeconds),
+    },
+  };
+}
+
+/**
+ * This ride against earlier rides of the same session, as PlanMyPeak
+ * compares them. The answer does not name the athlete, so the panel asks for
+ * it only after the review of the same activity passed the athlete check.
+ */
+export async function fetchPlanMyPeakActivityComparison(
+  activityId: string
+): Promise<ApiResponse<PlanMyPeakActivityComparison>> {
+  if (!isPlanMyPeakActivityId(activityId)) {
+    return invalidRequest('Invalid PlanMyPeak activity id');
+  }
+
+  const result = await apiRequest(
+    `${ACTIVITIES_ENDPOINT}/${activityId}/comparison`,
+    PlanMyPeakActivityComparisonResponseSchema,
+    'Fetching PlanMyPeak activity comparison'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  if (!isSameActivity(result.data.activityId, activityId)) {
+    return notThisAthlete();
+  }
+
+  const { comparison } = result.data;
+  // The written comparison carries its own sessions; before one exists the
+  // answer still lists the rides it would use.
+  const sessions = (comparison?.sessions ?? result.data.sessions)
+    .map((session) => ({
+      activityId: session.activityId,
+      workoutDate: session.workoutDate,
+      label: session.label,
+      isAnchor: session.isAnchor,
+      durationSeconds: session.durationSeconds ?? null,
+      avgPowerWatts: session.avgPowerWatts ?? null,
+      normalizedPowerWatts: session.normalizedPowerWatts ?? null,
+      tss: session.tss ?? null,
+      avgHeartRateBpm: session.avgHeartRateBpm ?? null,
+      aerobicDecouplingPct: session.aerobicDecouplingPct ?? null,
+    }))
+    .sort((a, b) =>
+      a.isAnchor !== b.isAnchor
+        ? a.isAnchor
+          ? 1
+          : -1
+        : a.workoutDate < b.workoutDate
+          ? -1
+          : a.workoutDate > b.workoutDate
+            ? 1
+            : 0
+    );
+
+  return {
+    success: true,
+    data: {
+      eligible: result.data.eligible,
+      sessions,
+      verdict: comparison?.verdict
+        ? {
+            direction: comparison.verdict.direction,
+            trainingPeaksNote:
+              comparison.verdict.trainingPeaksNote?.trim() || null,
+          }
+        : null,
+      narrative: comparison?.feedback?.narrative.trim() || null,
+      strengths: comparison?.feedback?.strengths ?? [],
+      actionItems: comparison?.feedback?.actionItems ?? [],
+      droppedCount: (comparison?.droppedMatches ?? result.data.droppedMatches)
+        .length,
+    },
+  };
+}

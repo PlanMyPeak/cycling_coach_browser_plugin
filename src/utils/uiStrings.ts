@@ -200,3 +200,17 @@ export const PLANMYPEAK_AUTH_MESSAGES = {
   GATE_ACTION: 'Sign in to PlanMyPeak',
   RECOVERING: 'Refreshing PlanMyPeak sign-in…',
 } as const;
+
+export const ATHLETE_PANEL_STRINGS = {
+  OPEN: 'Open athlete panel',
+  OPEN_DESCRIPTION:
+    "Show this athlete's PlanMyPeak summary beside TrainingPeaks.",
+  SECTIONS_SETTING_TITLE: 'Athlete panel contents',
+  SECTIONS_SETTING_DESCRIPTION:
+    'Choose what the PlanMyPeak athlete panel shows. A hidden section is not loaded.',
+  ALL_SECTIONS_HIDDEN:
+    "Every section is hidden. Choose what to show under Athlete panel contents in the extension's Settings.",
+  CHIP_SETTING_TITLE: 'PlanMyPeak button on TrainingPeaks',
+  CHIP_SETTING_DESCRIPTION:
+    "A small button on an athlete's TrainingPeaks calendar that opens the PlanMyPeak athlete panel. It shows no athlete data.",
+} as const;

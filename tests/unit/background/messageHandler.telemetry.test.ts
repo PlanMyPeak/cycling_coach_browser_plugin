@@ -116,6 +116,38 @@ describe('messageHandler health telemetry', () => {
       });
     });
 
+    it('should report a side panel crash with the surface only', async () => {
+      const response = await handleMessage(
+        {
+          type: 'REPORT_UI_ERROR',
+          surface: 'side-panel',
+          // Anything beyond the surface must be dropped, never forwarded.
+          detail: 'Example Athlete',
+        } as never,
+        popupSender
+      );
+
+      expect(response).toEqual({ success: true });
+      expect(captureTelemetry).toHaveBeenCalledTimes(1);
+      expect(captureTelemetry).toHaveBeenCalledWith({
+        name: 'extension_ui_error',
+        surface: 'side-panel',
+      });
+    });
+
+    it.each(['overlay', 'Example Athlete', '', undefined, 7])(
+      'should ignore the unknown surface %j',
+      async (surface) => {
+        const response = await handleMessage(
+          { type: 'REPORT_UI_ERROR', surface } as never,
+          popupSender
+        );
+
+        expect(response).toEqual({ success: true });
+        expect(captureTelemetry).not.toHaveBeenCalled();
+      }
+    );
+
     it('should not be reachable from a page through site control', () => {
       expect(SITE_CONTROL_REQUEST_TYPES).not.toContain('REPORT_UI_ERROR');
     });

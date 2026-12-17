@@ -89,6 +89,80 @@ describe('requested permissions', () => {
     // Notifications were removed along with the export notifications they
     // served; a permission the code no longer exercises is one the store
     // review and the coach are asked to accept for nothing.
-    expect(manifest.permissions).toEqual(['storage', 'tabs']);
+    // `sidePanel` is the athlete side panel; it shows no permission warning.
+    expect(manifest.permissions).toEqual(['storage', 'tabs', 'sidePanel']);
+  });
+});
+
+describe('side panel registration', () => {
+  it('should declare no default panel, so it is offered on TrainingPeaks tabs only', () => {
+    // A `side_panel.default_path` would offer the panel on every site. The
+    // background enables it per tab instead.
+    expect(manifest).not.toHaveProperty('side_panel');
+  });
+
+  it('should keep the toolbar icon opening the popup', () => {
+    expect(manifest.action.default_popup).toBe('src/popup/index.html');
+  });
+});
+
+describe('athlete panel chip registration', () => {
+  it('should run on TrainingPeaks app origins only', () => {
+    expect(scriptFor('athletePanelChip.ts').matches).toEqual([
+      'https://app.trainingpeaks.com/*',
+      'https://app.sandbox.trainingpeaks.com/*',
+    ]);
+  });
+
+  it('should stay out of the page world', () => {
+    expect(scriptFor('athletePanelChip.ts').world).toBe('ISOLATED');
+  });
+
+  it('should declare the keyboard command without a default key', () => {
+    const commands = (
+      manifest as unknown as {
+        commands: Record<
+          string,
+          { description: string; suggested_key?: unknown }
+        >;
+      }
+    ).commands;
+    expect(commands['open-athlete-panel'].description).toBeTruthy();
+    expect(commands['open-athlete-panel'].suggested_key).toBeUndefined();
+  });
+});
+
+describe('workout view watcher registration', () => {
+  it('should run on TrainingPeaks app origins only', () => {
+    expect(scriptFor('workoutViewWatcher.ts').matches).toEqual([
+      'https://app.trainingpeaks.com/*',
+      'https://app.sandbox.trainingpeaks.com/*',
+    ]);
+  });
+
+  it('should stay out of the page world', () => {
+    expect(scriptFor('workoutViewWatcher.ts').world).toBe('ISOLATED');
+  });
+});
+
+describe('local-target manifest', () => {
+  it('should add loopback hosts to PlanMyPeak scripts but never to the chip', async () => {
+    const { withLocalDevelopmentHosts } = await import('../../../vite.config');
+    const local = withLocalDevelopmentHosts()
+      .content_scripts as ContentScript[];
+    const find = (source: string): ContentScript =>
+      local.find((script) =>
+        script.js.some((file) => file.endsWith(source))
+      ) as ContentScript;
+
+    expect(find('siteControlBridge.ts').matches).toContain(
+      'https://localhost/*'
+    );
+    expect(find('isolatedWorldBridge.ts').matches).toContain(
+      'https://localhost/*'
+    );
+    expect(find('athletePanelChip.ts').matches).toEqual(
+      scriptFor('athletePanelChip.ts').matches
+    );
   });
 });

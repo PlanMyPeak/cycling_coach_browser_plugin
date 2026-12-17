@@ -80,6 +80,46 @@ export function matchTrainingPeaksWorkoutWrite(
   };
 }
 
+export interface TrainingPeaksWorkoutViewMatch {
+  /** Digits only. Kept as strings: they are identifiers, not quantities. */
+  athleteId: string;
+  workoutId: string;
+}
+
+const VIEW_PATH = /^\/fitness\/v6\/athletes\/(\d+)\/workouts\/(\d+)\/?$/;
+
+/**
+ * Decide whether a request is TrainingPeaks reading one workout, which is
+ * what the page does when the coach opens it on the calendar:
+ *
+ *   GET /fitness/v6/athletes/{athleteId}/workouts/{workoutId}
+ *
+ * Exact path only, so `…/details`, `…/comments` and the calendar's date-range
+ * listing never match. Separate from the write matcher on purpose: a read
+ * yields two ids and can never become a capture.
+ */
+export function matchTrainingPeaksWorkoutView(
+  method: string | undefined,
+  url: string
+): TrainingPeaksWorkoutViewMatch | null {
+  if ((method ?? 'GET').toUpperCase() !== 'GET') {
+    return null;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!trainingPeaksEnvironmentForApiOrigin(parsed.origin)) {
+    return null;
+  }
+
+  const match = VIEW_PATH.exec(parsed.pathname);
+  return match ? { athleteId: match[1], workoutId: match[2] } : null;
+}
+
 /**
  * Parse JSON, returning `undefined` when the text is not valid JSON.
  * `undefined` is unambiguous here because it is not itself a JSON value.

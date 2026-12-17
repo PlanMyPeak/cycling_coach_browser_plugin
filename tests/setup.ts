@@ -48,6 +48,34 @@ const mockStorage = {
   }),
 };
 
+// chrome.storage.session: in memory, cleared on browser restart. The athlete
+// panel writes nothing to it; its storage test asserts that.
+const sessionMap = new Map<string, unknown>();
+const mockSessionStorage = {
+  get: vi.fn((keys: string | string[]) => {
+    const result: Record<string, unknown> = {};
+    for (const key of Array.isArray(keys) ? keys : [keys]) {
+      const value = sessionMap.get(key);
+      if (value !== undefined) {
+        result[key] = value;
+      }
+    }
+    return Promise.resolve(result);
+  }),
+  set: vi.fn((items: Record<string, unknown>) => {
+    Object.entries(items).forEach(([key, value]) => {
+      sessionMap.set(key, value);
+    });
+    return Promise.resolve();
+  }),
+  remove: vi.fn((keys: string | string[]) => {
+    (Array.isArray(keys) ? keys : [keys]).forEach((key) =>
+      sessionMap.delete(key)
+    );
+    return Promise.resolve();
+  }),
+};
+
 // Mock chrome.storage.onChanged event
 const mockStorageOnChanged = {
   addListener: vi.fn(),
@@ -83,6 +111,15 @@ const mockTabs = {
   update: vi.fn(() => Promise.resolve({})),
   reload: vi.fn(() => Promise.resolve()),
   query: vi.fn(() => Promise.resolve([])),
+  get: vi.fn((tabId: number) => Promise.resolve({ id: tabId })),
+  onUpdated: {
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  },
+  onActivated: {
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  },
   onRemoved: {
     addListener: vi.fn(),
     removeListener: vi.fn(),
@@ -97,6 +134,7 @@ const mockWindows = {
 global.chrome = {
   storage: {
     local: mockStorage,
+    session: mockSessionStorage,
     onChanged: mockStorageOnChanged,
   },
   action: mockAction,
@@ -108,5 +146,6 @@ global.chrome = {
 // Clear storage before each test
 beforeEach(() => {
   storageMap.clear();
+  sessionMap.clear();
   vi.clearAllMocks();
 });

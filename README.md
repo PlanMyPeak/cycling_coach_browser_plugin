@@ -18,6 +18,8 @@ Intervals.icu, or PlanMyPeak.
 - Exports workout libraries and full training plans to PlanMyPeak
 - Exports workout libraries and reusable PLAN folders to Intervals.icu
 - Tracks export progress with extension badge updates and an in-popup progress banner
+- Shows a read-only PlanMyPeak summary of the athlete you are viewing on
+  TrainingPeaks, in the browser's side panel
 
 ## Supported Platforms
 
@@ -72,6 +74,85 @@ full details.
 5. Optionally connect PlanMyPeak or add an Intervals.icu API key in Settings.
 
 For a more detailed guide, see [INSTALL.md](./INSTALL.md).
+
+### Athlete side panel
+
+While you plan on an athlete's TrainingPeaks calendar, the browser's side panel
+can show that athlete as PlanMyPeak knows them, so you do not have to switch
+tabs. It is read-only.
+
+**What it shows**
+
+- the athlete's name in PlanMyPeak
+- fitness (CTL), fatigue (ATL) and form (TSB) for the athlete's latest
+  completed day, each with a 28-day trend line; fitness and fatigue also show
+  the change since a week earlier, and form names its zone
+- resting heart rate averaged over 7 days, with today's reading and sleep,
+  when the athlete records them
+- this week against its plan: TSS, duration and sessions with a bar and a
+  percentage, then distance, work, 28-day compliance and the 4-week average
+- the next week load check: a score out of 100 for next week's planned load
+  against recent training, or why there is no score yet
+- cycling power over the last 90 days, from PlanMyPeak's power analysis:
+  - the 5 s, 1 min, 5 min and 20 min peaks against the athlete's best ever
+  - daily peaks by energy system (sprint, anaerobic, VO2max, threshold,
+    endurance), each duration with its trend in watts per week
+  - the power levels of the power-duration model, with modeled FTP
+  - the power-duration curve with the fitted model
+  - fatigue resistance: 5 and 20 minute power after 1,000 and 1,500 kJ of
+    work in a ride against fresh power, with PlanMyPeak's rating
+- an **Open in PlanMyPeak** link to the athlete's page
+
+**How to open it** (on a TrainingPeaks tab; it never opens by itself)
+
+- click the **PlanMyPeak panel** button at the bottom right of an athlete's
+  calendar, or
+- open the extension popup and choose **Open athlete panel**, or
+- use the keyboard command, after assigning a key under your browser's
+  extension shortcuts
+
+Once open, the panel follows the tab: switch athletes in TrainingPeaks and it
+shows the new athlete. The TrainingPeaks athlete id from the tab's address is
+shown at the top of the panel, on production and sandbox alike, so you can
+always see which athlete it is answering for. Open a workout on the calendar
+and the panel switches to that activity; close it in TrainingPeaks, or choose
+**Back to athlete**, and the athlete view returns. The activity view is built
+to show the coach feedback, the activity profile chart (power, heart rate,
+cadence, elevation and temperature over time, over the planned workout's
+zone bars, with the detected segments on request), aerobic decoupling, the repeats of the same
+effort within the ride, the comparison with earlier rides of the same
+session and the compliance assessment, as PlanMyPeak has them. PlanMyPeak cannot yet say which of its
+activities a TrainingPeaks workout is, so until it can the view names the
+TrainingPeaks workout and shows no PlanMyPeak details. The toolbar icon still opens the popup. The cards use
+the same figures, rounding and wording as the athlete dashboard in PlanMyPeak.
+
+**What the states mean**
+
+- _Athlete not found in PlanMyPeak_: PlanMyPeak does not know this
+  TrainingPeaks athlete for the signed-in coach. No data is shown; the
+  extension never guesses a match.
+- _PlanMyPeak could not be reached_: the lookup failed. Use **Try again**.
+- _Sign in to PlanMyPeak_ / _connection is turned off_: connect PlanMyPeak in
+  the popup's Settings.
+- _Accounts do not match_: the TrainingPeaks account in the browser is not the
+  one linked to your PlanMyPeak coach profile.
+- _Open an athlete's calendar_: the tab is not showing an athlete.
+- _Not supported for this TrainingPeaks environment_: a TrainingPeaks sandbox
+  athlete is never looked up against production PlanMyPeak.
+
+Choose what the panel shows in Settings under **Athlete panel contents**:
+Fitness, Fatigue, Form, Resting HR, This week, the next week load check and
+each of the five power sections can be hidden. The choice applies to every athlete, an open panel
+follows it at once, and a hidden section is not requested from PlanMyPeak.
+
+The button on the TrainingPeaks page contains no athlete data. Hide it with
+its **×**; turn it back on in Settings under **PlanMyPeak button on
+TrainingPeaks**. The panel needs Chrome 116 or newer (or a Chromium browser
+with a side panel); elsewhere the button and the popup entry are not shown.
+
+> The athlete and activity lookups this depends on are not served by
+> PlanMyPeak yet, so until they are, every athlete reads "not found". See
+> `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 ## Development
 

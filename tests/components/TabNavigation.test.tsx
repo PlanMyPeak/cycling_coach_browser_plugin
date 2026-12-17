@@ -11,14 +11,16 @@ import { TabNavigation } from '@/popup/components/TabNavigation';
 
 describe('TabNavigation', () => {
   describe('rendering', () => {
-    it('should render both tabs', () => {
+    it('should render the four tabs', () => {
       const mockOnTabChange = vi.fn();
       render(
         <TabNavigation activeTab="libraries" onTabChange={mockOnTabChange} />
       );
 
       expect(screen.getByText('Workout Libraries')).toBeInTheDocument();
-      expect(screen.getByText('Training Plans')).toBeInTheDocument();
+      expect(screen.getByText('Plans Library')).toBeInTheDocument();
+      expect(screen.getByText('Athlete Groups')).toBeInTheDocument();
+      expect(screen.getByText('New Workouts')).toBeInTheDocument();
     });
 
     it('should highlight active libraries tab', () => {
@@ -38,7 +40,7 @@ describe('TabNavigation', () => {
       const mockOnTabChange = vi.fn();
       render(<TabNavigation activeTab="plans" onTabChange={mockOnTabChange} />);
 
-      const plansTab = screen.getByRole('button', { name: 'Training Plans' });
+      const plansTab = screen.getByRole('button', { name: 'Plans Library' });
       expect(plansTab).toHaveClass('border-blue-500');
       expect(plansTab).toHaveClass('text-blue-600');
     });
@@ -49,7 +51,7 @@ describe('TabNavigation', () => {
         <TabNavigation activeTab="libraries" onTabChange={mockOnTabChange} />
       );
 
-      const plansTab = screen.getByRole('button', { name: 'Training Plans' });
+      const plansTab = screen.getByRole('button', { name: 'Plans Library' });
       expect(plansTab).toHaveClass('border-gray-300');
       expect(plansTab).toHaveClass('bg-gray-100');
       expect(plansTab).toHaveClass('text-gray-600');
@@ -78,7 +80,7 @@ describe('TabNavigation', () => {
         <TabNavigation activeTab="libraries" onTabChange={mockOnTabChange} />
       );
 
-      const plansTab = screen.getByRole('button', { name: 'Training Plans' });
+      const plansTab = screen.getByRole('button', { name: 'Plans Library' });
       await user.click(plansTab);
 
       expect(mockOnTabChange).toHaveBeenCalledWith('plans');
@@ -111,7 +113,7 @@ describe('TabNavigation', () => {
       const librariesTab = screen.getByRole('button', {
         name: 'Workout Libraries',
       });
-      const plansTab = screen.getByRole('button', { name: 'Training Plans' });
+      const plansTab = screen.getByRole('button', { name: 'Plans Library' });
 
       expect(librariesTab).toHaveAttribute('role', 'button');
       expect(plansTab).toHaveAttribute('role', 'button');
@@ -135,7 +137,7 @@ describe('TabNavigation', () => {
         <TabNavigation activeTab="libraries" onTabChange={mockOnTabChange} />
       );
 
-      const plansTab = screen.getByRole('button', { name: 'Training Plans' });
+      const plansTab = screen.getByRole('button', { name: 'Plans Library' });
       expect(plansTab).toHaveAttribute('aria-selected', 'false');
     });
 
@@ -146,7 +148,7 @@ describe('TabNavigation', () => {
         <TabNavigation activeTab="libraries" onTabChange={mockOnTabChange} />
       );
 
-      const plansTab = screen.getByRole('button', { name: 'Training Plans' });
+      const plansTab = screen.getByRole('button', { name: 'Plans Library' });
       plansTab.focus();
       await user.keyboard('{Enter}');
 
@@ -160,7 +162,7 @@ describe('TabNavigation', () => {
         <TabNavigation activeTab="libraries" onTabChange={mockOnTabChange} />
       );
 
-      const plansTab = screen.getByRole('button', { name: 'Training Plans' });
+      const plansTab = screen.getByRole('button', { name: 'Plans Library' });
       plansTab.focus();
       await user.keyboard(' ');
 

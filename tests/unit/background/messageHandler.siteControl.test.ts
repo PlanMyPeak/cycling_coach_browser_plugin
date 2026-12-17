@@ -183,6 +183,36 @@ describe('messageHandler site-control routing', () => {
       }
     });
 
+    it('should not route athlete side panel types from the page', async () => {
+      for (const type of [
+        'RESOLVE_PLANMYPEAK_ATHLETE',
+        'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD',
+        'GET_PLANMYPEAK_ATHLETE_WEEK',
+        'GET_PLANMYPEAK_ATHLETE_PROFILE',
+        'GET_PLANMYPEAK_ATHLETE_WELLNESS',
+        'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK',
+        'GET_PLANMYPEAK_ATHLETE_PEAK_POWER',
+        'GET_PLANMYPEAK_ATHLETE_POWER_MODEL',
+        'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE',
+        'RESOLVE_PLANMYPEAK_ACTIVITY',
+        'GET_PLANMYPEAK_ACTIVITY_REVIEW',
+        'GET_PLANMYPEAK_ACTIVITY_EFFORTS',
+        'GET_PLANMYPEAK_ACTIVITY_COMPARISON',
+        'OPEN_ATHLETE_PANEL',
+      ]) {
+        const response = await send(
+          request(type as SiteControlRequest['type'], {
+            tpAthleteId: '4100001',
+            tpEnvironment: 'production',
+            athleteId: '00000000-0000-4000-8000-000000000001',
+          })
+        );
+        expect(response.ok).toBe(false);
+        if (response.ok) continue;
+        expect(response.error.code).toBe('UNSUPPORTED_REQUEST_TYPE');
+      }
+    });
+
     it('should reject a malformed payload reaching the background', async () => {
       const response = await send(
         request('GET_LIBRARY_ITEMS', { libraryId: 'nope' })
@@ -385,6 +415,25 @@ describe('messageHandler site-control routing', () => {
         'UPDATE_CAPTURED_WORKOUT',
         'REMOVE_CAPTURED_WORKOUTS',
         'CLAIM_CAPTURED_WORKOUTS',
+      ]) {
+        expect(data.supports).not.toContain(type);
+      }
+      // Athlete resolution and athlete data are for extension pages only.
+      for (const type of [
+        'RESOLVE_PLANMYPEAK_ATHLETE',
+        'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD',
+        'GET_PLANMYPEAK_ATHLETE_WEEK',
+        'GET_PLANMYPEAK_ATHLETE_PROFILE',
+        'GET_PLANMYPEAK_ATHLETE_WELLNESS',
+        'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK',
+        'GET_PLANMYPEAK_ATHLETE_PEAK_POWER',
+        'GET_PLANMYPEAK_ATHLETE_POWER_MODEL',
+        'GET_PLANMYPEAK_ATHLETE_FATIGUE_RESISTANCE',
+        'RESOLVE_PLANMYPEAK_ACTIVITY',
+        'GET_PLANMYPEAK_ACTIVITY_REVIEW',
+        'GET_PLANMYPEAK_ACTIVITY_EFFORTS',
+        'GET_PLANMYPEAK_ACTIVITY_COMPARISON',
+        'OPEN_ATHLETE_PANEL',
       ]) {
         expect(data.supports).not.toContain(type);
       }

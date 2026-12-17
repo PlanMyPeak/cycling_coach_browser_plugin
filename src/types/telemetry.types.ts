@@ -58,9 +58,41 @@ export interface PlanImportStartEvent {
   failureCode?: ErrorReportFailureCode;
 }
 
+/** Extension pages whose render crashes are reported. */
+export const UI_ERROR_SURFACES = ['popup', 'side-panel'] as const;
+export type UiErrorSurface = (typeof UI_ERROR_SURFACES)[number];
+
 export interface UiErrorEvent {
   name: 'extension_ui_error';
-  surface: 'popup';
+  surface: UiErrorSurface;
+}
+
+/** Which of the athlete side panel's reads failed. */
+export type AthletePanelReadOperation =
+  | 'lookup'
+  | 'training_load'
+  | 'week'
+  | 'profile'
+  | 'wellness'
+  | 'load_check'
+  | 'peak_power'
+  | 'power_model'
+  | 'fatigue_resistance'
+  | 'activity_review'
+  | 'activity_efforts'
+  | 'activity_comparison'
+  | 'activity_lookup';
+
+/**
+ * A read behind the athlete side panel failed. Never carries an athlete id,
+ * a TrainingPeaks id, a name, a URL or a message. A lookup that answers "not
+ * found" and a read not sent for lack of a session are not reported.
+ */
+export interface AthletePanelReadFailedEvent {
+  name: 'extension_athlete_panel_read_failed';
+  operation: AthletePanelReadOperation;
+  failureCode: ErrorReportFailureCode;
+  httpStatus?: number;
 }
 
 export type TelemetryEvent =
@@ -70,6 +102,7 @@ export type TelemetryEvent =
   | ApiRequestFailedEvent
   | UploadFinishedEvent
   | PlanImportStartEvent
-  | UiErrorEvent;
+  | UiErrorEvent
+  | AthletePanelReadFailedEvent;
 
 export type TelemetryPropertyValue = string | number | boolean;
