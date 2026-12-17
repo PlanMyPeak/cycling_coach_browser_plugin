@@ -719,10 +719,12 @@ in one constant, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`.
 
 - `activityId` must be a UUID; a `200` without one is a failure, never a
   match. Extra fields are ignored.
-- PlanMyPeak answers `200` only for an activity synced from exactly that
-  workout and belonging to that athlete. A workout of another athlete, a
-  hidden activity, more than one match, or an athlete the coach cannot see
-  all answer `404`.
+- PlanMyPeak answers `200` only for an activity linked to exactly that
+  workout and belonging to that athlete. When TrainingPeaks keeps two
+  entries for one ride (the completed planned workout and the device
+  upload), either answers with the activity PlanMyPeak shows for the ride,
+  which may not be the entry the coach opened. A workout of another athlete,
+  more than one match, or an athlete the coach cannot see all answer `404`.
 - A sandbox TrainingPeaks workout is never looked up against production
   PlanMyPeak.
 - The extension never matches an activity by day, title or duration.

@@ -443,9 +443,11 @@ comparison with earlier rides of the same session.
 - **PlanMyPeak names the activity for a TrainingPeaks workout id.** The resolve message
   carries the resolved athlete and asks
   `GET /backend/athletes/{athleteId}/activities/lookup/training-peaks/{workoutId}`,
-  which answers `{ activityId }` only for an activity synced from exactly that workout
-  and belonging to that athlete, and 404 otherwise (another athlete's workout, a hidden
-  activity, more than one match). A 404 is "not available"; any other failure is
+  which answers `{ activityId }` only for an activity linked to exactly that workout
+  and belonging to that athlete, and 404 otherwise (another athlete's workout, more than
+  one match). For a ride TrainingPeaks keeps twice (the completed plan and the device
+  upload) either entry answers with the activity PlanMyPeak shows; it is still a stored
+  link of the same athlete, and the review's athlete check is unchanged. A 404 is "not available"; any other failure is
   "unavailable" with a retry, and is reported as `activity_lookup`. Listing the athlete's activities and
   filtering by provider workout id was considered and not built: it needs a date the page
   never gives us.
