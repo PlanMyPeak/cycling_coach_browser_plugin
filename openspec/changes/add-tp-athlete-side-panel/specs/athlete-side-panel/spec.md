@@ -52,9 +52,14 @@ its own.
 
 ### Requirement: Chip proposes the panel without carrying data
 
-The extension SHALL show a chip on a TrainingPeaks tab while the tab shows an athlete and the
-panel is not open for it. The chip SHALL contain no PlanMyPeak data, no athlete name and no
-athlete id.
+The extension SHALL show a chip on a TrainingPeaks tab while the tab shows an athlete. The
+chip SHALL open the panel when it is closed and close it when it is open. The chip SHALL
+contain no PlanMyPeak data, no athlete name and no athlete id.
+
+#### Scenario: Chip closes an open panel
+
+- **WHEN** the coach clicks the chip while the panel is open for that tab
+- **THEN** the panel closes and the chip offers to open it again
 
 #### Scenario: Athlete view
 

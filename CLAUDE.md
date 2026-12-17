@@ -894,8 +894,16 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   test asserts it. A PlanMyPeak or TrainingPeaks page cannot resolve an
   athlete or read athlete data.
 - **No PlanMyPeak data in the TrainingPeaks page.** The chip has a fixed
-  label and carries no data, name or id; it imports nothing and sends one
-  payload-free message. Data is rendered only in the side panel page.
+  label and carries no data, name or id; it imports nothing and its two
+  messages (open, close) are payload-free. Data is rendered only in the side
+  panel page.
+- **The chip toggles the panel, and the panel closes itself.** The panel page
+  holds a port to its tab's chip while it is open
+  (`src/hooks/useAthletePanelChipLink.ts`); the chip reads "open" from that
+  port, so it works where the browser has no panel open/close events and no
+  close button. A click with the panel open asks the panel to close over the
+  port and the panel calls `window.close()`. The background is not involved
+  and keeps no per-tab state.
 - **Nothing about an athlete is persisted.** Names, PlanMyPeak ids and data
   live in the panel's in-memory QueryClient. The only storage this feature
   writes is two booleans (`athlete_panel_supported`,
@@ -992,8 +1000,7 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 
 **Known limits**: the workout dialog is recognised by TrainingPeaks' own
 markup and can stop being recognised when they change it (the panel then
-stays on the athlete view); only the `{view}/athletes/{id}` route is recognised; the chip
-hides while the panel is open only where the browser reports panel open/close;
+stays on the athlete view); only the `{view}/athletes/{id}` route is recognised;
 the keyboard command ships without a default key.
 
 ## Health Telemetry (PostHog)

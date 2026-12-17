@@ -159,26 +159,6 @@ describe('athletePanelService', () => {
       expect(sidePanel.setPanelBehavior).not.toHaveBeenCalled();
     });
 
-    it('should tell the tab when its panel opens and closes, with no data', async () => {
-      await registerAthletePanel();
-      const opened = sidePanel.onOpened?.addListener.mock
-        .calls[0][0] as (info: { tabId?: number }) => void;
-      const closed = sidePanel.onClosed?.addListener.mock
-        .calls[0][0] as (info: { tabId?: number }) => void;
-      const sendMessage = (
-        chrome.tabs as unknown as { sendMessage: ReturnType<typeof vi.fn> }
-      ).sendMessage;
-
-      opened({ tabId: 7 });
-      closed({ tabId: 7 });
-      opened({});
-
-      expect(sendMessage.mock.calls).toEqual([
-        [7, { type: 'ATHLETE_PANEL_VISIBILITY', open: true }],
-        [7, { type: 'ATHLETE_PANEL_VISIBILITY', open: false }],
-      ]);
-    });
-
     it('should register nothing and report no support without a side panel', async () => {
       delete browser.sidePanel;
 

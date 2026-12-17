@@ -1,12 +1,12 @@
 /**
- * The TrainingPeaks chip: a small button that proposes the PlanMyPeak athlete
- * side panel while the tab shows an athlete.
+ * The TrainingPeaks chip: a small button that opens and closes the PlanMyPeak
+ * athlete side panel while the tab shows an athlete.
  *
  * Rules — do not weaken these:
  *
  * - **It carries no data.** A fixed label, a dismiss control, nothing else:
  *   no PlanMyPeak data, no athlete name, no athlete id. It never asks the
- *   background for any, and the one message it sends has no payload.
+ *   background for any, and the two messages it sends have no payload.
  * - **It imports nothing**, so the build emits it directly with no module to
  *   fetch at runtime. The route test below is therefore a copy of the rule in
  *   `src/utils/trainingPeaksAthleteRoute.ts`; a test checks the two agree.
@@ -14,6 +14,10 @@
  *   app origins only and carries no second copy of that list.
  * - **It never opens the panel itself.** It reports the click; the background
  *   opens the panel for the sending tab while the gesture is still in effect.
+ * - **The panel says it is open, and closes itself.** The panel page of this
+ *   tab holds a port to the chip for as long as it is open; that port is how
+ *   the chip knows, in every browser. A click then asks the panel to close
+ *   over the same port. Only this extension's own pages are served.
  * - **It never affects the page.** One fixed-position element in a closed
  *   shadow root; every failure is swallowed.
  */
@@ -22,22 +26,47 @@
 const SUPPORTED_KEY = 'athlete_panel_supported';
 const DISMISSED_KEY = 'athlete_panel_chip_dismissed';
 const OPEN_MESSAGE = 'OPEN_ATHLETE_PANEL';
-const VISIBILITY_MESSAGE = 'ATHLETE_PANEL_VISIBILITY';
+// Mirrored in src/hooks/useAthletePanelChipLink.ts; a test checks they agree.
+const PORT_NAME = 'planmypeak-panel-chip';
+const CLOSE_MESSAGE = 'CLOSE_ATHLETE_PANEL';
 
 const HOST_ID = 'planmypeak-athlete-panel-chip';
 const LABEL = 'PlanMyPeak panel';
+const CLOSE_LABEL = 'Close PlanMyPeak panel';
 const STALE_LABEL = 'Reload this page to use the PlanMyPeak panel';
 
 /** `{view}/athletes/{digits}` with optional further segments. */
 const ATHLETE_FRAGMENT = /^[^/]+\/athletes\/(\d+)(?:\/.*)?$/;
 
+interface PanelPort {
+  name: string;
+  sender?: { id?: string; tab?: unknown };
+  postMessage: (message: unknown) => void;
+  onDisconnect: { addListener: (listener: () => void) => void };
+}
+
 const chipState = {
   supported: false,
   dismissed: false,
-  panelOpen: false,
+  stale: false,
 };
 
+/** One per open panel page of this tab. */
+const panelPorts = new Set<PanelPort>();
+
 let chipHost: HTMLElement | null = null;
+let openButton: HTMLButtonElement | null = null;
+
+function askPanelToClose(): void {
+  for (const port of [...panelPorts]) {
+    try {
+      port.postMessage({ type: CLOSE_MESSAGE });
+    } catch {
+      panelPorts.delete(port);
+    }
+  }
+  render();
+}
 
 function showsAthlete(): boolean {
   return ATHLETE_FRAGMENT.test(window.location.hash.slice(1));
@@ -76,6 +105,10 @@ function ensureHost(): HTMLElement | null {
   open.type = 'button';
   open.textContent = LABEL;
   open.addEventListener('click', () => {
+    if (panelPorts.size > 0) {
+      askPanelToClose();
+      return;
+    }
     try {
       void Promise.resolve(
         chrome.runtime.sendMessage({ type: OPEN_MESSAGE })
@@ -84,7 +117,8 @@ function ensureHost(): HTMLElement | null {
       // The extension was reloaded or updated under this page: this copy of
       // the script can no longer reach it, and only a page reload brings a
       // working one. Say so instead of doing nothing on every click.
-      open.textContent = STALE_LABEL;
+      chipState.stale = true;
+      render();
     }
   });
 
@@ -112,15 +146,12 @@ function ensureHost(): HTMLElement | null {
   // The closed root is kept here only; tests reach it through this property.
   Object.defineProperty(host, 'shadowRoot', { value: root });
   chipHost = host;
+  openButton = open;
   return host;
 }
 
 function render(): void {
-  const visible =
-    chipState.supported &&
-    !chipState.dismissed &&
-    !chipState.panelOpen &&
-    showsAthlete();
+  const visible = chipState.supported && !chipState.dismissed && showsAthlete();
 
   if (!visible && !chipHost) {
     return;
@@ -128,6 +159,13 @@ function render(): void {
   const host = ensureHost();
   if (host) {
     host.hidden = !visible;
+  }
+  if (openButton) {
+    openButton.textContent = chipState.stale
+      ? STALE_LABEL
+      : panelPorts.size > 0
+        ? CLOSE_LABEL
+        : LABEL;
   }
 }
 
@@ -149,14 +187,21 @@ function start(): void {
       render();
     });
 
-    chrome.runtime.onMessage.addListener((message: unknown) => {
-      const candidate = message as { type?: unknown; open?: unknown } | null;
-      if (candidate?.type === VISIBILITY_MESSAGE) {
-        chipState.panelOpen = candidate.open === true;
-        render();
+    chrome.runtime.onConnect?.addListener(((port: PanelPort) => {
+      if (
+        port.name !== PORT_NAME ||
+        port.sender?.id !== chrome.runtime.id ||
+        port.sender.tab !== undefined
+      ) {
+        return;
       }
-      return undefined;
-    });
+      panelPorts.add(port);
+      port.onDisconnect.addListener(() => {
+        panelPorts.delete(port);
+        render();
+      });
+      render();
+    }) as never);
 
     void Promise.resolve(
       chrome.storage.local.get([SUPPORTED_KEY, DISMISSED_KEY])

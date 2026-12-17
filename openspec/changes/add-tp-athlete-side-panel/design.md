@@ -187,8 +187,10 @@ Values are kept at full precision and rounded only in the component.
   athlete panel" only if that tab is a TrainingPeaks tab. The click handler calls
   `sidePanel.open` with the already-known tab id, with no `await` before it.
 - **Command.** A `commands` entry calls the same open function for the active tab.
-- The chip hides while the panel is open (`sidePanel.onOpened` / `onClosed` where the
-  browser has them; otherwise the chip stays, and clicking it is harmless).
+- The chip toggles the panel. The panel page holds a port to its tab's chip while it is
+  open, which is how the chip knows in every browser (some have no panel open/close
+  events and draw no close button). A click with the panel open asks the panel to close
+  over that port, and the panel closes itself; the background keeps no per-tab state.
 - Dismissal is stored as a boolean in `chrome.storage.local` and surfaced as a toggle in
   the Settings page.
 - All three entry points are hidden when `chrome.sidePanel` is undefined.

@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 
+import { useAthletePanelChipLink } from '@/hooks/useAthletePanelChipLink';
 import { ErrorBoundary } from '@/popup/components/ErrorBoundary';
 import { AthletePanel } from '@/sidepanel/AthletePanel';
 import { readPanelTabId } from '@/sidepanel/panelTabId';
@@ -9,9 +10,12 @@ interface SidePanelAppProps {
 }
 
 export function SidePanelApp({ search }: SidePanelAppProps): ReactElement {
+  const tabId = readPanelTabId(search);
+  useAthletePanelChipLink(tabId);
+
   return (
     <ErrorBoundary surface="side-panel">
-      <AthletePanel tabId={readPanelTabId(search)} />
+      <AthletePanel tabId={tabId} />
     </ErrorBoundary>
   );
 }

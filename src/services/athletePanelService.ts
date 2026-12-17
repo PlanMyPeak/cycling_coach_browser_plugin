@@ -37,17 +37,6 @@ export const ATHLETE_PANEL_COMMAND = 'open-athlete-panel';
 /** Sent by the chip; carries nothing. Handled ahead of the async router. */
 export const OPEN_ATHLETE_PANEL_MESSAGE = 'OPEN_ATHLETE_PANEL';
 
-/** Sent to a TrainingPeaks tab so its chip can hide while the panel is open. */
-export const ATHLETE_PANEL_VISIBILITY_MESSAGE = 'ATHLETE_PANEL_VISIBILITY';
-
-interface PanelLifecycleInfo {
-  tabId?: number;
-}
-
-interface PanelLifecycleEvent {
-  addListener: (listener: (info: PanelLifecycleInfo) => void) => void;
-}
-
 interface SidePanelApi {
   setOptions: (options: {
     tabId: number;
@@ -55,9 +44,6 @@ interface SidePanelApi {
     enabled: boolean;
   }) => Promise<void>;
   open: (options: { tabId: number }) => Promise<void>;
-  // Newer browsers only.
-  onOpened?: PanelLifecycleEvent;
-  onClosed?: PanelLifecycleEvent;
 }
 
 function sidePanelApi(): SidePanelApi | null {
@@ -174,25 +160,6 @@ export function handleAthletePanelCommand(
   openAthletePanelForTab(tab.id);
 }
 
-function notifyTab(info: PanelLifecycleInfo, open: boolean): void {
-  if (info.tabId === undefined) {
-    return;
-  }
-  try {
-    swallow(
-      'notify',
-      Promise.resolve(
-        chrome.tabs.sendMessage(info.tabId, {
-          type: ATHLETE_PANEL_VISIBILITY_MESSAGE,
-          open,
-        })
-      )
-    );
-  } catch (error) {
-    logger.debug('Athlete panel: notify threw', error);
-  }
-}
-
 /**
  * Register panel availability. Called once per service-worker start, which
  * also covers install, update and browser start.
@@ -222,9 +189,6 @@ export async function registerAthletePanel(): Promise<void> {
       configureAthletePanelForTab(tabId, changeInfo.url ?? tab.url);
     }
   });
-
-  api.onOpened?.addListener((info) => notifyTab(info, true));
-  api.onClosed?.addListener((info) => notifyTab(info, false));
 
   const commands = (
     chrome as {

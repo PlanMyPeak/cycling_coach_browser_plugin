@@ -10,9 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { STORAGE_KEYS } from '@/utils/constants';
 import {
-  ATHLETE_PANEL_VISIBILITY_MESSAGE,
-  OPEN_ATHLETE_PANEL_MESSAGE,
-} from '@/services/athletePanelService';
+  CLOSE_ATHLETE_PANEL_MESSAGE,
+  PANEL_CHIP_PORT_NAME,
+} from '@/hooks/useAthletePanelChipLink';
+import { OPEN_ATHLETE_PANEL_MESSAGE } from '@/services/athletePanelService';
 import { parseTrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRoute';
 
 const HOST_ID = 'planmypeak-athlete-panel-chip';
@@ -22,7 +23,6 @@ type StorageListener = (
   changes: Record<string, { newValue?: unknown }>,
   area: string
 ) => void;
-type MessageListener = (message: unknown) => void;
 
 function host(): HTMLElement | null {
   return document.getElementById(HOST_ID);
@@ -58,10 +58,7 @@ function storageListener(): StorageListener {
   return calls[calls.length - 1][0] as unknown as StorageListener;
 }
 
-function messageListener(): MessageListener {
-  const calls = vi.mocked(chrome.runtime.onMessage.addListener).mock.calls;
-  return calls[calls.length - 1][0] as unknown as MessageListener;
-}
+const EXTENSION_ID = 'chip-test-extension';
 
 const SUPPORTED = { [STORAGE_KEYS.ATHLETE_PANEL_SUPPORTED]: true };
 
@@ -72,6 +69,10 @@ describe('athlete panel chip', () => {
 
   beforeEach(() => {
     window.location.hash = '#calendar/athletes/4100001';
+    (chrome.runtime as unknown as Record<string, unknown>).id = EXTENSION_ID;
+    (chrome.runtime as unknown as Record<string, unknown>).onConnect = {
+      addListener: vi.fn(),
+    };
     const add = window.addEventListener.bind(window);
     vi.spyOn(window, 'addEventListener').mockImplementation(((
       type: string,
@@ -101,7 +102,8 @@ describe('athlete panel chip', () => {
     expect(SOURCE).toContain(`'${STORAGE_KEYS.ATHLETE_PANEL_SUPPORTED}'`);
     expect(SOURCE).toContain(`'${STORAGE_KEYS.ATHLETE_PANEL_CHIP_DISMISSED}'`);
     expect(SOURCE).toContain(`'${OPEN_ATHLETE_PANEL_MESSAGE}'`);
-    expect(SOURCE).toContain(`'${ATHLETE_PANEL_VISIBILITY_MESSAGE}'`);
+    expect(SOURCE).toContain(`'${PANEL_CHIP_PORT_NAME}'`);
+    expect(SOURCE).toContain(`'${CLOSE_ATHLETE_PANEL_MESSAGE}'`);
   });
 
   it('should show a fixed label on an athlete route', async () => {
@@ -235,22 +237,83 @@ describe('athlete panel chip', () => {
     expect(isShown()).toBe(true);
   });
 
-  it('should hide while the panel is open and return when it closes', async () => {
-    await loadChip(SUPPORTED);
+  describe('with the panel open', () => {
+    interface FakePort {
+      name: string;
+      sender: { id?: string; tab?: unknown };
+      postMessage: ReturnType<typeof vi.fn>;
+      onDisconnect: { addListener: ReturnType<typeof vi.fn> };
+    }
 
-    messageListener()({ type: 'ATHLETE_PANEL_VISIBILITY', open: true });
-    expect(isShown()).toBe(false);
+    function panelPort(overrides: Partial<FakePort> = {}): FakePort {
+      return {
+        name: 'planmypeak-panel-chip',
+        sender: { id: chrome.runtime.id },
+        postMessage: vi.fn(),
+        onDisconnect: { addListener: vi.fn() },
+        ...overrides,
+      };
+    }
 
-    messageListener()({ type: 'ATHLETE_PANEL_VISIBILITY', open: false });
-    expect(isShown()).toBe(true);
-  });
+    function connectPanel(port: FakePort): void {
+      const calls = vi.mocked(chrome.runtime.onConnect.addListener).mock.calls;
+      (calls[calls.length - 1][0] as unknown as (p: FakePort) => void)(port);
+    }
 
-  it('should ignore other messages', async () => {
-    await loadChip(SUPPORTED);
+    function button(): HTMLButtonElement {
+      const found = shadow().querySelector<HTMLButtonElement>('button');
+      if (!found) throw new Error('chip has no button');
+      return found;
+    }
 
-    messageListener()({ type: 'SOMETHING_ELSE', open: true });
-    messageListener()(undefined);
+    it('should stay on screen and offer to close the panel', async () => {
+      await loadChip(SUPPORTED);
 
-    expect(isShown()).toBe(true);
+      connectPanel(panelPort());
+
+      expect(isShown()).toBe(true);
+      expect(button().textContent).toBe('Close PlanMyPeak panel');
+    });
+
+    it('should ask the panel to close, with no payload, instead of opening it', async () => {
+      await loadChip(SUPPORTED);
+      const port = panelPort();
+      connectPanel(port);
+      vi.mocked(chrome.runtime.sendMessage).mockClear();
+
+      button().click();
+
+      expect(port.postMessage).toHaveBeenCalledWith({
+        type: 'CLOSE_ATHLETE_PANEL',
+      });
+      expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('should offer to open again once the panel is gone', async () => {
+      await loadChip(SUPPORTED);
+      const port = panelPort();
+      connectPanel(port);
+
+      (port.onDisconnect.addListener.mock.calls[0][0] as () => void)();
+      button().click();
+
+      expect(button().textContent).toBe('PlanMyPeak panel');
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'OPEN_ATHLETE_PANEL',
+      });
+    });
+
+    it.each([
+      ['another port name', { name: 'planmypeak-workout-view' }],
+      ['another extension', { sender: { id: 'someone-else' } }],
+      ['a tab', { sender: { id: EXTENSION_ID, tab: { id: 3 } } }],
+    ])('should not count a port from %s', async (_label, overrides) => {
+      await loadChip(SUPPORTED);
+      const port = panelPort(overrides as Partial<FakePort>);
+
+      connectPanel(port);
+
+      expect(button().textContent).toBe('PlanMyPeak panel');
+    });
   });
 });
