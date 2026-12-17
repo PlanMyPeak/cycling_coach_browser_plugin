@@ -60,8 +60,8 @@ page load.
 
 The extension SHALL resolve a TrainingPeaks athlete id to a PlanMyPeak athlete only by asking
 PlanMyPeak, using the stored PlanMyPeak session of the selected environment. A resolved
-athlete consists of the PlanMyPeak athlete id and a display name. The single exception is the
-developer lookup mock, which exists in local development builds only.
+athlete consists of the PlanMyPeak athlete id and a display name. No build has a stand-in for
+the lookup, and no athlete id can be typed.
 
 #### Scenario: Athlete is linked
 
@@ -72,53 +72,6 @@ developer lookup mock, which exists in local development builds only.
 
 - **WHEN** PlanMyPeak answers the lookup with "not found"
 - **THEN** the athlete is unresolved with the reason "not linked"
-
-### Requirement: Developer lookup mock exists in local development builds only
-
-A local development build MAY be given one fixed pair of a TrainingPeaks athlete id and a
-PlanMyPeak athlete id, from a file outside the repository, and SHALL then answer in place of
-the lookup on staging and local PlanMyPeak: that athlete resolves, every other is not found.
-A distribution build SHALL NOT contain the mock. No id can be typed, nothing about the pair
-is stored, and a web page cannot reach it.
-
-#### Scenario: The mocked athlete
-
-- **WHEN** a local development build on PlanMyPeak staging, given a pair for athlete
-  `4100001`, resolves athlete `4100001`
-- **THEN** the athlete is resolved to the pair's PlanMyPeak id without a lookup request, and
-  the panel shows that the mock is in use
-
-#### Scenario: Any other athlete
-
-- **WHEN** the same build resolves athlete `4100002`
-- **THEN** the athlete is not found, without a lookup request
-
-#### Scenario: Same number on the other TrainingPeaks environment
-
-- **WHEN** the same build resolves sandbox athlete `4100001` and the pair names production
-- **THEN** the athlete is not found
-
-#### Scenario: Production PlanMyPeak
-
-- **WHEN** a local development build has a pair and the selected PlanMyPeak environment is
-  production
-- **THEN** the pair is ignored and the lookup request is sent
-
-#### Scenario: No pair
-
-- **WHEN** a local development build was given no pair, or a malformed one
-- **THEN** every athlete is resolved through the lookup request
-
-#### Scenario: Distribution build
-
-- **WHEN** a build made for distribution runs
-- **THEN** every athlete is resolved through the lookup request, and its bundle contains
-  neither the mock's code nor any id of a developer's pair
-
-#### Scenario: Panel availability
-
-- **WHEN** any build runs on a tab that is not a TrainingPeaks tab
-- **THEN** the panel is not offered there and no athlete id can be typed
 
 ### Requirement: An unresolved athlete is never guessed
 

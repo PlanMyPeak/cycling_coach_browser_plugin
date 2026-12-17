@@ -202,7 +202,6 @@ describe('athlete side panel messages', () => {
           status: 'resolved',
           athleteId: ATHLETE_ID,
           displayName: 'Example Athlete',
-          source: 'lookup',
         },
       });
       expect(await handleMessage(LOAD, panelSender)).toMatchObject({
@@ -215,7 +214,7 @@ describe('athlete side panel messages', () => {
       });
       expect(await handleMessage(PROFILE, panelSender)).toEqual({
         success: true,
-        data: { displayName: 'Example Athlete', timeZone: null },
+        data: { timeZone: null },
       });
       expect(await handleMessage(WELLNESS, panelSender)).toEqual({
         success: true,
@@ -380,115 +379,6 @@ describe('athlete side panel messages', () => {
 
       expect(response).toMatchObject({ success: false });
       expect(fetchMock).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('dev-only lookup mock', () => {
-    // What a local-target build is given by its ignored pair file.
-    const PAIR = { tpAthleteId: '4100001', planMyPeakAthleteId: ATHLETE_ID };
-
-    beforeEach(async () => {
-      await useEnvironment('staging');
-    });
-
-    it('should resolve the mocked athlete without a fetch', async () => {
-      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
-
-      const response = await handleMessage(RESOLVE, panelSender);
-
-      expect(response).toEqual({
-        success: true,
-        data: {
-          status: 'resolved',
-          athleteId: ATHLETE_ID,
-          displayName: 'Athlete 4100001 (lookup mock)',
-          source: 'override',
-        },
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('should answer not found for any other athlete without a fetch', async () => {
-      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
-
-      const response = await handleMessage(
-        { ...RESOLVE, tpAthleteId: '4100002' } as RuntimeMessage,
-        panelSender
-      );
-
-      expect(response).toEqual({
-        success: true,
-        data: { status: 'not_linked' },
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('should answer not found for a sandbox athlete with the same number', async () => {
-      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
-
-      const response = await handleMessage(
-        { ...RESOLVE, tpEnvironment: 'sandbox' } as RuntimeMessage,
-        panelSender
-      );
-
-      expect(response).toEqual({
-        success: true,
-        data: { status: 'not_linked' },
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('should send the real lookup on production PlanMyPeak', async () => {
-      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
-      await useEnvironment('production');
-      fetchMock.mockResolvedValue(jsonResponse(404, {}));
-
-      const response = await handleMessage(RESOLVE, panelSender);
-
-      expect(response).toEqual({
-        success: true,
-        data: { status: 'not_linked' },
-      });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-      ['no pair', null],
-      ['a pair with a malformed id', { ...PAIR, tpAthleteId: 'abc' }],
-    ])('should send the real lookup with %s', async (_name, pair) => {
-      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', pair);
-      fetchMock.mockResolvedValue(jsonResponse(404, {}));
-
-      await handleMessage(RESOLVE, panelSender);
-
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
-
-    it('should still refuse a tab', async () => {
-      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', PAIR);
-
-      const response = await handleMessage(RESOLVE, trainingPeaksTab);
-
-      expect(response).toMatchObject({ success: false });
-      expect(JSON.stringify(response)).not.toContain(ATHLETE_ID);
-    });
-
-    it('should still refuse sandbox against production', async () => {
-      vi.stubGlobal('__ATHLETE_LOOKUP_MOCK__', {
-        ...PAIR,
-        tpEnvironment: 'sandbox',
-      });
-      await useEnvironment('production');
-
-      const response = await handleMessage(
-        { ...RESOLVE, tpEnvironment: 'sandbox' } as RuntimeMessage,
-        panelSender
-      );
-
-      expect(response).toEqual({
-        success: true,
-        data: { status: 'unsupported' },
-      });
     });
   });
 

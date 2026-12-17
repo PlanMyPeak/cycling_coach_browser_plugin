@@ -53,7 +53,7 @@ const WEEK = {
   ],
 };
 
-const PROFILE = { displayName: 'Recorded Name', timeZone: 'Australia/Sydney' };
+const PROFILE = { timeZone: 'Australia/Sydney' };
 const WELLNESS = {
   days: [{ date: '2026-12-15', restingHeartRateBpm: 46, sleepHours: 8 }],
 };
@@ -96,7 +96,7 @@ function sentTypes(): string[] {
 function resolved(athleteId: string, displayName: string): unknown {
   return {
     success: true,
-    data: { status: 'resolved', athleteId, displayName, source: 'lookup' },
+    data: { status: 'resolved', athleteId, displayName },
   };
 }
 
@@ -648,58 +648,7 @@ describe('useAthletePanel', () => {
     );
     await waitFor(() =>
       expect(result.current.state).toMatchObject({
-        athlete: { displayName: 'Athlete One', source: 'lookup' },
-      })
-    );
-  });
-
-  it('should name a mocked athlete from their own record, keeping the mock mark', async () => {
-    respondWith((message) =>
-      message.type === 'RESOLVE_PLANMYPEAK_ATHLETE'
-        ? {
-            success: true,
-            data: {
-              status: 'resolved',
-              athleteId: ID_ONE,
-              displayName: 'Athlete 4100001 (lookup mock)',
-              source: 'override',
-            },
-          }
-        : linkedAthlete(message)
-    );
-    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
-
-    await waitFor(() =>
-      expect(result.current.state).toMatchObject({
-        athlete: { displayName: 'Recorded Name', source: 'override' },
-      })
-    );
-  });
-
-  it('should keep the placeholder name and the data when the profile read fails', async () => {
-    respondWith((message) => {
-      if (message.type === 'RESOLVE_PLANMYPEAK_ATHLETE') {
-        return {
-          success: true,
-          data: {
-            status: 'resolved',
-            athleteId: ID_ONE,
-            displayName: 'Athlete 4100001 (lookup mock)',
-            source: 'override',
-          },
-        };
-      }
-      return message.type === 'GET_PLANMYPEAK_ATHLETE_PROFILE'
-        ? { success: false, error: { message: 'HTTP 500' } }
-        : linkedAthlete(message);
-    });
-    const { result } = renderHook(() => useAthletePanel(7), { wrapper });
-
-    await waitFor(() =>
-      expect(result.current.state).toMatchObject({
-        athlete: { displayName: 'Athlete 4100001 (lookup mock)' },
-        trainingLoad: { status: 'ready' },
-        week: { status: 'ready' },
+        athlete: { displayName: 'Athlete One' },
       })
     );
   });

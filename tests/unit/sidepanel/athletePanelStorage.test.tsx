@@ -1,7 +1,6 @@
 /**
  * Nothing about a resolved athlete is written to extension storage during a
- * panel session, in local or session storage, for a looked-up athlete or
- * for the one the dev-only lookup mock resolves.
+ * panel session, in local or session storage.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,30 +25,16 @@ vi.mock('@/hooks/usePlanMyPeakAccountMatch', () => ({
 
 const ATHLETE_ID = '00000000-0000-4000-8000-000000000001';
 const NAME = 'Example Athlete';
-const PROFILE_NAME = 'Recorded Name';
-let typedId: string | null = null;
 
 function respond(message: { type: string }): unknown {
   switch (message.type) {
     case 'RESOLVE_PLANMYPEAK_ATHLETE':
-      if (typedId !== null) {
-        return {
-          success: true,
-          data: {
-            status: 'resolved',
-            athleteId: typedId,
-            displayName: 'Athlete 4100001 (lookup mock)',
-            source: 'override',
-          },
-        };
-      }
       return {
         success: true,
         data: {
           status: 'resolved',
           athleteId: ATHLETE_ID,
           displayName: NAME,
-          source: 'lookup',
         },
       };
     case 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD':
@@ -90,7 +75,7 @@ function respond(message: { type: string }): unknown {
     case 'GET_PLANMYPEAK_ATHLETE_PROFILE':
       return {
         success: true,
-        data: { displayName: PROFILE_NAME, timeZone: 'Australia/Sydney' },
+        data: { timeZone: 'Australia/Sydney' },
       };
     case 'GET_PLANMYPEAK_ATHLETE_LOAD_CHECK':
       return {
@@ -173,7 +158,6 @@ function writes(area: 'local' | 'session'): string {
 
 describe('athlete panel storage', () => {
   beforeEach(async () => {
-    typedId = null;
     await chrome.storage.local.set({
       [STORAGE_KEYS.PLANMYPEAK_ENVIRONMENT]: 'staging',
     });
@@ -203,7 +187,6 @@ describe('athlete panel storage', () => {
     for (const fragment of [
       ATHLETE_ID,
       NAME,
-      PROFILE_NAME,
       'Sydney',
       '4100001',
       '61.25',
@@ -219,20 +202,6 @@ describe('athlete panel storage', () => {
       '311.11',
       '0.0999',
     ]) {
-      expect(writes('local')).not.toContain(fragment);
-    }
-  });
-
-  it('should write nothing for the athlete the dev-only mock resolves', async () => {
-    typedId = '00000000-0000-4000-8000-000000000009';
-    renderPanel();
-
-    // A mocked athlete is named from their own PlanMyPeak record.
-    await screen.findByRole('heading', { name: PROFILE_NAME });
-    await screen.findByText('61');
-
-    expect(chrome.storage.session.set).not.toHaveBeenCalled();
-    for (const fragment of [typedId, 'lookup mock', PROFILE_NAME, '61.25']) {
       expect(writes('local')).not.toContain(fragment);
     }
   });

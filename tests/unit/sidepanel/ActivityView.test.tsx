@@ -115,7 +115,6 @@ function activity(
 ): ActivityPanelState {
   return {
     kind: 'activity',
-    source: 'override',
     review: REVIEW,
     efforts: { status: 'ready', data: { efforts: [] } },
     comparison: { status: 'ready', data: COMPARISON },

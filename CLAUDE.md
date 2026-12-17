@@ -873,8 +873,6 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - `src/hooks/useTabAthlete.ts`, `src/hooks/useAthletePanel.ts` — the panel's
   tab tracking and state machine
 - `src/sidepanel/` — the page (`SidePanelApp`, `AthletePanel`, own QueryClient)
-- `src/services/athleteLookupMock.ts` — the dev-only stand-in for the lookup
-  (its athlete pair is injected by `vite.config.ts` from an ignored file)
 - `src/utils/athletePanelSections.ts`, `src/hooks/useAthletePanelSections.ts`,
   `src/popup/components/AthletePanelSectionsCard.tsx` — the coach's choice of
   what the panel shows
@@ -943,23 +941,10 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - **Each lookup path lives in one constant**
   (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`). Do
   not spell them anywhere else.
-- **The lookup mock is dev-only, and its ids are not in this repository.** It
-  exists while the lookup endpoint does not: one fixed pair of a TrainingPeaks
-  athlete id and the PlanMyPeak athlete id it stands for. That athlete
-  resolves; every other athlete is "not found", with no lookup request. The
-  pair names a real athlete, so it lives in the ignored
-  `.tmp/athlete-lookup-mock.json` and `vite.config.ts` injects it into
-  local-target builds only; never write it into source, tests, docs or a
-  commit message (tests use invented ids). The mock answers only on the
-  staging and local environments (`ATHLETE_LOOKUP_OVERRIDE_AVAILABLE`), stores
-  nothing, and has no field, message or site-control request. A distribution
-  build does not contain it: `ATHLETE_LOOKUP_OVERRIDE_AVAILABLE` folds to
-  `false` at build time and
-  `tests/unit/build/athleteLookupOverrideBundle.test.ts` asserts the
-  production bundle carries none of its code, strings or ids. Test that
-  constant directly at each use site; a wrapper function defeats the folding.
-  Do not widen it to production PlanMyPeak, do not give it a runtime message,
-  and do not bring back a field to type an id in.
+- **No stand-in for the lookups, and no field to type an id in.** An athlete
+  or activity is resolved by PlanMyPeak's answer only, in every build.
+  Testing uses invented ids; a real athlete's ids never go into source,
+  tests, docs or a commit message.
 
 - **Same numbers as the PlanMyPeak athlete dashboard.** Which day is today
   (the athlete's time zone), the change over 7 days, the form zones, the
@@ -1001,8 +986,6 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   is this athlete's.** `RESOLVE_PLANMYPEAK_ACTIVITY` asks PlanMyPeak's
   lookup by TrainingPeaks workout id, scoped in its path to the resolved
   athlete; a 404 is "not available", any other failure is "unavailable".
-  In local-target builds the dev mock answers first, whose ignored file may
-  name one activity (and optionally the one workout that stands for it).
   A sandbox workout is never looked up against production. The review read
   (`GET /api/backend/activities/{id}/review`) is refused in the background
   unless its `activity.athleteId` equals the resolved athlete, and the efforts

@@ -84,7 +84,6 @@ export type AthletePanelSection<T> =
 export interface ResolvedPanelAthlete {
   athleteId: string;
   displayName: string;
-  source: 'lookup' | 'override';
 }
 
 export type AthletePanelState =
@@ -431,13 +430,7 @@ export function useAthletePanel(
       kind: 'athlete',
       athlete: {
         athleteId: lookup.data.athleteId,
-        // The lookup's name is the answer for a linked athlete. The dev mock
-        // has only a placeholder, so the athlete's own record names them.
-        displayName:
-          lookup.data.source === 'override'
-            ? (profile.data?.displayName ?? lookup.data.displayName)
-            : lookup.data.displayName,
-        source: lookup.data.source,
+        displayName: lookup.data.displayName,
       },
       ...sections,
     };

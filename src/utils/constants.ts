@@ -633,23 +633,3 @@ export const PLANMYPEAK_ACTIVITY_LOOKUP_PATH = (
   tpWorkoutId: string
 ): string =>
   `/backend/athletes/${athleteId}/activities/lookup/training-peaks/${tpWorkoutId}`;
-
-/**
- * Whether this build has the dev-only athlete lookup mock at all (see
- * `src/services/athleteLookupMock.ts`).
- *
- * True in local-target builds only, like the `local` PlanMyPeak environment.
- * With it false the mock answers for no athlete, whatever it is handed.
- *
- * Written as a bare comparison of build-time values, not derived from
- * `IS_LOCAL_PLANMYPEAK_TARGET`, on purpose: the bundler can fold this to
- * `false` in a distribution build and drop the mock's code and strings
- * from the output (it cannot see through `resolvePlanMyPeakTarget`).
- * `tests/unit/build/athleteLookupOverrideBundle.test.ts` builds the
- * production bundle and asserts they are gone. Use this constant directly in
- * an `if` or `&&` at each use site; a wrapper function defeats the folding.
- */
-export const ATHLETE_LOOKUP_OVERRIDE_AVAILABLE =
-  import.meta.env.VITE_PLANMYPEAK_TARGET === 'local' ||
-  (import.meta.env.DEV === true &&
-    import.meta.env.VITE_PLANMYPEAK_TARGET !== 'production');

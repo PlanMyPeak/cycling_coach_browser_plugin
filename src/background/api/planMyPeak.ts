@@ -1218,7 +1218,6 @@ export async function lookupPlanMyPeakAthlete(
         status: 'resolved',
         athleteId: result.data.athleteId,
         displayName: result.data.displayName,
-        source: 'lookup',
       },
     };
   }
@@ -1259,7 +1258,6 @@ export async function lookupPlanMyPeakActivity(
       data: {
         status: 'resolved',
         activityId: result.data.activityId,
-        source: 'lookup',
       },
     };
   }
@@ -1374,7 +1372,7 @@ export async function fetchPlanMyPeakAthleteWeek(
   return { success: true, data: { weeks } };
 }
 
-/** The athlete's name and time zone, from their own PlanMyPeak record. */
+/** The athlete's time zone, from their own PlanMyPeak record. */
 export async function fetchPlanMyPeakAthleteProfile(
   athleteId: string
 ): Promise<ApiResponse<PlanMyPeakAthleteProfile>> {
@@ -1392,19 +1390,8 @@ export async function fetchPlanMyPeakAthleteProfile(
     return result;
   }
 
-  const { firstName, lastName, timeZone } = result.data.athlete;
-  const displayName = [firstName, lastName ?? '']
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .join(' ');
-  if (displayName === '') {
-    return invalidRequest(`${VALIDATION_FAILURE_PREFIX} (athlete: no name)`);
-  }
-
-  return {
-    success: true,
-    data: { displayName, timeZone: timeZone?.trim() || null },
-  };
+  const { timeZone } = result.data.athlete;
+  return { success: true, data: { timeZone: timeZone?.trim() || null } };
 }
 
 /**

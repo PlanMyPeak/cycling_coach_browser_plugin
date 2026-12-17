@@ -77,8 +77,6 @@ export type ActivityPanelState =
   | { kind: 'unavailable'; retry: () => void }
   | {
       kind: 'activity';
-      /** `lookup` when PlanMyPeak named the activity; `override` in development. */
-      source: 'lookup' | 'override';
       review: PlanMyPeakActivityReview;
       efforts: AthletePanelSection<PlanMyPeakActivityEfforts>;
       /** Null when PlanMyPeak has no earlier ride to compare this one with. */
@@ -200,7 +198,6 @@ export function useActivityPanel(
 
   return {
     kind: 'activity',
-    source: resolved.source,
     review: reviewed,
     efforts: section(efforts),
     comparison: comparable ? section(comparison) : null,

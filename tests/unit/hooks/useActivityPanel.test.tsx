@@ -54,7 +54,6 @@ describe('useActivityPanel', () => {
         data: {
           status: 'resolved',
           activityId: ACTIVITY_ID,
-          source: 'override',
         },
       },
       GET_PLANMYPEAK_ACTIVITY_REVIEW: { success: true, data: REVIEW },
@@ -98,7 +97,7 @@ describe('useActivityPanel', () => {
   it('should carry the lookup as the source of an activity PlanMyPeak named', async () => {
     answers.RESOLVE_PLANMYPEAK_ACTIVITY = {
       success: true,
-      data: { status: 'resolved', activityId: ACTIVITY_ID, source: 'lookup' },
+      data: { status: 'resolved', activityId: ACTIVITY_ID },
     };
 
     const { result } = renderHook(() => useActivityPanel(TARGET, ALL), {
@@ -108,7 +107,6 @@ describe('useActivityPanel', () => {
     await waitFor(() =>
       expect(result.current).toMatchObject({
         kind: 'activity',
-        source: 'lookup',
       })
     );
   });
@@ -121,7 +119,6 @@ describe('useActivityPanel', () => {
     await waitFor(() =>
       expect(result.current).toMatchObject({
         kind: 'activity',
-        source: 'override',
         review: REVIEW,
         efforts: { status: 'ready', data: EFFORTS },
         comparison: { status: 'ready', data: COMPARISON },

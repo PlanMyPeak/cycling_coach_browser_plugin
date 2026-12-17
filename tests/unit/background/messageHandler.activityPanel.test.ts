@@ -274,7 +274,7 @@ describe('activity view messages', () => {
 
       expect(await handleMessage(RESOLVE, panelSender)).toEqual({
         success: true,
-        data: { status: 'resolved', activityId: ACTIVITY_ID, source: 'lookup' },
+        data: { status: 'resolved', activityId: ACTIVITY_ID },
       });
       expect(requestedPaths()).toEqual([LOOKUP_PATH]);
       expect(fetchMock.mock.calls[0][1]?.method ?? 'GET').toBe('GET');

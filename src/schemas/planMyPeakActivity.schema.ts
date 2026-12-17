@@ -58,17 +58,12 @@ export const PlanMyPeakActivityLookupResponseSchema = z.object({
 });
 
 /**
- * Which PlanMyPeak activity a TrainingPeaks workout is: `lookup` when
- * PlanMyPeak named it, `override` for the development mock or typed id, and
- * `not_available` when PlanMyPeak has no activity for the workout.
+ * Which PlanMyPeak activity a TrainingPeaks workout is, as PlanMyPeak's
+ * lookup named it; `not_available` when it has no activity for the workout.
  */
 export type PlanMyPeakActivityResolution =
   | { status: 'not_available' }
-  | {
-      status: 'resolved';
-      activityId: string;
-      source: 'lookup' | 'override';
-    };
+  | { status: 'resolved'; activityId: string };
 
 // ── Review: the activity, the coach feedback and aerobic decoupling ─────────
 

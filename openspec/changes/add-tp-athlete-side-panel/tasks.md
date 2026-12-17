@@ -28,7 +28,7 @@
 - [x] 3.12 Implement `src/services/athleteLookupOverride.ts` and the availability constant in `src/utils/constants.ts`; verify the 3.11 tests pass
 - [x] 3.13 Write failing handler tests: with a typed id `RESOLVE_PLANMYPEAK_ATHLETE` resolves without a fetch, with the placeholder display name and `source: 'override'`; an athlete without one reaches the real lookup; the sender gate and the sandbox × production refusal still win over a typed id; a production build with a stale mapping still calls the real lookup
 - [x] 3.14 Apply the override in the `RESOLVE_PLANMYPEAK_ATHLETE` handler immediately before the lookup call; verify the 3.13 tests pass
-- [ ] 3.15 Document the lookup mock for developers in `PLANMYPEAK_INTEGRATION.md` using an invented id; verify the steps against a local-target build
+- [x] 3.15 ~~Document the lookup mock for developers~~ Superseded by 5b.19d: the mock was removed
 
 ## 4. Side panel page
 
@@ -72,7 +72,7 @@
 - [x] 5b.9 Add the "Athlete panel contents" Settings card: a UI-free section model, the stored list of hidden sections, the panel hiding and not requesting hidden sections, with tests for the model, the card, the panel and the skipped reads; update `README.md`, both privacy documents and `CLAUDE.md`
 - [x] 5b.10 Make the panel layout follow its width (container queries on the cards); verify by rendering the built panel at 320, 420, 620 and 1000px with no horizontal overflow
 - [x] 5b.11 Add five power sections from PlanMyPeak's power analysis (peaks, daily peaks, power levels, power-duration curve, fatigue resistance): three reads with schema, API, handler, site-control and storage tests, a UI-free power model, formatters, cards and charts with tests, each section in the Settings card; update `README.md`, both privacy documents, `CLAUDE.md` and `PLANMYPEAK_INTEGRATION.md`
-- [ ] 5b.12 On staging, with the mocked athlete: confirm the power routes accept the PlanMyPeak athlete id and the five sections match the power analysis page for the same athlete and the last 90 days
+- [ ] 5b.12 On staging, with a linked athlete: confirm the power routes accept the PlanMyPeak athlete id and the five sections match the power analysis page for the same athlete and the last 90 days
 - [x] 5b.13 Show the TrainingPeaks athlete id from the tab URL at the top of the panel in every state, marking the sandbox environment; component tests
 - [x] 5b.14 Replace the typed lookup override with a fixed dev-only lookup mock: one TrainingPeaks/PlanMyPeak athlete pair read from an ignored file at build time, every other athlete "not found"; remove the text field, its session storage and the panel on non-TrainingPeaks tabs; retitle the state "Athlete not found in PlanMyPeak"; service, handler, panel, storage and production-bundle tests; update `README.md`, `CLAUDE.md`, the privacy document, `PLANMYPEAK_INTEGRATION.md`, the design and both specs. Supersedes 3.11 to 3.14, 4.12 to 4.14
 - [x] 5b.15 Follow the workout open on the TrainingPeaks calendar: a workout-view matcher and main-world post (ids only), the `workoutViewWatcher` content script pairing that request with the dialog, a port-based `useTabWorkoutView` hook, and a placeholder activity view with "Back to athlete"; matcher, interceptor, watcher, hook, panel and registration tests; update `README.md`, both privacy documents, `CLAUDE.md`, the design and the spec
@@ -84,22 +84,23 @@
 - [x] 5b.17e Activity profile chart under the coach feedback, as PlanMyPeak draws it: samples bucketed in the background, power, heart rate, cadence and elevation toggles, FTP line, hover read-out, smoothing; its section; model, handler and view tests; docs, privacy documents, design and spec
 - [x] 5b.17f Activity profile: planned zone bars with the zone legend and cadence bands, temperature, the streams cropped to where power was produced, and detected segments where PlanMyPeak offers them (plot boundaries and table); model, handler and view tests; docs, privacy documents, design and spec
 - [x] 5b.17g Detected-segment PLAN and RIDE lanes above the activity profile with the On plan time / Matched to ride switch, from the planned workout's structure (also the bars of a ride not yet analysed); model, lane model, handler and view tests; docs, design and spec
-- [ ] 5b.18 On staging with the mocked activity: each of the five cards matches the same activity's page in PlanMyPeak; note any block that comes back empty because the answer has a different shape than expected
+- [ ] 5b.18 On staging with a linked activity: each of the five cards matches the same activity's page in PlanMyPeak; note any block that comes back empty because the answer has a different shape than expected
 - [x] 5b.19 Agree with PlanMyPeak a read that names the activity for a TrainingPeaks workout id, and replace the "not available" answer with it: `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`, the resolve message carries the resolved athlete, 200 names the activity, 404 is "not available", other failures are "unavailable" and reported as `activity_lookup`, sandbox × production is not looked up, the dev mock answers first in local-target builds; handler, distribution, hook and view tests; docs, privacy documents, design and spec
 - [x] 5b.19a Remove the dev-only activity id field now that the activity lookup exists: field, hook argument, panel state, tests, bundle markers, docs, design and spec. Supersedes 5b.17b
 - [x] 5b.19b Remove the TrainingPeaks athlete and workout ids from the panel; athlete header with a sandbox mark; activity header as PlanMyPeak's activity review opens (title, sport and ride kind pills, date, FTP, duration); model, handler, view and panel tests; spec
 - [x] 5b.19c TSS in the activity header, chosen as PlanMyPeak does (resolved load, provider, completed load, planned target), and the date, FTP, duration and TSS on one line that wraps when narrow; model, handler and view tests; docs and spec
+- [x] 5b.19d Remove the dev-only lookup mock now that both lookups exist: the mock service, its build constant and build-time injection, the `source` of a resolution, the mock marks, the athlete name read from the athlete's record, the distribution and bundle tests; docs, design, proposal and specs. Supersedes 3.15 and 5b.14
 - [ ] 5b.7 Compare the panel with the PlanMyPeak athlete dashboard for the same athlete on staging: every number and caption matches
 
 ## 6. Integration checks
 
 - [x] 6.1 Run `make check` and `make test-unit`; verify both pass
-- [ ] 6.2 Run `make build-local`, select PlanMyPeak staging, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, with the ignored pair file in place the mocked athlete shows data that matches the athlete's PlanMyPeak page and any other athlete shows "Athlete not found in PlanMyPeak" with no field, switching athletes updates the panel, the toolbar icon still opens the popup
+- [ ] 6.2 Run `make build-local`, select PlanMyPeak staging, load the extension, and verify manually on TrainingPeaks: chip appears on an athlete calendar, panel opens, a linked athlete shows data that matches the athlete's PlanMyPeak page and any other athlete shows "Athlete not found in PlanMyPeak" with no field, a synced workout opens its activity, switching athletes updates the panel, the toolbar icon still opens the popup
 - [ ] 6.3 Verify on a PlanMyPeak page that the import overlay and site-control `PING` behave as before
 - [x] 6.4 Run `openspec validate add-tp-athlete-side-panel --strict`; verify it passes
-- [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "Athlete not found in PlanMyPeak", no mock mark), and remove the "provisional" note from `PLANMYPEAK_INTEGRATION.md`
+- [ ] 6.5 Release gate, once the real lookup endpoint exists: update the path constant and the lookup schema if the final contract differs, complete task 1.1 if it is still open, repeat 6.2 with a production build against the real endpoint (linked athlete resolves with its real name, unlinked athlete shows "Athlete not found in PlanMyPeak", a synced workout opens its activity)
 
 ## Workflow follow-up
 
-- The extension is built and verified against the dev-only lookup mock. Release it only once the real PlanMyPeak lookup endpoint is in production and task 6.5 has passed.
+- Release only once both PlanMyPeak lookup endpoints are in production and task 6.5 has passed.
 - Archive the change once released.

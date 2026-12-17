@@ -213,22 +213,6 @@ exists. It SHALL be requested for the week PlanMyPeak reports as current.
 - **WHEN** the check cannot be read
 - **THEN** the rest of the This week card stays and a retry is offered
 
-### Requirement: A mocked athlete is named from their own record
-
-The panel SHALL show the name the lookup returns for a linked athlete. For an athlete
-resolved by the developer lookup mock, which has no name, the panel SHALL show the name from
-the athlete's own PlanMyPeak record and SHALL keep marking the mock as in use.
-
-#### Scenario: Mock with a readable record
-
-- **WHEN** the developer lookup mock resolves the athlete and the athlete's record is read
-- **THEN** the panel shows the athlete's name and still shows that the mock is in use
-
-#### Scenario: Record cannot be read
-
-- **WHEN** the athlete's record cannot be read
-- **THEN** the placeholder name stays and the rest of the panel is unaffected
-
 ### Requirement: Sections fail independently
 
 A failure to load one section SHALL NOT hide the athlete's name or the other section.

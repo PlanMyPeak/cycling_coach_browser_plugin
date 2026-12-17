@@ -645,10 +645,8 @@ GET /api/backend/athletes/{athleteId}/weeks/{isoWeek}/absorption
   `plannedTss` and `plannedTotals.{tss,durationSeconds,activityCount}`.
   Planned TSS is `plannedTotals.tss` when present, else `plannedTss`. Missing
   optional figures are shown as a dash.
-- **Athlete record**: only `athlete.firstName`, `athlete.lastName` and
-  `athlete.timeZone` are parsed. The time zone decides which day is "today";
-  the name is used only for an athlete resolved by the development lookup
-  mock below (a linked athlete keeps the lookup's `displayName`).
+- **Athlete record**: only `athlete.timeZone` is parsed. It decides which
+  day is "today"; the name shown is the lookup's `displayName`.
 - **Daily wellness** is requested for the last 30 days through tomorrow
   (UTC). Per entry of `days` the panel reads `date`, `restingHeartRateBpm`
   and `sleepHours` (each number or `null`). The resting heart rate card
@@ -729,8 +727,7 @@ in one constant, `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`.
   PlanMyPeak.
 - The extension never matches an activity by day, title or duration.
 
-The three reads below are used once an activity is named, by this lookup or
-(local-target builds only) by the development mock.
+The three reads below are used once the lookup has named an activity.
 
 ```
 GET {app}/api/backend/activities/{activityId}/review
@@ -800,54 +797,6 @@ GET {app}/api/backend/activities/{activityId}/comparison
 Only identity is validated strictly. Every other block is read on its own, so
 a block in an unexpected shape leaves its card empty and the rest intact. The
 view never writes: no regenerate, no choice between feedback versions.
-
-**Needed from PlanMyPeak to turn this on for real**: a read that answers,
-for the signed-in coach, which activity a TrainingPeaks workout id is (or
-"none"). Matching by day, title or duration is not done in its place.
-
-### Developing before the lookup exists (local-target builds only)
-
-Until the lookup endpoint is available, a **local-target build**
-(`make dev` or `make build-local`) can stand in for it with one fixed athlete:
-
-1. Create `.tmp/athlete-lookup-mock.json` in your checkout. The `.tmp/`
-   directory is ignored by git, and the file must stay out of the repository
-   because it names a real athlete:
-
-   ```json
-   {
-     "tpAthleteId": "4100001",
-     "planMyPeakAthleteId": "00000000-0000-4000-8000-000000000001"
-   }
-   ```
-
-   `tpAthleteId` is the number in the athlete's TrainingPeaks calendar address;
-   `planMyPeakAthleteId` is the id of the same athlete of the signed-in coach
-   on the PlanMyPeak environment you test against. Add
-   `"tpEnvironment": "sandbox"` when the athlete is on the TrainingPeaks
-   sandbox.
-
-   For the activity view, add `"planMyPeakActivityId"` with the id of one
-   activity of that athlete. Every workout you open for the athlete then
-   stands for that activity; add `"tpWorkoutId"` to limit it to one workout.
-   The view is marked "Development activity mock", and shows the activity
-   only if PlanMyPeak says it belongs to the mocked athlete.
-
-2. Build. The pair is read when the bundle is built, so rebuild after
-   changing the file.
-3. In Settings, select the PlanMyPeak **Staging** or **Local** environment and
-   sign in to it. The mock never answers against production.
-4. Open that athlete's calendar on TrainingPeaks and open the side panel. It
-   shows the athlete's name from their PlanMyPeak record (or
-   `Athlete {id} (lookup mock)` if it cannot be read), marked "Development
-   lookup mock", with their real data.
-5. Open any other athlete: the panel says "Athlete not found in PlanMyPeak",
-   without sending a lookup request.
-
-Without the file, the real lookups are called. The panel has no field to type
-an id in, the pair is not written to extension storage, and a web page cannot
-set it. Distribution builds are compiled without the mock and never read the
-file.
 
 ## Real API Integration (Future)
 

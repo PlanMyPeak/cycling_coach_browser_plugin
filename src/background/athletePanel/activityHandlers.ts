@@ -6,9 +6,8 @@
  * with no athlete or activity information. Two more belong to activities:
  *
  * - **An activity is resolved only by an answer that names it**: PlanMyPeak's
- *   lookup by TrainingPeaks workout id, scoped to the resolved athlete, or
- *   the fixed development mock. A 404 is "not available". Nothing is matched
- *   by day, title or duration.
+ *   lookup by TrainingPeaks workout id, scoped to the resolved athlete. A 404
+ *   is "not available". Nothing is matched by day, title or duration.
  * - **The activity must belong to the resolved athlete.** The review and the
  *   efforts are refused when PlanMyPeak says they are someone else's.
  */
@@ -32,13 +31,9 @@ import {
   type PlanMyPeakActivityReview,
 } from '@/schemas/planMyPeakActivity.schema';
 import { isPlanMyPeakAthleteId } from '@/schemas/planMyPeakAthlete.schema';
-import { mockActivityLookup } from '@/services/athleteLookupMock';
 import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
 import type { ApiResponse } from '@/types/api.types';
-import {
-  ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
-  isTrainingPeaksEnvironment,
-} from '@/utils/constants';
+import { isTrainingPeaksEnvironment } from '@/utils/constants';
 
 const EXTENSION_ONLY = 'Activity data can only be read from the extension';
 
@@ -68,25 +63,6 @@ export async function handleResolvePlanMyPeakActivity(
     !isTrainingPeaksEnvironment(tpEnvironment)
   ) {
     return refused('Invalid workout');
-  }
-
-  // Dev only: folded away in every distribution build.
-  if (ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
-    const mocked = await mockActivityLookup({
-      tpAthleteId,
-      tpEnvironment,
-      tpWorkoutId,
-    });
-    if (mocked.status === 'resolved') {
-      return {
-        success: true,
-        data: {
-          status: 'resolved',
-          activityId: mocked.activityId,
-          source: 'override',
-        },
-      };
-    }
   }
 
   // Workout ids of the two TrainingPeaks deployments are unrelated: a sandbox

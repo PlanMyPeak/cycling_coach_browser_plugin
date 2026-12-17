@@ -194,7 +194,6 @@ function athleteState(
     athlete: {
       athleteId: ATHLETE_ID,
       displayName: 'Example Athlete',
-      source: 'lookup',
     },
     today: TODAY,
     trainingLoad: {
@@ -899,33 +898,7 @@ describe('AthletePanel', () => {
     );
   });
 
-  describe('dev-only lookup mock', () => {
-    it('should mark the athlete the mock resolved', () => {
-      show(
-        athleteState({
-          athlete: {
-            athleteId: ATHLETE_ID,
-            displayName: 'Recorded Name',
-            source: 'override',
-          },
-        })
-      );
-
-      render(<AthletePanel tabId={7} />);
-
-      expect(screen.getByText('Development lookup mock')).toBeInTheDocument();
-    });
-
-    it('should not mark an athlete resolved by the lookup', () => {
-      show(athleteState());
-
-      render(<AthletePanel tabId={7} />);
-
-      expect(
-        screen.queryByText('Development lookup mock')
-      ).not.toBeInTheDocument();
-    });
-
+  describe('no typed athlete id', () => {
     it.each([
       { kind: 'not_linked' } as AthletePanelState,
       { kind: 'no_athlete' } as AthletePanelState,

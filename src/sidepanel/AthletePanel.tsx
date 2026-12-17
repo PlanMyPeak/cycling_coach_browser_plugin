@@ -14,7 +14,6 @@ import {
   isActivityViewSection,
   type AthletePanelSectionKey,
 } from '@/utils/athletePanelSections';
-import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
 import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 import { ActivityView } from '@/sidepanel/ActivityView';
 import { MetricCards } from '@/sidepanel/MetricCards';
@@ -244,13 +243,6 @@ export function AthletePanel({ tabId }: AthletePanelProps): ReactElement {
               Refresh
             </button>
           </header>
-
-          {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
-            state.athlete.source === 'override' && (
-              <p className="mt-1 text-xs font-medium text-amber-700">
-                Development lookup mock
-              </p>
-            )}
 
           {openWorkoutId !== null && (
             <ActivityView

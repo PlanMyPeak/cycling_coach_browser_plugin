@@ -7,9 +7,9 @@
  *   anything else, so no content script (on TrainingPeaks, on an allowlisted
  *   PlanMyPeak page, anywhere) can resolve an athlete or read athlete data.
  *   None of these messages is a site-control request type.
- * - **Fail closed on resolution.** Only a successful lookup (or, in a
- *   local-target build, the fixed dev mock) resolves an athlete. A failure
- *   is returned as a failure; nothing is inferred from one.
+ * - **Fail closed on resolution.** Only a successful lookup resolves an
+ *   athlete. A failure is returned as a failure; nothing is inferred from
+ *   one.
  * - **Passive credential.** No auth run is passed, so a missing or rejected
  *   session never opens a sign-in tab from the panel.
  * - **Nothing is stored.** Results go back to the panel and are kept nowhere.
@@ -44,15 +44,11 @@ import {
   isDateKey,
   isPlanMyPeakAthleteId,
 } from '@/schemas/planMyPeakAthlete.schema';
-import { mockAthleteLookup } from '@/services/athleteLookupMock';
 import { getPlanMyPeakEnvironment } from '@/services/planMyPeakConfigService';
 import { captureTelemetry } from '@/services/telemetryService';
 import type { ApiResponse } from '@/types/api.types';
 import type { AthletePanelReadOperation } from '@/types/telemetry.types';
-import {
-  ATHLETE_LOOKUP_OVERRIDE_AVAILABLE,
-  isTrainingPeaksEnvironment,
-} from '@/utils/constants';
+import { isTrainingPeaksEnvironment } from '@/utils/constants';
 import { classifyErrorMessage } from '@/utils/errorReport';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { logger } from '@/utils/logger';
@@ -128,27 +124,6 @@ export async function handleResolvePlanMyPeakAthlete(
     (await getPlanMyPeakEnvironment()) === 'production'
   ) {
     return { success: true, data: { status: 'unsupported' } };
-  }
-
-  // Dev only: off in every distribution build, on production PlanMyPeak and
-  // in a build that was given no pair. While it is on it answers for every
-  // athlete, so the one mocked athlete resolves and all others are not found.
-  if (ATHLETE_LOOKUP_OVERRIDE_AVAILABLE) {
-    const mocked = await mockAthleteLookup({ tpAthleteId, tpEnvironment });
-    if (mocked.status === 'resolved') {
-      return {
-        success: true,
-        data: {
-          status: 'resolved',
-          athleteId: mocked.athleteId,
-          displayName: `Athlete ${tpAthleteId} (lookup mock)`,
-          source: 'override',
-        },
-      };
-    }
-    if (mocked.status === 'not_found') {
-      return { success: true, data: { status: 'not_linked' } };
-    }
   }
 
   const result = await lookupPlanMyPeakAthlete(tpAthleteId);

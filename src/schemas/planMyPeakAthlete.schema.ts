@@ -92,11 +92,9 @@ export type PlanMyPeakWeeklySummaryResponse = z.infer<
   typeof PlanMyPeakWeeklySummaryResponseSchema
 >;
 
-/** The athlete's own record: only the name and time zone are read. */
+/** The athlete's own record: only the time zone is read. */
 export const PlanMyPeakAthleteDetailResponseSchema = z.object({
   athlete: z.object({
-    firstName: z.string(),
-    lastName: z.string().nullish(),
     timeZone: z.string().nullish(),
   }),
 });
@@ -147,8 +145,6 @@ export type PlanMyPeakAthleteResolution =
       status: 'resolved';
       athleteId: string;
       displayName: string;
-      /** `override` only in local-target builds; see athleteLookupMock. */
-      source: 'lookup' | 'override';
     }
   | { status: 'not_linked' }
   | { status: 'unsupported' };
@@ -188,9 +184,8 @@ export interface PlanMyPeakAthleteWeeks {
   weeks: PlanMyPeakAthleteWeek[];
 }
 
-/** The athlete's name and time zone, from their PlanMyPeak record. */
+/** The athlete's time zone, from their PlanMyPeak record. */
 export interface PlanMyPeakAthleteProfile {
-  displayName: string;
   timeZone: string | null;
 }
 

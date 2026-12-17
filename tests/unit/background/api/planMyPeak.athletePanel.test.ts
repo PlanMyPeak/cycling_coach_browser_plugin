@@ -107,7 +107,6 @@ describe('PlanMyPeak athlete panel reads', () => {
           status: 'resolved',
           athleteId: ATHLETE_ID,
           displayName: 'Example Athlete',
-          source: 'lookup',
         },
       });
       expect(fetchMock.mock.calls[0][0]).toBe(
@@ -363,36 +362,33 @@ describe('PlanMyPeak athlete panel reads', () => {
       );
       expect(result).toEqual({
         success: true,
-        data: { displayName: 'Example Athlete', timeZone: 'Australia/Sydney' },
+        data: { timeZone: 'Australia/Sydney' },
       });
     });
 
-    it('should accept an athlete with no last name or time zone', async () => {
+    it('should accept an athlete with no time zone', async () => {
       fetchMock.mockResolvedValue(
         jsonResponse(200, { athlete: { firstName: 'Example' } })
       );
 
       const result = await fetchPlanMyPeakAthleteProfile(ATHLETE_ID);
 
-      expect(result).toEqual({
-        success: true,
-        data: { displayName: 'Example', timeZone: null },
-      });
+      expect(result).toEqual({ success: true, data: { timeZone: null } });
     });
 
-    it.each([
-      ['no athlete', {}],
-      ['a blank name', { athlete: { firstName: '  ' } }],
-    ])('should fail as a validation error for %s', async (_name, body) => {
-      fetchMock.mockResolvedValue(jsonResponse(200, body));
+    it.each([['no athlete', {}]])(
+      'should fail as a validation error for %s',
+      async (_name, body) => {
+        fetchMock.mockResolvedValue(jsonResponse(200, body));
 
-      const result = await fetchPlanMyPeakAthleteProfile(ATHLETE_ID);
+        const result = await fetchPlanMyPeakAthleteProfile(ATHLETE_ID);
 
-      expect(result).toMatchObject({
-        success: false,
-        error: { code: 'VALIDATION_ERROR' },
-      });
-    });
+        expect(result).toMatchObject({
+          success: false,
+          error: { code: 'VALIDATION_ERROR' },
+        });
+      }
+    );
 
     it('should refuse a malformed athlete id without sending anything', async () => {
       const result = await fetchPlanMyPeakAthleteProfile('../me');

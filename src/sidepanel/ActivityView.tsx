@@ -21,7 +21,6 @@ import {
   formatDuration,
 } from '@/sidepanel/format';
 import type { AthletePanelSectionVisibility } from '@/utils/athletePanelSections';
-import { ATHLETE_LOOKUP_OVERRIDE_AVAILABLE } from '@/utils/constants';
 
 // ── Compliance assessment ───────────────────────────────────────────────────
 
@@ -223,13 +222,6 @@ export function ActivityView({
           Activity
         </h2>
       )}
-      {ATHLETE_LOOKUP_OVERRIDE_AVAILABLE &&
-        activity.kind === 'activity' &&
-        activity.source === 'override' && (
-          <p className="mt-1 text-xs font-medium text-amber-700">
-            Development activity mock
-          </p>
-        )}
 
       {activity.kind === 'resolving' && (
         <p className={`mt-3 ${QUIET_CLASS}`}>Loading…</p>
