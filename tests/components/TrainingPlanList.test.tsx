@@ -1,23 +1,31 @@
 /**
  * Unit tests for TrainingPlanList component
  *
- * Tests training plan list rendering, loading states, and error handling
+ * Tests training plan list rendering, loading states, and error handling.
+ * Plans are listed by TrainingPeaks folder first; opening a folder shows
+ * its plan cards.
  */
 
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TrainingPlanList } from '@/popup/components/TrainingPlanList';
 import type { TrainingPlan } from '@/types/api.types';
+import type { PlanFolder } from '@/schemas/trainingPlan.schema';
 
 // Mock the useTrainingPlans hook
 vi.mock('@/hooks/useTrainingPlans', () => ({
   useTrainingPlans: vi.fn(),
 }));
 
+vi.mock('@/hooks/useTrainingPlanFolders', () => ({
+  useTrainingPlanFolders: vi.fn(),
+}));
+
 import { useTrainingPlans } from '@/hooks/useTrainingPlans';
+import { useTrainingPlanFolders } from '@/hooks/useTrainingPlanFolders';
 
 // Mock training plans data
 const mockPlans: TrainingPlan[] = [
@@ -105,6 +113,27 @@ const mockPlans: TrainingPlan[] = [
   },
 ];
 
+const cyclingFolder: PlanFolder = {
+  folderId: 'folder-1',
+  folderName: 'Cycling Plans',
+  ownerId: 123,
+  planIds: [456],
+};
+
+function mockFolders(folders: PlanFolder[] | undefined): void {
+  vi.mocked(useTrainingPlanFolders).mockReturnValue({
+    data: folders,
+  } as never);
+}
+
+/** Open a folder from the folder listing, the list's first screen. */
+async function openFolder(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string
+): Promise<void> {
+  await user.click(screen.getByRole('button', { name: new RegExp(name) }));
+}
+
 function renderWithQueryClient(
   ui: React.ReactElement
 ): ReturnType<typeof render> {
@@ -124,6 +153,7 @@ function renderWithQueryClient(
 describe('TrainingPlanList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFolders([]);
   });
 
   describe('loading state', () => {
@@ -206,15 +236,66 @@ describe('TrainingPlanList', () => {
         <TrainingPlanList onSelectPlan={mockOnSelectPlan} />
       );
 
-      expect(screen.getByText('No Training Plans Found')).toBeInTheDocument();
+      expect(screen.getByText('No Plans Found')).toBeInTheDocument();
       expect(
         screen.getByText("You don't have any training plans yet.")
       ).toBeInTheDocument();
     });
   });
 
+  describe('folder listing', () => {
+    it('should list folders with their plan counts before any plan', () => {
+      mockFolders([cyclingFolder]);
+      vi.mocked(useTrainingPlans).mockReturnValue({
+        data: mockPlans,
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      } as never);
+
+      renderWithQueryClient(<TrainingPlanList onSelectPlan={vi.fn()} />);
+
+      const cycling = screen.getByRole('button', { name: /Cycling Plans/ });
+      const ungrouped = screen.getByRole('button', { name: /Ungrouped/ });
+      expect(within(cycling).getByText('1')).toBeInTheDocument();
+      expect(within(ungrouped).getByText('1')).toBeInTheDocument();
+      expect(
+        screen.queryByText('Cycling Custom Training Plan')
+      ).not.toBeInTheDocument();
+    });
+
+    it('should show only the opened folder plans and go back to the listing', async () => {
+      const user = userEvent.setup();
+      mockFolders([cyclingFolder]);
+      vi.mocked(useTrainingPlans).mockReturnValue({
+        data: mockPlans,
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      } as never);
+
+      renderWithQueryClient(<TrainingPlanList onSelectPlan={vi.fn()} />);
+      await openFolder(user, 'Cycling Plans');
+
+      expect(
+        screen.getByText('Cycling Custom Training Plan')
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Running Base Building Plan')
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', { name: /All plan libraries/ })
+      );
+      expect(
+        screen.getByRole('button', { name: /Ungrouped/ })
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('success state', () => {
-    it('should display all training plan cards', () => {
+    it('should display all training plan cards', async () => {
+      const user = userEvent.setup();
       vi.mocked(useTrainingPlans).mockReturnValue({
         data: mockPlans,
         isLoading: false,
@@ -226,6 +307,7 @@ describe('TrainingPlanList', () => {
       renderWithQueryClient(
         <TrainingPlanList onSelectPlan={mockOnSelectPlan} />
       );
+      await openFolder(user, 'Ungrouped');
 
       expect(
         screen.getByText('Cycling Custom Training Plan')
@@ -248,6 +330,7 @@ describe('TrainingPlanList', () => {
       renderWithQueryClient(
         <TrainingPlanList onSelectPlan={mockOnSelectPlan} />
       );
+      await openFolder(user, 'Ungrouped');
 
       const firstPlanCard = screen.getByRole('button', {
         name: /Cycling Custom Training Plan/,
@@ -258,7 +341,8 @@ describe('TrainingPlanList', () => {
       expect(mockOnSelectPlan).toHaveBeenCalledTimes(1);
     });
 
-    it('should render plans in correct order', () => {
+    it('should render plans in correct order', async () => {
+      const user = userEvent.setup();
       vi.mocked(useTrainingPlans).mockReturnValue({
         data: mockPlans,
         isLoading: false,
@@ -270,6 +354,7 @@ describe('TrainingPlanList', () => {
       renderWithQueryClient(
         <TrainingPlanList onSelectPlan={mockOnSelectPlan} />
       );
+      await openFolder(user, 'Ungrouped');
 
       const planTitles = screen.getAllByRole('heading', { level: 3 });
       expect(planTitles[0]).toHaveTextContent('Cycling Custom Training Plan');
@@ -291,10 +376,11 @@ describe('TrainingPlanList', () => {
         <TrainingPlanList onSelectPlan={mockOnSelectPlan} />
       );
 
-      expect(screen.getByText('No Training Plans Found')).toBeInTheDocument();
+      expect(screen.getByText('No Plans Found')).toBeInTheDocument();
     });
 
-    it('should handle single plan correctly', () => {
+    it('should handle single plan correctly', async () => {
+      const user = userEvent.setup();
       vi.mocked(useTrainingPlans).mockReturnValue({
         data: [mockPlans[0]],
         isLoading: false,
@@ -306,6 +392,7 @@ describe('TrainingPlanList', () => {
       renderWithQueryClient(
         <TrainingPlanList onSelectPlan={mockOnSelectPlan} />
       );
+      await openFolder(user, 'Ungrouped');
 
       expect(
         screen.getByText('Cycling Custom Training Plan')

@@ -1,12 +1,14 @@
 /**
  * Unit tests for CalendarWeekRow component
  *
- * Tests calendar week row rendering with 7 day cells
+ * A week row is a week-number column followed by seven day cells, Monday
+ * first; each day cell shows that day's items as icon badges.
  */
 
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { CalendarWeekRow } from '@/popup/components/CalendarWeekRow';
+import type { UnifiedWorkout } from '@/popup/components/PlanCalendar';
 import type {
   PlanWorkout,
   CalendarNote,
@@ -115,268 +117,119 @@ const mockEvent: CalendarEvent = {
   legs: [],
 };
 
+const classicWorkout: UnifiedWorkout = {
+  ...mockWorkout,
+  workoutSource: 'classic',
+};
+
+type DayData = {
+  workouts: UnifiedWorkout[];
+  notes: CalendarNote[];
+  events: CalendarEvent[];
+};
+
+function day(data: Partial<DayData>): DayData {
+  return {
+    workouts: data.workouts ?? [],
+    notes: data.notes ?? [],
+    events: data.events ?? [],
+  };
+}
+
+function renderRow(
+  weekNumber: number,
+  weekData: Map<number, DayData> = new Map()
+): HTMLElement {
+  const { container } = render(
+    <CalendarWeekRow weekNumber={weekNumber} weekData={weekData} />
+  );
+  return container.firstElementChild as HTMLElement;
+}
+
+/** The seven day cells, Monday first; the row's first column is the week. */
+function dayCells(row: HTMLElement): HTMLElement[] {
+  return Array.from(row.children).slice(1) as HTMLElement[];
+}
+
+function hasIcon(cell: HTMLElement, iconClass: string): boolean {
+  return cell.querySelector(`.${iconClass}`) !== null;
+}
+
 describe('CalendarWeekRow', () => {
-  describe('week number rendering', () => {
-    it('should render week number 1', () => {
-      render(<CalendarWeekRow weekNumber={1} weekData={new Map()} />);
+  describe('week number', () => {
+    it.each([0, 1, 2, 10, 52])(
+      'should label week %i in the first column and the row',
+      (weekNumber) => {
+        const row = renderRow(weekNumber);
 
-      expect(screen.getByText('Week 1')).toBeInTheDocument();
-    });
-
-    it('should render week number 2', () => {
-      render(<CalendarWeekRow weekNumber={2} weekData={new Map()} />);
-
-      expect(screen.getByText('Week 2')).toBeInTheDocument();
-    });
-
-    it('should render week number 10', () => {
-      render(<CalendarWeekRow weekNumber={10} weekData={new Map()} />);
-
-      expect(screen.getByText('Week 10')).toBeInTheDocument();
-    });
-
-    it('should display week number prominently', () => {
-      render(<CalendarWeekRow weekNumber={1} weekData={new Map()} />);
-
-      const weekLabel = screen.getByText('Week 1');
-      expect(weekLabel.tagName).toMatch(/H[1-6]|STRONG|P/);
-    });
+        const heading = screen.getByRole('heading', { level: 3 });
+        expect(heading).toHaveTextContent(`W${weekNumber}`);
+        expect(row.firstElementChild).toContainElement(heading);
+        expect(row).toHaveAttribute('aria-label', `Week ${weekNumber}`);
+      }
+    );
   });
 
-  describe('day cells rendering', () => {
-    it('should render 7 day cells', () => {
-      render(<CalendarWeekRow weekNumber={1} weekData={new Map()} />);
+  describe('layout', () => {
+    it('should lay out a week column and seven day columns', () => {
+      const row = renderRow(1);
 
-      // Check for all day labels
-      expect(screen.getByText('Mon')).toBeInTheDocument();
-      expect(screen.getByText('Tue')).toBeInTheDocument();
-      expect(screen.getByText('Wed')).toBeInTheDocument();
-      expect(screen.getByText('Thu')).toBeInTheDocument();
-      expect(screen.getByText('Fri')).toBeInTheDocument();
-      expect(screen.getByText('Sat')).toBeInTheDocument();
-      expect(screen.getByText('Sun')).toBeInTheDocument();
+      expect(row.children).toHaveLength(8);
+      expect(row).toHaveClass('grid');
+      expect(row.style.gridTemplateColumns).toBe('50px repeat(7, 1fr)');
     });
 
-    it('should render day cells in correct order (Mon-Sun)', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={1} weekData={new Map()} />
-      );
+    it('should show every day as empty when the week has no data', () => {
+      const row = renderRow(1);
 
-      const dayLabels = container.textContent || '';
-      const monIndex = dayLabels.indexOf('Mon');
-      const tueIndex = dayLabels.indexOf('Tue');
-      const sunIndex = dayLabels.indexOf('Sun');
-
-      expect(monIndex).toBeLessThan(tueIndex);
-      expect(tueIndex).toBeLessThan(sunIndex);
+      const cells = dayCells(row);
+      expect(cells).toHaveLength(7);
+      for (const cell of cells) {
+        expect(cell.textContent).toBe('-');
+      }
     });
   });
 
   describe('data distribution', () => {
-    it('should pass Monday data to Monday cell (dayOfWeek=0)', () => {
-      const weekData = new Map();
-      weekData.set(0, {
-        workouts: [mockWorkout],
-        notes: [],
-        events: [],
-      });
+    it('should put each day data in its own cell, Monday first', () => {
+      const weekData = new Map<number, DayData>([
+        [0, day({ workouts: [classicWorkout] })],
+        [1, day({ notes: [mockNote] })],
+        [6, day({ events: [mockEvent] })],
+      ]);
 
-      render(<CalendarWeekRow weekNumber={1} weekData={weekData} />);
+      const cells = dayCells(renderRow(1, weekData));
 
-      expect(screen.getByText('Monday Workout')).toBeInTheDocument();
+      expect(hasIcon(cells[0], 'lucide-person-standing')).toBe(true);
+      expect(hasIcon(cells[1], 'lucide-sticky-note')).toBe(true);
+      expect(hasIcon(cells[6], 'lucide-flag')).toBe(true);
+      for (const index of [2, 3, 4, 5]) {
+        expect(cells[index].textContent).toBe('-');
+      }
     });
 
-    it('should pass Tuesday data to Tuesday cell (dayOfWeek=1)', () => {
-      const weekData = new Map();
-      weekData.set(1, {
-        workouts: [],
-        notes: [mockNote],
-        events: [],
-      });
+    it('should show every item of a busy day in that day cell', () => {
+      const bike: UnifiedWorkout = {
+        ...classicWorkout,
+        workoutId: 2,
+        workoutTypeValueId: 2,
+      };
+      const weekData = new Map<number, DayData>([
+        [
+          3,
+          day({
+            workouts: [classicWorkout, bike],
+            notes: [mockNote],
+            events: [mockEvent],
+          }),
+        ],
+      ]);
 
-      render(<CalendarWeekRow weekNumber={1} weekData={weekData} />);
+      const cells = dayCells(renderRow(1, weekData));
 
-      expect(screen.getByText('Week note')).toBeInTheDocument();
-    });
-
-    it('should pass Sunday data to Sunday cell (dayOfWeek=6)', () => {
-      const weekData = new Map();
-      weekData.set(6, {
-        workouts: [],
-        notes: [],
-        events: [mockEvent],
-      });
-
-      render(<CalendarWeekRow weekNumber={1} weekData={weekData} />);
-
-      expect(screen.getByText('Race Day')).toBeInTheDocument();
-    });
-
-    it('should handle multiple days with data', () => {
-      const weekData = new Map();
-      weekData.set(0, {
-        workouts: [mockWorkout],
-        notes: [],
-        events: [],
-      });
-      weekData.set(3, {
-        workouts: [],
-        notes: [mockNote],
-        events: [],
-      });
-      weekData.set(6, {
-        workouts: [],
-        notes: [],
-        events: [mockEvent],
-      });
-
-      render(<CalendarWeekRow weekNumber={1} weekData={weekData} />);
-
-      expect(screen.getByText('Monday Workout')).toBeInTheDocument();
-      expect(screen.getByText('Week note')).toBeInTheDocument();
-      expect(screen.getByText('Race Day')).toBeInTheDocument();
-    });
-
-    it('should pass empty arrays to days without data', () => {
-      const weekData = new Map();
-      weekData.set(0, {
-        workouts: [mockWorkout],
-        notes: [],
-        events: [],
-      });
-
-      render(<CalendarWeekRow weekNumber={1} weekData={weekData} />);
-
-      // Monday has workout
-      expect(screen.getByText('Monday Workout')).toBeInTheDocument();
-
-      // Other days should be empty (only day labels)
-      expect(screen.getByText('Tue')).toBeInTheDocument();
-      expect(screen.getByText('Wed')).toBeInTheDocument();
-      // But no workout/note/event content for those days
-    });
-  });
-
-  describe('grid layout', () => {
-    it('should use CSS Grid for layout', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={1} weekData={new Map()} />
-      );
-
-      // Should have grid layout
-      const gridContainer = container.querySelector('.grid');
-      expect(gridContainer).toBeInTheDocument();
-    });
-
-    it('should have 8 columns (week number + 7 days)', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={1} weekData={new Map()} />
-      );
-
-      // Should have grid-cols-8 class
-      const gridContainer = container.querySelector('.grid-cols-8');
-      expect(gridContainer).toBeInTheDocument();
-    });
-
-    it('should have proper spacing between cells', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={1} weekData={new Map()} />
-      );
-
-      // Should have gap between cells (gap-0 means no gap, which is fine for tight calendar)
-      const gridContainer = container.querySelector('.gap-0');
-      expect(gridContainer).toBeInTheDocument();
-    });
-  });
-
-  describe('styling', () => {
-    it('should have row borders', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={1} weekData={new Map()} />
-      );
-
-      const row = container.querySelector('.border');
-      expect(row).toBeInTheDocument();
-    });
-
-    it('should have week number column styled differently', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={1} weekData={new Map()} />
-      );
-
-      // Week number should have background color
-      const weekCell = container.querySelector('.bg-gray-100');
-      expect(weekCell).toBeInTheDocument();
-    });
-  });
-
-  describe('accessibility', () => {
-    it('should have semantic HTML structure', () => {
-      render(<CalendarWeekRow weekNumber={1} weekData={new Map()} />);
-
-      // Week number should be in a heading
-      const weekLabel = screen.getByText('Week 1');
-      expect(weekLabel.tagName).toMatch(/H[1-6]|STRONG|P/);
-    });
-
-    it('should have aria-label for screen readers', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={1} weekData={new Map()} />
-      );
-
-      const row = container.firstChild as HTMLElement;
-      expect(row).toHaveAttribute('aria-label');
-    });
-
-    it('should describe week in aria-label', () => {
-      const { container } = render(
-        <CalendarWeekRow weekNumber={5} weekData={new Map()} />
-      );
-
-      const row = container.firstChild as HTMLElement;
-      const ariaLabel = row.getAttribute('aria-label');
-
-      // Should mention week number
-      expect(ariaLabel).toContain('Week 5');
-    });
-  });
-
-  describe('edge cases', () => {
-    it('should handle week 0', () => {
-      render(<CalendarWeekRow weekNumber={0} weekData={new Map()} />);
-
-      expect(screen.getByText('Week 0')).toBeInTheDocument();
-    });
-
-    it('should handle large week numbers', () => {
-      render(<CalendarWeekRow weekNumber={52} weekData={new Map()} />);
-
-      expect(screen.getByText('Week 52')).toBeInTheDocument();
-    });
-
-    it('should handle empty weekData map', () => {
-      render(<CalendarWeekRow weekNumber={1} weekData={new Map()} />);
-
-      // Should still render all 7 days
-      expect(screen.getByText('Mon')).toBeInTheDocument();
-      expect(screen.getByText('Sun')).toBeInTheDocument();
-    });
-
-    it('should handle weekData with missing day entries', () => {
-      const weekData = new Map();
-      weekData.set(0, {
-        workouts: [mockWorkout],
-        notes: [],
-        events: [],
-      });
-      // Days 1-6 are missing
-
-      render(<CalendarWeekRow weekNumber={1} weekData={weekData} />);
-
-      // Should still render all 7 day cells
-      expect(screen.getByText('Mon')).toBeInTheDocument();
-      expect(screen.getByText('Tue')).toBeInTheDocument();
-      expect(screen.getByText('Sun')).toBeInTheDocument();
+      expect(cells[3].querySelectorAll('svg')).toHaveLength(4);
+      expect(hasIcon(cells[3], 'lucide-bike')).toBe(true);
+      expect(cells[2].textContent).toBe('-');
     });
   });
 });
