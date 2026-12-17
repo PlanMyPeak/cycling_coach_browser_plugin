@@ -26,6 +26,7 @@ const VISIBILITY_MESSAGE = 'ATHLETE_PANEL_VISIBILITY';
 
 const HOST_ID = 'planmypeak-athlete-panel-chip';
 const LABEL = 'PlanMyPeak panel';
+const STALE_LABEL = 'Reload this page to use the PlanMyPeak panel';
 
 /** `{view}/athletes/{digits}` with optional further segments. */
 const ATHLETE_FRAGMENT = /^[^/]+\/athletes\/(\d+)(?:\/.*)?$/;
@@ -61,11 +62,11 @@ function ensureHost(): HTMLElement | null {
   const style = document.createElement('style');
   style.textContent =
     ':host([hidden]){display:none}' +
-    '.chip{display:flex;align-items:center;font:500 12px/1 system-ui,sans-serif;' +
-    'background:#1f2937;color:#fff;border-radius:999px;' +
+    '.chip{display:flex;align-items:center;font:600 12px/1 system-ui,sans-serif;' +
+    'background:#0090e8;color:#fff;border-radius:999px;' +
     'box-shadow:0 2px 8px rgba(0,0,0,.25);overflow:hidden}' +
     'button{all:unset;cursor:pointer;padding:8px 12px}' +
-    'button:hover,button:focus-visible{background:#374151}' +
+    'button:hover,button:focus-visible{background:#0078c8}' +
     '.dismiss{padding:8px 10px 8px 6px;opacity:.7}';
 
   const chip = document.createElement('div');
@@ -80,7 +81,10 @@ function ensureHost(): HTMLElement | null {
         chrome.runtime.sendMessage({ type: OPEN_MESSAGE })
       ).catch(() => undefined);
     } catch {
-      // An invalidated extension context must not surface in the page.
+      // The extension was reloaded or updated under this page: this copy of
+      // the script can no longer reach it, and only a page reload brings a
+      // working one. Say so instead of doing nothing on every click.
+      open.textContent = STALE_LABEL;
     }
   });
 

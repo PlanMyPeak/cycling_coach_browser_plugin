@@ -134,6 +134,20 @@ describe('athlete panel chip', () => {
     });
   });
 
+  it('should ask for a page reload when the extension was reloaded under the page', async () => {
+    await loadChip(SUPPORTED);
+    vi.mocked(chrome.runtime.sendMessage).mockImplementationOnce(() => {
+      throw new Error('Extension context invalidated.');
+    });
+
+    const button = shadow().querySelector<HTMLButtonElement>('button');
+    button?.click();
+
+    expect(button?.textContent).toBe(
+      'Reload this page to use the PlanMyPeak panel'
+    );
+  });
+
   it('should agree with the shared route helper on every route case', async () => {
     await loadChip(SUPPORTED);
 
