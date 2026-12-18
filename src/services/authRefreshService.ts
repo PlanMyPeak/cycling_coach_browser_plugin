@@ -103,18 +103,42 @@ function waitForCapture(
       if (areaName !== 'local') return;
 
       const tokenChange = changes[spec.tokenKey];
-      if (!tokenChange || typeof tokenChange.newValue !== 'string') return;
-      if (tokenChange.newValue.length === 0) return;
+      const timestampChange = changes[spec.timestampKey];
 
       // A token written before we opened the tab is not the one we asked for.
-      const timestampChange = changes[spec.timestampKey];
       const writtenAt =
         typeof timestampChange?.newValue === 'number'
           ? timestampChange.newValue
           : Date.now();
       if (writtenAt < startedAt) return;
 
-      finish('captured');
+      if (tokenChange) {
+        if (
+          typeof tokenChange.newValue === 'string' &&
+          tokenChange.newValue.length > 0
+        ) {
+          finish('captured');
+        }
+        return;
+      }
+
+      // Chrome reports only the keys whose value changed. Every capture
+      // writes the token and its timestamp together, so a page presenting
+      // the token we already hold changes the timestamp alone. That is still
+      // a capture: missing it would wait out the timeout and bring the tab
+      // forward as if the coach were signed out.
+      if (typeof timestampChange?.newValue !== 'number') return;
+      void chrome.storage.local
+        .get(spec.tokenKey)
+        .then((stored) => {
+          const token = stored[spec.tokenKey];
+          if (typeof token === 'string' && token.length > 0) {
+            finish('captured');
+          }
+        })
+        .catch((error: unknown) => {
+          logger.debug('Auth refresh could not read the stored token:', error);
+        });
     };
 
     const onTabRemoved = (removedTabId: number): void => {
