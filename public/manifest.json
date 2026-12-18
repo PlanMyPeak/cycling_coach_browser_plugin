@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PlanMyPeak Extension",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "description": "Access your workout libraries and training plans directly from your browser",
   "permissions": ["storage", "tabs", "sidePanel"],
   "minimum_chrome_version": "116",
