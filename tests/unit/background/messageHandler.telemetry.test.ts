@@ -62,6 +62,16 @@ describe('messageHandler health telemetry', () => {
       });
     });
 
+    it('should report nothing for an athlete session, which is normal use', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, { roles: ['athlete'], coach: null })
+      );
+
+      await handleMessage({ type: 'VALIDATE_MY_PEAK_TOKEN' }, popupSender);
+
+      expect(captureTelemetry).not.toHaveBeenCalled();
+    });
+
     it('should report nothing when there is no token to validate', async () => {
       await chrome.storage.local.remove(STORAGE_KEYS.MYPEAK_AUTH_TOKEN);
 

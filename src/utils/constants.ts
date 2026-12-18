@@ -508,6 +508,13 @@ export const STORAGE_KEYS = {
    */
   MYPEAK_TOKEN_ENVIRONMENT: 'mypeak_token_environment',
   MYPEAK_SUPABASE_API_KEY: 'mypeak_supabase_api_key',
+  /**
+   * The last validation's answer to "is this a coach account?", with the
+   * token subject it was judged for: `{ subject, kind: 'coach' | 'athlete' }`.
+   * Lets the popup draw the right layout before validation answers again;
+   * ignored when the stored token belongs to another subject.
+   */
+  MYPEAK_ACCOUNT_KIND: 'mypeak_account_kind',
   INTERVALS_API_KEY: 'intervals_api_key',
   CONNECTION_ENABLE_PLANMYPEAK: 'connection_enable_planmypeak',
   CONNECTION_ENABLE_INTERVALS: 'connection_enable_intervals',
@@ -618,11 +625,59 @@ export const PLANMYPEAK_PERFORMANCE_API_PATH = '/performance/api';
 
 /**
  * Lookup of a PlanMyPeak athlete by TrainingPeaks athlete id, relative to the
- * PlanMyPeak API base. This is the only place the path is spelled; a rename
- * on the PlanMyPeak side is a change here and nowhere else.
+ * PlanMyPeak API base. Role-neutral: the caller's own athlete profile or an
+ * athlete the caller coaches, else 404. This is the only place the path is
+ * spelled; a rename on the PlanMyPeak side is a change here and nowhere else.
  */
 export const PLANMYPEAK_ATHLETE_LOOKUP_PATH = (tpAthleteId: string): string =>
-  `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
+  `/backend/me/lookup/training-peaks/${tpAthleteId}`;
+
+/**
+ * The coach-only lookup the panel used before the role-neutral one. Kept only
+ * as a fallback until PlanMyPeak serves `PLANMYPEAK_ATHLETE_LOOKUP_PATH` on
+ * every environment; then this constant and the fallback are removed.
+ */
+export const PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH = (
+  tpAthleteId: string
+): string => `/backend/athletes/lookup/training-peaks/${tpAthleteId}`;
+
+/**
+ * Base of PlanMyPeak's athlete routes, relative to the API base: the
+ * session's own athlete data, with coaching content the coach has not released
+ * withheld. The side panel reads a person's own data here and never through
+ * the coach routes. Spelled here only.
+ */
+export const PLANMYPEAK_OWN_ATHLETE_PATH = '/backend/athlete/me';
+
+/**
+ * Error code of a side-panel read for a person's own data that PlanMyPeak
+ * does not serve yet. The panel shows a fixed notice for it, not an error.
+ */
+export const ATHLETE_PANEL_NOT_SERVED_CODE = 'NOT_SERVED';
+
+/**
+ * Error code of a PlanMyPeak `404` whose body says `code: "not_found"`: the
+ * app's own "no such thing" answer. A `404` without it is a route PlanMyPeak
+ * does not serve (the framework's default answer).
+ */
+export const PLANMYPEAK_NOT_FOUND_CODE = 'NOT_FOUND';
+
+/**
+ * Error code of a PlanMyPeak `502` whose body says `code: "upstream_error"`:
+ * the performance app could not get a view from the main API, for instance
+ * one the API does not serve yet.
+ */
+export const PLANMYPEAK_UPSTREAM_ERROR_CODE = 'UPSTREAM_ERROR';
+
+/**
+ * The athlete route's lookup of the session's own activity synced from one
+ * TrainingPeaks workout, relative to the PlanMyPeak API base. Spelled here
+ * only.
+ */
+export const PLANMYPEAK_OWN_ACTIVITY_LOOKUP_PATH = (
+  tpWorkoutId: string
+): string =>
+  `${PLANMYPEAK_OWN_ATHLETE_PATH}/activities/lookup/training-peaks/${tpWorkoutId}`;
 
 /**
  * Lookup of the PlanMyPeak activity synced from one TrainingPeaks workout of a

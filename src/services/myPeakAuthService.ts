@@ -5,9 +5,13 @@
  */
 
 import { STORAGE_KEYS } from '@/utils/constants';
-import { isAccessTokenExpired } from '@/utils/jwt';
+import { isAccessTokenExpired, readJwtSubject } from '@/utils/jwt';
+import { PlanMyPeakAccountKindRecordSchema } from '@/schemas/planMyPeakApi.schema';
 import { logger } from '@/utils/logger';
-import type { DiscardStaleMyPeakTokenMessage } from '@/types';
+import type {
+  DiscardStaleMyPeakTokenMessage,
+  MyPeakTokenValidationResult,
+} from '@/types';
 
 /**
  * Whether a PlanMyPeak credential is *held*, not whether it is usable.
@@ -99,21 +103,56 @@ export async function isTokenExpired(): Promise<boolean> {
   );
 }
 
-export async function validateToken(): Promise<boolean> {
+/**
+ * Whether the stored token's account was last found to be an athlete
+ * (`true`) or a coach (`false`), from the background's record of the last
+ * validation. Null when there is no token, no record, or the record was made
+ * for another account. Only a head start for the popup layout; validation
+ * still decides.
+ */
+export async function getRememberedNotCoachAccount(): Promise<boolean | null> {
+  const data = await chrome.storage.local.get([
+    STORAGE_KEYS.MYPEAK_AUTH_TOKEN,
+    STORAGE_KEYS.MYPEAK_ACCOUNT_KIND,
+  ]);
+  const subject = readJwtSubject(
+    data[STORAGE_KEYS.MYPEAK_AUTH_TOKEN] as string | undefined
+  );
+  const record = PlanMyPeakAccountKindRecordSchema.safeParse(
+    data[STORAGE_KEYS.MYPEAK_ACCOUNT_KIND]
+  );
+  if (subject === null || !record.success || record.data.subject !== subject) {
+    return null;
+  }
+  return record.data.kind === 'athlete';
+}
+
+export type MyPeakTokenValidity = 'valid' | 'invalid' | 'not_coach';
+
+/**
+ * Ask the background to validate the stored PlanMyPeak token.
+ * `not_coach`: the session is real but has no coach profile (an athlete).
+ */
+export async function validateToken(): Promise<MyPeakTokenValidity> {
   try {
     const response = (await chrome.runtime.sendMessage({
       type: 'VALIDATE_MY_PEAK_TOKEN',
-    })) as { valid: boolean; userId?: string };
+    })) as MyPeakTokenValidationResult;
 
     if (response.valid) {
       logger.info('[PlanMyPeak Auth] Token valid', response.userId);
-      return true;
+      return 'valid';
+    }
+
+    if (response.reason === 'not_coach') {
+      logger.warn('[PlanMyPeak Auth] Signed-in account is not a coach');
+      return 'not_coach';
     }
 
     logger.warn('[PlanMyPeak Auth] Token invalid');
-    return false;
+    return 'invalid';
   } catch (error) {
     logger.error('[PlanMyPeak Auth] Error validating token:', error);
-    return false;
+    return 'invalid';
   }
 }

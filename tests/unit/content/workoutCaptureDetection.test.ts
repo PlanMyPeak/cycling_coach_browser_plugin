@@ -207,6 +207,15 @@ describe('matchTrainingPeaksWorkoutView', () => {
     ).toEqual({ athleteId: '4100001', workoutId: '9000001' });
   });
 
+  it("matches an athlete opening a workout on their own calendar, which uses the coach's path", () => {
+    expect(
+      matchTrainingPeaksWorkoutView(
+        'GET',
+        `${PROD}/fitness/v6/athletes/4100001/workouts/9000002`
+      )
+    ).toEqual({ athleteId: '4100001', workoutId: '9000002' });
+  });
+
   it('treats a missing method as a GET', () => {
     expect(
       matchTrainingPeaksWorkoutView(

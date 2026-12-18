@@ -496,6 +496,30 @@ describe('AthletePanel', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  it('should show sections PlanMyPeak does not serve yet as a notice, without a retry, beside the others', () => {
+    show(
+      athleteState({
+        trainingLoad: { status: 'not_served' },
+        loadCheck: { status: 'not_served' },
+        peakPower: { status: 'not_served' },
+      })
+    );
+
+    render(<AthletePanel tabId={7} />);
+
+    expect(screen.getByTestId('progress-tss')).toHaveTextContent('146');
+    expect(screen.getByTestId('card-fitness-not-served')).toHaveTextContent(
+      'Not available for your own calendar yet.'
+    );
+    expect(
+      screen.getAllByText('Not available for your own calendar yet.').length
+    ).toBeGreaterThanOrEqual(3);
+    expect(
+      screen.queryByRole('button', { name: /retry/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('should refresh everything from the refresh control', () => {
     show(athleteState());
 
@@ -683,12 +707,15 @@ describe('AthletePanel', () => {
     expect(screen.getByText(/accounts do not match/i)).toBeInTheDocument();
   });
 
-  it("should prompt to open an athlete's calendar when the tab shows none", () => {
+  it('should prompt to open a calendar when the tab shows none', () => {
     show({ kind: 'no_athlete' }, { tabAthlete: null });
 
     render(<AthletePanel tabId={7} />);
 
-    expect(screen.getByText(/open an athlete's calendar/i)).toBeInTheDocument();
+    expect(screen.getByText(/open a calendar/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/an athlete's calendar, or your own/i)
+    ).toBeInTheDocument();
   });
 
   describe('TrainingPeaks ids', () => {

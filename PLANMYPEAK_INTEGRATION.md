@@ -588,24 +588,27 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 
 The athlete side panel (an extension page shown beside TrainingPeaks) reads
 nine PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL,
-and three more for an activity of that athlete.
+and three more for an activity of that athlete. For a person's own data it
+reads the athlete routes instead (see "A person's own data" below).
 All are `GET` requests sent by the background worker with the signed-in
-coach's stored session; the panel never writes. They are served to the
+coach's or athlete's stored session; the panel never writes. They are served to the
 extension's own pages only and are **not** site-control request types, so a
 PlanMyPeak page cannot call them.
 
 ### Athlete lookup
 
 > The path lives in one constant, `PLANMYPEAK_ATHLETE_LOOKUP_PATH` in
-> `src/utils/constants.ts`. Until PlanMyPeak serves it on an environment,
-> that environment answers `404` and every athlete reads "not found".
+> `src/utils/constants.ts`. Not served yet: until it is, the extension falls
+> back to the coach-only lookup below.
 
 ```
-GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
+GET /api/backend/me/lookup/training-peaks/{trainingPeaksAthleteId}
 ```
 
-`{trainingPeaksAthleteId}` is the numeric id from
-`https://app.trainingpeaks.com/#calendar/athletes/{id}`.
+Role-neutral: answers for the caller's own athlete profile **or** an athlete
+the caller coaches. `{trainingPeaksAthleteId}` is the numeric id from
+`https://app.trainingpeaks.com/#calendar/athletes/{id}`, or, on an athlete's
+own `#calendar`, the signed-in TrainingPeaks user id.
 
 | Answer | Body                                                                  | Meaning for the panel                           |
 | ------ | --------------------------------------------------------------------- | ----------------------------------------------- |
@@ -616,11 +619,27 @@ GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
 - `athleteId` must be 1 to 64 letters, digits and hyphens; `displayName` must
   be a string. Extra fields are ignored. A `200` without a valid `athleteId`
   is treated as a failure, never as a match.
-- The answer must be scoped to the signed-in coach: an athlete the coach
-  cannot see answers `404`, the same as an athlete that does not exist or
-  one linked ambiguously.
+- `404` for every other case: not linked, not visible to the caller, or
+  linked to more than one athlete. `400` for an id that is not 1 to 20 digits;
+  `401` without a valid session. Sent with `cache-control: private, no-store`.
+- **On an athlete's own `#calendar`** the extension sends it only when `/me`
+  has an `athlete` profile (an athlete, or a coach who is also an athlete),
+  and accepts the answer only when `athleteId` equals `/me` `athlete.id`.
+  Because the route also answers for coached athletes, that comparison is what
+  makes it a self-check. This path never uses the coach-only fallback.
 - The extension never infers an athlete from a failure, a name or a previous
   answer.
+
+### Coach-only athlete lookup (transitional fallback)
+
+```
+GET /api/backend/athletes/lookup/training-peaks/{trainingPeaksAthleteId}
+```
+
+Same answers, scoped to athletes the signed-in coach can see; refuses an
+athlete session with `403`. In `PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH`, asked
+only on a coach view after the role-neutral lookup answered `404` or was
+refused. Removed once the role-neutral lookup is served everywhere.
 
 ### Training load, weeks, athlete record and wellness
 
@@ -799,6 +818,75 @@ GET {app}/api/backend/activities/{activityId}/comparison
 Only identity is validated strictly. Every other block is read on its own, so
 a block in an unexpected shape leaves its card empty and the rest intact. The
 view never writes: no regenerate, no choice between feedback versions.
+
+### A person's own data (athlete routes)
+
+A read is for the signed-in person's **own** data exactly when its
+`athleteId` equals `/me` `athlete.id`: an athlete on their own calendar, or a
+coach who is also an athlete looking at themselves. The background decides
+this for every read; the panel never names a scope. Own reads use
+PlanMyPeak's athlete routes, which take no id, answer for the session's own
+athlete and withhold coaching content the coach has not released. They never
+fall back to the coach routes, because for a coach who is also an athlete the
+coach route of their own id carries unreleased drafts.
+
+```
+GET /api/backend/athlete/me/weekly-summary?weeks=5
+GET /api/backend/athlete/me/weekly-summary?weeks=8&endWeek=YYYY-Www&dailyFitness=true
+GET /api/backend/athlete/me/weeks/{isoWeek}/absorption
+GET /api/backend/athlete/me/daily-wellness?from=YYYY-MM-DD&to=YYYY-MM-DD
+GET /api/backend/athlete/me/activities/lookup/training-peaks/{tpWorkoutId}
+GET /api/backend/athlete/me/activities/{activityId}/review
+GET /api/backend/athlete/me/activities/{activityId}/efforts
+GET /api/backend/athlete/me/activities/{activityId}/comparison
+```
+
+- The base lives in one constant, `PLANMYPEAK_OWN_ATHLETE_PATH`. Bodies are
+  the coach routes' bodies, parsed by the same schemas; `compliance` of a
+  week, the review's `feedback` and the comparison's `comparison` are `null`
+  until the coach releases them, and the panel shows their empty states.
+- **The compliance assessment never reaches an own review.** The review's
+  `feedback.overallCompliance` and `complianceSummary` are the coach's
+  assessment, which PlanMyPeak's athlete report does not show. The
+  background drops them from every own review, whatever the athlete route
+  sends, so the panel has no compliance card on a person's own ride.
+- **Detected segments on an own review.** The athlete review route is
+  narrower than the coach's: no compliance score, no analysis scores, grades
+  or metadata, and of the analysis context only `athlete_ftp`. PlanMyPeak
+  sends `feedback.detectedSegments` there only where its athlete report
+  shows them (a performance report, or a compliance report scored 6 or
+  more) and `[]` otherwise, so the panel shows the list as sent. While an
+  older deployment still sends a score, the score decides, as on a coach
+  review. The athlete comparison carries only `sessions`, `droppedMatches`,
+  `verdict` and `feedback` (`narrative`, `strengths`, `actionItems`), which
+  is all the panel reads.
+- The **time zone** of the own profile comes from `/me` `athlete.timeZone`;
+  there is no athlete read of the record. Only `athlete.id` and
+  `athlete.timeZone` are kept, in service-worker memory, for at most a
+  minute, keyed by the token's subject and the PlanMyPeak environment. They
+  are never written to storage.
+- The **activity lookup** (`PLANMYPEAK_OWN_ACTIVITY_LOOKUP_PATH`) answers
+  `200 { "activityId" }` for the session's own activity synced from that
+  workout, and `404 { "code": "not_found" }` for every miss, which the panel
+  shows as "no activity synced from this workout".
+- **Own training load** has no route of its own: PlanMyPeak serves it inside
+  the athlete weekly summary with `dailyFitness=true`. Each `weeks[]` entry
+  carries `dailyFitness` as `{ available: true, days: [{ date, ctl, atl, tsb,
+tss, projected, warmUp }] }` or `{ available: false, reason }`. The panel
+  reads 8 weeks ending with tomorrow's ISO week, flattens the available
+  weeks' days, drops projected days and keeps the coach read's range (45
+  days ago through tomorrow, UTC), so the fitness cards follow the same rules
+  for both.
+- **Own power reads** use the same performance app paths with the
+  session's own athlete id (the id the read is for, which equals `/me`
+  `athlete.id`). Until the performance app serves athletes it refuses them;
+  a `401`, `403` or `404` from it for an own read, or a `502` with
+  `code: "upstream_error"` (it is deployed before the main API serves the
+  athlete view it reads), shows "Not available for your own calendar yet", is
+  not reported, and never signs anyone out.
+- A `404` from an own route **without** `code: "not_found"` (the framework's
+  answer for a route that does not exist) also shows that notice, unreported.
+- If `/me` cannot be read, the read fails; nothing is sent to either route.
 
 ## Real API Integration (Future)
 

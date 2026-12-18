@@ -19,6 +19,9 @@ import {
   buildProviderStatusLabel,
   SETTINGS_STRINGS,
   AUTH_STATUS_STRINGS,
+  isPlanMyPeakAthleteSession,
+  planMyPeakRowError,
+  planMyPeakSignInHint,
 } from '@/utils/uiStrings';
 import {
   AVAILABLE_TRAININGPEAKS_ENVIRONMENTS,
@@ -29,6 +32,7 @@ import {
 } from '@/utils/constants';
 import { IntervalsApiKeyBanner } from './IntervalsApiKeyBanner';
 import { AuthRow } from './shared/AuthRow';
+import { PlanMyPeakAthleteNotice } from './shared/PlanMyPeakAthleteNotice';
 import { ErrorBoundary } from './ErrorBoundary';
 import {
   IntegrationHelpModal,
@@ -274,9 +278,14 @@ function SettingsPageContent({
     myPeakError
   );
 
-  const myPeakSubtitle = isMyPeakAuthenticated
+  // An athlete's sign-in is correct: the row is green, and a notice below it
+  // says that importing needs a coach account.
+  const isMyPeakAthlete = isPlanMyPeakAthleteSession(myPeakError);
+  const isMyPeakSignedIn = isMyPeakAuthenticated || isMyPeakAthlete;
+
+  const myPeakSubtitle = isMyPeakSignedIn
     ? `${AUTH_STATUS_STRINGS.TOKEN_AGE_PREFIX} ${formatTokenAge(myPeakTokenAge)}`
-    : `${AUTH_STATUS_STRINGS.PLANMYPEAK.openToSignIn(planMyPeakHostLabel)}.`;
+    : `${planMyPeakSignInHint(planMyPeakHostLabel, myPeakError)}.`;
 
   const intervalsLabel = buildProviderStatusLabel(
     'Intervals.icu',
@@ -379,11 +388,14 @@ function SettingsPageContent({
           <AuthRow
             label={myPeakLabel}
             subtitle={myPeakSubtitle}
-            isAuthenticated={isMyPeakAuthenticated}
+            isAuthenticated={isMyPeakSignedIn}
             isLoading={isMyPeakLoading}
-            error={myPeakError}
+            error={planMyPeakRowError(myPeakError)}
             onRefresh={handleMyPeakRefresh}
           />
+          {isMyPeakAthlete && !isMyPeakLoading ? (
+            <PlanMyPeakAthleteNotice />
+          ) : null}
           {myPeakAuthRefresh.message ? (
             <p className="mt-1 text-xs text-gray-600" role="status">
               {myPeakAuthRefresh.message}

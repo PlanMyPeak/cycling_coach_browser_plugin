@@ -29,6 +29,7 @@ import {
   type FitnessKey,
 } from '@/utils/athletePanelModel';
 import type { AthletePanelSectionVisibility } from '@/utils/athletePanelSections';
+import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 
 type Tone = 'fitness' | 'fatigue' | 'form' | 'restingHr';
 
@@ -208,6 +209,18 @@ function FitnessCards({
           </CardFrame>
         ))}
       </>
+    );
+  }
+
+  if (section.status === 'not_served') {
+    return (
+      <CardFrame
+        label="Fitness, fatigue and form"
+        testId="card-fitness-not-served"
+        wide
+      >
+        <p className={QUIET_CLASS}>{ATHLETE_PANEL_STRINGS.NOT_SERVED}</p>
+      </CardFrame>
     );
   }
 

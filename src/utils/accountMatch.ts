@@ -12,6 +12,7 @@
  * is blocked.
  */
 
+import type { PlanMyPeakAthleteResolution } from '@/schemas/planMyPeakAthlete.schema';
 import type { PlanMyPeakEnvironment } from '@/utils/constants';
 
 export type AccountMatchStatus =
@@ -58,4 +59,28 @@ export function resolveAccountMatch(
  */
 export function accountMatchBlocksImport(status: AccountMatchStatus): boolean {
   return status === 'mismatch';
+}
+
+/**
+ * Whether an athlete session and the signed-in TrainingPeaks user are the
+ * same person: PlanMyPeak's lookup of the TrainingPeaks user names exactly the
+ * session's own athlete. Returns that athlete, or null for anything else (no
+ * athlete session, not linked, another athlete, unsupported).
+ *
+ * This is the athlete counterpart of `resolveAccountMatch`: the two sign-ins
+ * are separate, and only this comparison ties them together.
+ */
+export function confirmAthleteAccount(input: {
+  sessionAthleteId: string | null;
+  lookup: PlanMyPeakAthleteResolution;
+}): { athleteId: string; displayName: string } | null {
+  const { sessionAthleteId, lookup } = input;
+  if (
+    sessionAthleteId === null ||
+    lookup.status !== 'resolved' ||
+    lookup.athleteId !== sessionAthleteId
+  ) {
+    return null;
+  }
+  return { athleteId: lookup.athleteId, displayName: lookup.displayName };
 }

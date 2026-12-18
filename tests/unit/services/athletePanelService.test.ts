@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ATHLETE_PANEL_COMMAND,
   ATHLETE_PANEL_PAGE,
+  closeAthletePanelForTab,
   configureAthletePanelForTab,
+  isAthletePanelOpenForTab,
   handleAthletePanelCommand,
   openAthletePanelFromMessage,
   registerAthletePanel,
@@ -264,6 +266,70 @@ describe('athletePanelService', () => {
       expect(browser.commands?.onCommand.addListener).toHaveBeenCalledWith(
         handleAthletePanelCommand
       );
+    });
+  });
+
+  describe('isAthletePanelOpenForTab', () => {
+    afterEach(() => {
+      delete (chrome.runtime as { getContexts?: unknown }).getContexts;
+    });
+
+    function withContexts(urls: string[]): ReturnType<typeof vi.fn> {
+      const getContexts = vi.fn(() =>
+        Promise.resolve(urls.map((documentUrl) => ({ documentUrl })))
+      );
+      (chrome.runtime as { getContexts?: unknown }).getContexts = getContexts;
+      return getContexts;
+    }
+
+    it('should be true when a side panel page is open for the tab', async () => {
+      const getContexts = withContexts([
+        `chrome-extension://x/${ATHLETE_PANEL_PAGE}?tabId=7`,
+      ]);
+
+      expect(await isAthletePanelOpenForTab(7)).toBe(true);
+      expect(getContexts).toHaveBeenCalledWith({
+        contextTypes: ['SIDE_PANEL'],
+      });
+    });
+
+    it('should be false when the open panel belongs to another tab', async () => {
+      withContexts([`chrome-extension://x/${ATHLETE_PANEL_PAGE}?tabId=70`]);
+
+      expect(await isAthletePanelOpenForTab(7)).toBe(false);
+    });
+
+    it('should be false when the browser cannot list contexts', async () => {
+      expect(await isAthletePanelOpenForTab(7)).toBe(false);
+    });
+  });
+
+  describe('closeAthletePanelForTab', () => {
+    it('should use sidePanel.close when the browser has it', () => {
+      const close = vi.fn(() => Promise.resolve());
+      (sidePanel as SidePanelMock & { close?: unknown }).close = close;
+
+      closeAthletePanelForTab(7);
+
+      expect(close).toHaveBeenCalledWith({ tabId: 7 });
+      expect(sidePanel.setOptions).not.toHaveBeenCalled();
+    });
+
+    it('should disable then re-enable the panel for the tab otherwise', async () => {
+      closeAthletePanelForTab(7);
+      await vi.waitFor(() =>
+        expect(sidePanel.setOptions).toHaveBeenCalledTimes(2)
+      );
+
+      expect(sidePanel.setOptions).toHaveBeenNthCalledWith(1, {
+        tabId: 7,
+        enabled: false,
+      });
+      expect(sidePanel.setOptions).toHaveBeenNthCalledWith(2, {
+        tabId: 7,
+        path: `${ATHLETE_PANEL_PAGE}?tabId=7`,
+        enabled: true,
+      });
     });
   });
 });

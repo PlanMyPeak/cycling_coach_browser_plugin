@@ -15,6 +15,7 @@ import {
 } from '@/hooks/useAthletePanelChipLink';
 import { OPEN_ATHLETE_PANEL_MESSAGE } from '@/services/athletePanelService';
 import { parseTrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRoute';
+import { parseTrainingPeaksSelfCalendar } from '@/utils/trainingPeaksTabAthlete';
 
 const HOST_ID = 'planmypeak-athlete-panel-chip';
 const SOURCE = readFileSync('src/content/athletePanelChip.ts', 'utf8');
@@ -171,15 +172,31 @@ describe('athlete panel chip', () => {
       '#calendar/athletes/-1',
       '#calendar/athletes/41.5',
       '#calendar/athletes/4100001?x=1',
+      '#calendar/',
+      '#calendar/2026-12-14',
+      '#Calendar',
+      '#calendarx',
     ]) {
       await navigate(fragment);
 
+      // Shown wherever the panel could find an athlete: a route, or an
+      // athlete's own calendar (which only the panel can confirm).
+      const url = `https://app.trainingpeaks.com/${fragment}`;
       const expected =
-        parseTrainingPeaksAthleteRoute(
-          `https://app.trainingpeaks.com/${fragment}`
-        ) !== null;
+        parseTrainingPeaksAthleteRoute(url) !== null ||
+        parseTrainingPeaksSelfCalendar(url) !== null;
       expect(isShown(), fragment).toBe(expected);
     }
+  });
+
+  it('should show on the bare calendar, whoever is signed in', async () => {
+    await loadChip(SUPPORTED);
+
+    await navigate('#home');
+    expect(isShown()).toBe(false);
+
+    await navigate('#calendar');
+    expect(isShown()).toBe(true);
   });
 
   it('should hide on a view without an athlete and return on an athlete view', async () => {

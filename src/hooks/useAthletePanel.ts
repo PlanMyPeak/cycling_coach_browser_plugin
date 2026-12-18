@@ -60,14 +60,19 @@ import type { ApiResponse } from '@/types/api.types';
 import { accountMatchBlocksImport } from '@/utils/accountMatch';
 import { localToday } from '@/utils/athletePanelModel';
 import { POWER_ANALYSIS_DAYS, trailingRange } from '@/utils/athletePowerModel';
-import type { PlanMyPeakEnvironment } from '@/utils/constants';
+import {
+  ATHLETE_PANEL_NOT_SERVED_CODE as NOT_SERVED_CODE,
+  type PlanMyPeakEnvironment,
+} from '@/utils/constants';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
-import type { TrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRoute';
+import type { TabAthlete } from '@/utils/trainingPeaksTabAthlete';
 
-export const ATHLETE_PANEL_QUERY_KEY = 'athletePanel';
+import {
+  ATHLETE_PANEL_QUERY_KEY,
+  PANEL_STALE_MS,
+} from '@/hooks/athletePanelQueryKeys';
 
-/** How long a panel read is trusted before a focus or revisit refetches it. */
-export const PANEL_STALE_MS = 60 * 1000;
+export { ATHLETE_PANEL_QUERY_KEY, PANEL_STALE_MS };
 
 /**
  * The power reads are trusted for longer: PlanMyPeak works each one out from
@@ -79,6 +84,8 @@ const POWER_STALE_MS = 15 * 60 * 1000;
 export type AthletePanelSection<T> =
   | { status: 'loading' }
   | { status: 'error'; retry: () => void }
+  /** PlanMyPeak does not serve this read for a person's own data yet. */
+  | { status: 'not_served' }
   | { status: 'ready'; data: T };
 
 export interface ResolvedPanelAthlete {
@@ -114,11 +121,11 @@ export type AthletePanelState =
 export interface UseAthletePanelResult {
   state: AthletePanelState;
   /** The TrainingPeaks athlete in the tab URL, resolved or not. */
-  tabAthlete: TrainingPeaksAthleteRoute | null;
+  tabAthlete: TabAthlete | null;
   environment: PlanMyPeakEnvironment;
   hostLabel: string;
-  /** Re-read everything shown for the current athlete. */
-  refresh: () => void;
+  /** Re-read everything shown for the current athlete; settles once done. */
+  refresh: () => Promise<void>;
 }
 
 export class PanelReadError extends Error {
@@ -148,8 +155,14 @@ function isSessionError(error: unknown): boolean {
   );
 }
 
+/** The background's answer for an own read PlanMyPeak does not serve yet. */
+export function isNotServedError(error: unknown): boolean {
+  return error instanceof PanelReadError && error.code === NOT_SERVED_CODE;
+}
+
 export function section<T>(query: {
   data: T | undefined;
+  error?: unknown;
   isError: boolean;
   refetch: () => unknown;
 }): AthletePanelSection<T> {
@@ -157,7 +170,9 @@ export function section<T>(query: {
     return { status: 'ready', data: query.data };
   }
   if (query.isError) {
-    return { status: 'error', retry: () => void query.refetch() };
+    return isNotServedError(query.error)
+      ? { status: 'not_served' }
+      : { status: 'error', retry: () => void query.refetch() };
   }
   return { status: 'loading' };
 }
@@ -196,7 +211,12 @@ export function useAthletePanel(
     hostLabel,
     isLoading: isEnvironmentLoading,
   } = usePlanMyPeakEnvironment();
-  const { athlete: tabAthlete, isLoading: isTabLoading } = useTabAthlete(tabId);
+  // An athlete session shows only its own data, so only beside its own
+  // TrainingPeaks calendar.
+  const { athlete: tabAthlete, isLoading: isTabLoading } = useTabAthlete(
+    tabId,
+    { athleteSession: !auth.isAuthenticated && auth.isNotCoachAccount === true }
+  );
 
   const isSettling =
     auth.isLoading || connection.isLoading || isEnvironmentLoading;
@@ -204,18 +224,22 @@ export function useAthletePanel(
     ? { kind: 'loading' }
     : !connection.isPlanMyPeakEnabled
       ? { kind: 'sign_in', reason: 'connection_off' }
-      : !auth.isAuthenticated
-        ? { kind: 'sign_in', reason: 'signed_out' }
-        : accountMatchBlocksImport(accountMatch.status)
-          ? { kind: 'mismatch' }
-          : isTabLoading
-            ? { kind: 'loading' }
-            : tabAthlete === null
-              ? { kind: 'no_athlete' }
-              : null;
+      : !auth.isAuthenticated && auth.isNotCoachAccount === null
+        ? { kind: 'loading' }
+        : !auth.isAuthenticated && auth.isNotCoachAccount !== true
+          ? { kind: 'sign_in', reason: 'signed_out' }
+          : accountMatchBlocksImport(accountMatch.status)
+            ? { kind: 'mismatch' }
+            : isTabLoading
+              ? { kind: 'loading' }
+              : tabAthlete === null
+                ? { kind: 'no_athlete' }
+                : null;
 
   const tpAthleteId = tabAthlete?.tpAthleteId ?? null;
   const tpEnvironment = tabAthlete?.tpEnvironment ?? null;
+  const selfAthlete =
+    tabAthlete?.source === 'self' ? tabAthlete.planMyPeakAthlete : null;
   const lookupKey = [
     ATHLETE_PANEL_QUERY_KEY,
     environment,
@@ -231,16 +255,25 @@ export function useAthletePanel(
         tpAthleteId: tpAthleteId as string,
         tpEnvironment: tpEnvironment as NonNullable<typeof tpEnvironment>,
       }),
-    enabled: gate === null && tpAthleteId !== null && tpEnvironment !== null,
+    enabled:
+      gate === null &&
+      selfAthlete === null &&
+      tpAthleteId !== null &&
+      tpEnvironment !== null,
     retry: false,
     staleTime: PANEL_STALE_MS,
     refetchOnMount: true,
   });
 
-  // Only a successful answer for the athlete in the key resolves anything.
+  // An athlete's own calendar was resolved by its confirmation; every other
+  // tab by the lookup. Only a successful answer resolves anything.
+  const resolution: PlanMyPeakAthleteResolution | undefined = selfAthlete
+    ? { status: 'resolved', ...selfAthlete }
+    : lookup.data;
+  const resolutionFailed = selfAthlete === null && lookup.isError;
   const resolved =
-    gate === null && !lookup.isError && lookup.data?.status === 'resolved'
-      ? lookup.data
+    gate === null && !resolutionFailed && resolution?.status === 'resolved'
+      ? resolution
       : null;
   const athleteId = resolved?.athleteId ?? null;
 
@@ -402,9 +435,13 @@ export function useAthletePanel(
     fatigueResistance: section(fatigueResistance),
   };
 
-  const refresh = useCallback((): void => {
+  const refresh = useCallback(async (): Promise<void> => {
     setNow(new Date());
-    void queryClient.invalidateQueries({ queryKey: [ATHLETE_PANEL_QUERY_KEY] });
+    // Resolves once every shown query has been read again, failed or not:
+    // a failed section says so itself.
+    await queryClient.invalidateQueries({
+      queryKey: [ATHLETE_PANEL_QUERY_KEY],
+    });
   }, [queryClient]);
 
   const refetchLookup = lookup.refetch;
@@ -415,22 +452,22 @@ export function useAthletePanel(
   let state: AthletePanelState;
   if (gate !== null) {
     state = gate;
-  } else if (lookup.isError) {
+  } else if (resolutionFailed) {
     state = isSessionError(lookup.error)
       ? { kind: 'sign_in', reason: 'signed_out' }
       : { kind: 'unavailable', retry: retryLookup };
-  } else if (lookup.data === undefined) {
+  } else if (resolution === undefined) {
     state = { kind: 'resolving' };
-  } else if (lookup.data.status === 'not_linked') {
+  } else if (resolution.status === 'not_linked') {
     state = { kind: 'not_linked' };
-  } else if (lookup.data.status === 'unsupported') {
+  } else if (resolution.status === 'unsupported') {
     state = { kind: 'unsupported' };
   } else {
     state = {
       kind: 'athlete',
       athlete: {
-        athleteId: lookup.data.athleteId,
-        displayName: lookup.data.displayName,
+        athleteId: resolution.athleteId,
+        displayName: resolution.displayName,
       },
       ...sections,
     };

@@ -1,7 +1,58 @@
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import {
+  act,
+  renderHook as renderBareHook,
+  waitFor,
+} from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { useTabAthlete } from '@/hooks/useTabAthlete';
+
+/** Every render gets a fresh query client, so no account answer is shared. */
+function renderHook<T>(
+  hook: () => T
+): ReturnType<typeof renderBareHook<T, unknown>> {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return renderBareHook(hook, {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
+  });
+}
+
+function selfAccountAnswer(answer: unknown): void {
+  vi.mocked(chrome.runtime.sendMessage).mockImplementation(((message: {
+    type: string;
+  }) =>
+    Promise.resolve(
+      message.type === 'RESOLVE_PLANMYPEAK_SELF_ACCOUNT'
+        ? answer
+        : { success: false, error: { message: 'unexpected' } }
+    )) as never);
+}
+
+const CONFIRMED = {
+  success: true,
+  data: {
+    kind: 'athlete',
+    tpAthleteId: '4100001',
+    tpEnvironment: 'production',
+    athleteId: '00000000-0000-4000-8000-000000000001',
+    displayName: 'Example Athlete',
+  },
+};
+
+function selfAccountRequests(): number {
+  return vi
+    .mocked(chrome.runtime.sendMessage)
+    .mock.calls.filter(
+      (call) =>
+        (call[0] as { type?: string }).type ===
+        'RESOLVE_PLANMYPEAK_SELF_ACCOUNT'
+    ).length;
+}
 
 type UpdatedListener = (
   tabId: number,
@@ -34,7 +85,10 @@ describe('useTabAthlete', () => {
     expect(result.current.athlete).toEqual({
       tpAthleteId: '4100001',
       tpEnvironment: 'production',
+      source: 'route',
     });
+    // A coach route needs no account.
+    expect(selfAccountRequests()).toBe(0);
   });
 
   it('should follow a fragment change reported by tabs.onUpdated', async () => {
@@ -119,5 +173,124 @@ describe('useTabAthlete', () => {
     unmount();
 
     expect(chrome.tabs.onUpdated.removeListener).toHaveBeenCalledWith(listener);
+  });
+
+  describe("an athlete's own calendar", () => {
+    beforeEach(() => {
+      tabAt(`${BASE}#calendar`);
+    });
+
+    it('should resolve to the confirmed account and wait for it', async () => {
+      selfAccountAnswer(CONFIRMED);
+      const { result } = renderHook(() => useTabAthlete(TAB_ID));
+
+      await waitFor(() => expect(result.current.athlete).not.toBeNull());
+      expect(result.current).toEqual({
+        athlete: {
+          tpAthleteId: '4100001',
+          tpEnvironment: 'production',
+          source: 'self',
+          planMyPeakAthlete: {
+            athleteId: CONFIRMED.data.athleteId,
+            displayName: CONFIRMED.data.displayName,
+          },
+        },
+        isLoading: false,
+      });
+      expect(selfAccountRequests()).toBe(1);
+    });
+
+    it('should be loading, not empty, while the account is asked', async () => {
+      let answer: (value: unknown) => void = () => undefined;
+      vi.mocked(chrome.runtime.sendMessage).mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }) as never
+      );
+      const { result } = renderHook(() => useTabAthlete(TAB_ID));
+
+      await waitFor(() => expect(selfAccountRequests()).toBe(1));
+      expect(result.current).toEqual({ athlete: null, isLoading: true });
+
+      await act(async () => answer(CONFIRMED));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.athlete?.source).toBe('self');
+    });
+
+    it.each([
+      ['a coach session', { success: true, data: { kind: 'not_athlete' } }],
+      [
+        'an unconfirmed athlete',
+        { success: true, data: { kind: 'unconfirmed' } },
+      ],
+      ['a failure', { success: false, error: { message: 'Forbidden' } }],
+    ])('should have no athlete for %s', async (_label, answer) => {
+      selfAccountAnswer(answer);
+      const { result } = renderHook(() => useTabAthlete(TAB_ID));
+
+      await waitFor(() => expect(selfAccountRequests()).toBe(1));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.athlete).toBeNull();
+    });
+
+    it('should not let a confirmed athlete resolve another athlete route', async () => {
+      selfAccountAnswer(CONFIRMED);
+      const { result } = renderHook(() => useTabAthlete(TAB_ID));
+      await waitFor(() => expect(result.current.athlete).not.toBeNull());
+
+      act(() =>
+        updatedListener()(TAB_ID, { url: `${BASE}#calendar/athletes/4100002` })
+      );
+
+      expect(result.current.athlete).toBeNull();
+    });
+  });
+
+  describe('a PlanMyPeak athlete session on a coach route', () => {
+    const OPTIONS = { athleteSession: true };
+
+    it("should show nothing beside another TrainingPeaks user's athlete route", async () => {
+      tabAt(`${BASE}#calendar/athletes/4100002`);
+      selfAccountAnswer({ success: true, data: { kind: 'unconfirmed' } });
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID, OPTIONS));
+
+      await waitFor(() => expect(selfAccountRequests()).toBe(1));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.athlete).toBeNull();
+    });
+
+    it('should not resolve the route when the account cannot be confirmed', async () => {
+      tabAt(`${BASE}#calendar/athletes/4100001`);
+      selfAccountAnswer({ success: false, error: { message: 'Forbidden' } });
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID, OPTIONS));
+
+      await waitFor(() => expect(selfAccountRequests()).toBe(1));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.athlete).toBeNull();
+    });
+
+    it("should resolve the route of the athlete's own TrainingPeaks id", async () => {
+      tabAt(`${BASE}#calendar/athletes/4100001`);
+      selfAccountAnswer(CONFIRMED);
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID, OPTIONS));
+
+      await waitFor(() => expect(result.current.athlete).not.toBeNull());
+      expect(result.current.athlete).toMatchObject({
+        tpAthleteId: '4100001',
+        source: 'route',
+      });
+    });
+
+    it('should not ask for the account on a route for a coach session', async () => {
+      tabAt(`${BASE}#calendar/athletes/4100002`);
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID));
+
+      await waitFor(() => expect(result.current.athlete).not.toBeNull());
+      expect(selfAccountRequests()).toBe(0);
+    });
   });
 });

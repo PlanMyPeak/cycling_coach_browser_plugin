@@ -38,11 +38,10 @@ function decodeBase64Url(segment: string): string | null {
   }
 }
 
-/**
- * The token's expiry in epoch milliseconds, or null when the value is not a
- * decodable JWT or has no usable `exp` claim.
- */
-export function readJwtExpiry(token: string | null | undefined): number | null {
+/** The token's payload object, or null when it is not a decodable JWT. */
+function readJwtPayload(
+  token: string | null | undefined
+): Record<string, unknown> | null {
   if (typeof token !== 'string') {
     return null;
   }
@@ -64,16 +63,34 @@ export function readJwtExpiry(token: string | null | undefined): number | null {
     return null;
   }
 
-  if (typeof payload !== 'object' || payload === null) {
-    return null;
-  }
+  return typeof payload === 'object' && payload !== null
+    ? (payload as Record<string, unknown>)
+    : null;
+}
 
-  const exp = (payload as { exp?: unknown }).exp;
+/**
+ * The token's expiry in epoch milliseconds, or null when the value is not a
+ * decodable JWT or has no usable `exp` claim.
+ */
+export function readJwtExpiry(token: string | null | undefined): number | null {
+  const exp = readJwtPayload(token)?.exp;
   if (typeof exp !== 'number' || !Number.isFinite(exp) || exp <= 0) {
     return null;
   }
 
   return exp * 1000;
+}
+
+/**
+ * The token's `sub` claim (the signed-in user), or null. Stable across
+ * refreshes of the same session, so it tells one account from another; it is
+ * not verified and never used to authorize anything.
+ */
+export function readJwtSubject(
+  token: string | null | undefined
+): string | null {
+  const sub = readJwtPayload(token)?.sub;
+  return typeof sub === 'string' && sub.length > 0 ? sub : null;
 }
 
 /**

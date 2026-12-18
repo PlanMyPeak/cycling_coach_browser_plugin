@@ -69,6 +69,17 @@ export interface ValidateMyPeakTokenMessage {
 }
 
 /**
+ * Answer to VALIDATE_MY_PEAK_TOKEN. `reason: 'not_coach'` means the session is
+ * valid but belongs to an account without a coach profile (an athlete), which
+ * the extension cannot act for.
+ */
+export interface MyPeakTokenValidationResult {
+  valid: boolean;
+  userId?: string;
+  reason?: 'not_coach';
+}
+
+/**
  * Refresh a provider's captured token by opening a temporary background tab
  * on the site and closing it once the token lands. Never touches the coach's
  * own tabs. Handled in the background so it completes if the popup closes.
@@ -565,6 +576,14 @@ export interface ResolvePlanMyPeakAthleteMessage {
   tpEnvironment: TrainingPeaksEnvironment;
 }
 
+/**
+ * Who the signed-in PlanMyPeak and TrainingPeaks accounts are, for an
+ * athlete's own calendar. Carries nothing: both are read from stored sessions.
+ */
+export interface ResolvePlanMyPeakSelfAccountMessage {
+  type: 'RESOLVE_PLANMYPEAK_SELF_ACCOUNT';
+}
+
 export interface GetPlanMyPeakAthleteTrainingLoadMessage {
   type: 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD';
   athleteId: string;
@@ -653,6 +672,8 @@ export interface GetPlanMyPeakActivityEffortsMessage {
 export interface GetPlanMyPeakActivityComparisonMessage {
   type: 'GET_PLANMYPEAK_ACTIVITY_COMPARISON';
   activityId: string;
+  /** The resolved athlete; the background picks own or coach routes by it. */
+  athleteId: string;
 }
 
 export interface ReportUiErrorMessage {
@@ -734,6 +755,7 @@ export type RuntimeMessage =
   | ClaimCapturedWorkoutsMessage
   | ReportUiErrorMessage
   | ResolvePlanMyPeakAthleteMessage
+  | ResolvePlanMyPeakSelfAccountMessage
   | GetPlanMyPeakAthleteTrainingLoadMessage
   | GetPlanMyPeakAthleteWeekMessage
   | GetPlanMyPeakAthleteProfileMessage

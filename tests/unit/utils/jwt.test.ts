@@ -3,6 +3,7 @@ import {
   ACCESS_TOKEN_EXPIRY_SKEW_MS,
   isAccessTokenExpired,
   readJwtExpiry,
+  readJwtSubject,
 } from '@/utils/jwt';
 import { TOKEN_EXPIRY_MS } from '@/utils/constants';
 
@@ -92,5 +93,21 @@ describe('isAccessTokenExpired', () => {
 
   it('should leave an undecodable token with no capture time to the server', () => {
     expect(isAccessTokenExpired('opaque', null, NOW)).toBe(false);
+  });
+});
+
+describe('readJwtSubject', () => {
+  it('should read the sub claim', () => {
+    expect(readJwtSubject(makeJwt({ sub: 'user-1', exp: 1 }))).toBe('user-1');
+  });
+
+  it.each([
+    ['no sub', makeJwt({ exp: 1 })],
+    ['an empty sub', makeJwt({ sub: '' })],
+    ['a numeric sub', makeJwt({ sub: 42 })],
+    ['not a JWT', 'opaque-token'],
+    ['null', null],
+  ])('should be null for %s', (_label, token) => {
+    expect(readJwtSubject(token)).toBeNull();
   });
 });

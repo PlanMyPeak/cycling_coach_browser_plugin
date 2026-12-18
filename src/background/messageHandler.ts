@@ -18,6 +18,7 @@ import type {
   AuthRefreshProvider,
   BeginPlanMyPeakAuthRunResult,
   PlanMyPeakAuthRunScoped,
+  MyPeakTokenValidationResult,
 } from '@/types';
 import {
   beginAuthRun,
@@ -42,6 +43,7 @@ import {
   handleGetPlanMyPeakAthleteWeek,
   handleGetPlanMyPeakAthleteWellness,
   handleResolvePlanMyPeakAthlete,
+  handleResolvePlanMyPeakSelfAccount,
 } from '@/background/athletePanel/handlers';
 import type {
   PlanMyPeakAthleteResolution,
@@ -75,7 +77,12 @@ import type {
   ApiResponse,
 } from '@/types/api.types';
 import type { PlanFolder } from '@/schemas/trainingPlan.schema';
-import { PlanMyPeakCoachSessionSchema } from '@/schemas/planMyPeakApi.schema';
+import {
+  PlanMyPeakCoachSessionSchema,
+  isPlanMyPeakNonCoachSession,
+  type PlanMyPeakAccountKindRecord,
+} from '@/schemas/planMyPeakApi.schema';
+import { readJwtSubject } from '@/utils/jwt';
 import type {
   PlanMyPeakPlanLibrary,
   PlanMyPeakPlanSummary,
@@ -559,10 +566,7 @@ async function handleRefreshProviderAuth(
  * (local and production) authenticates through its own backend rather than
  * Supabase directly, so this avoids any dependency on a Supabase anon API key.
  */
-async function handleValidateMyPeakToken(): Promise<{
-  valid: boolean;
-  userId?: string;
-}> {
+async function handleValidateMyPeakToken(): Promise<MyPeakTokenValidationResult> {
   try {
     logger.debug('Starting MyPeak token validation...');
 
@@ -593,6 +597,30 @@ async function handleValidateMyPeakToken(): Promise<{
 }
 
 /**
+ * Record which kind of account a token belongs to, keyed by its subject, so
+ * the popup can draw the right layout on its next open before validation
+ * answers. Best effort: a failed write only costs that head start.
+ */
+async function rememberPlanMyPeakAccountKind(
+  token: string,
+  kind: PlanMyPeakAccountKindRecord['kind']
+): Promise<void> {
+  const subject = readJwtSubject(token);
+  try {
+    if (subject === null) {
+      await chrome.storage.local.remove(STORAGE_KEYS.MYPEAK_ACCOUNT_KIND);
+      return;
+    }
+    const record: PlanMyPeakAccountKindRecord = { subject, kind };
+    await chrome.storage.local.set({
+      [STORAGE_KEYS.MYPEAK_ACCOUNT_KIND]: record,
+    });
+  } catch (error) {
+    logger.debug('Could not record the PlanMyPeak account kind', error);
+  }
+}
+
+/**
  * Validate a PlanMyPeak token against the app's own backend.
  *
  * The portal (local and production) authenticates through its `/api/backend/*`
@@ -602,10 +630,9 @@ async function handleValidateMyPeakToken(): Promise<{
  * token. `getPlanMyPeakAppUrl()` resolves to whichever environment is selected
  * in Settings — the portal, staging, or the local dev app.
  */
-async function validateMyPeakTokenViaAppBackend(token: string): Promise<{
-  valid: boolean;
-  userId?: string;
-}> {
+async function validateMyPeakTokenViaAppBackend(
+  token: string
+): Promise<MyPeakTokenValidationResult> {
   const appUrl = await getPlanMyPeakAppUrl();
   const endpoint = `${appUrl}/api/backend/me`;
   logger.debug('Validating MyPeak token via app backend endpoint:', endpoint);
@@ -619,7 +646,17 @@ async function validateMyPeakTokenViaAppBackend(token: string): Promise<{
   });
 
   if (response.ok) {
-    const coach = PlanMyPeakCoachSessionSchema.parse(await response.json());
+    const body: unknown = await response.json();
+    if (isPlanMyPeakNonCoachSession(body)) {
+      // A signed-in athlete (or any account without a coach profile). Normal
+      // use, not breakage: no health event, and the token is kept so the
+      // popup can say which account is the problem.
+      logger.info('MyPeak session has no coach profile');
+      await rememberPlanMyPeakAccountKind(token, 'athlete');
+      return { valid: false, reason: 'not_coach' };
+    }
+    const coach = PlanMyPeakCoachSessionSchema.parse(body);
+    await rememberPlanMyPeakAccountKind(token, 'coach');
     logger.info('MyPeak token is valid, coach:', coach?.id);
     captureTelemetry({
       name: 'extension_auth_validation',
@@ -1957,6 +1994,9 @@ export async function handleMessage(
     // Athlete side panel reads: extension pages only, gated in the handlers.
     case 'RESOLVE_PLANMYPEAK_ATHLETE':
       return await handleResolvePlanMyPeakAthlete(message, sender);
+
+    case 'RESOLVE_PLANMYPEAK_SELF_ACCOUNT':
+      return await handleResolvePlanMyPeakSelfAccount(sender);
 
     case 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD':
       return await handleGetPlanMyPeakAthleteTrainingLoad(message, sender);

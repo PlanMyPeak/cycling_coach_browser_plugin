@@ -14,6 +14,7 @@ vi.mock('@/services/authRefreshService', () => ({
 }));
 
 import { handleMessage } from '@/background/messageHandler';
+import { clearSessionAthleteCache } from '@/background/athletePanel/sessionAthlete';
 import { captureTelemetry } from '@/services/telemetryService';
 import { STORAGE_KEYS } from '@/utils/constants';
 import type { RuntimeMessage } from '@/types';
@@ -60,9 +61,35 @@ const EFFORTS: RuntimeMessage = {
 const COMPARISON: RuntimeMessage = {
   type: 'GET_PLANMYPEAK_ACTIVITY_COMPARISON',
   activityId: ACTIVITY_ID,
+  athleteId: ATHLETE_ID,
 };
 
 const fetchMock = vi.fn();
+
+/** A coach with no athlete profile: every read goes to the coach routes. */
+const COACH_ONLY_SESSION = { coach: { id: 'coach-1' }, athlete: null };
+let sessionBody: unknown = COACH_ONLY_SESSION;
+let meRequests = 0;
+
+/**
+ * The session's `/me` read, answered and counted outside `fetchMock` so the
+ * reads under test keep their own request lists.
+ */
+function fetchWithCoachSession(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  if (new URL(String(input)).pathname === '/api/backend/me') {
+    meRequests += 1;
+    return Promise.resolve(
+      new Response(JSON.stringify(sessionBody), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+  }
+  return fetchMock(input, init) as Promise<Response>;
+}
 
 function base64Url(value: string): string {
   return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -231,7 +258,10 @@ describe('activity view messages', () => {
   beforeEach(async () => {
     fetchMock.mockReset();
     vi.mocked(captureTelemetry).mockClear();
-    vi.stubGlobal('fetch', fetchMock);
+    clearSessionAthleteCache();
+    sessionBody = COACH_ONLY_SESSION;
+    meRequests = 0;
+    vi.stubGlobal('fetch', fetchWithCoachSession);
     await chrome.storage.local.set({
       [STORAGE_KEYS.PLANMYPEAK_ENVIRONMENT]: 'production',
       [STORAGE_KEYS.MYPEAK_AUTH_TOKEN]: jwt(),
@@ -259,6 +289,7 @@ describe('activity view messages', () => {
           });
         }
         expect(fetchMock).not.toHaveBeenCalled();
+        expect(meRequests).toBe(0);
         expect(captureTelemetry).not.toHaveBeenCalled();
       }
     );
@@ -328,6 +359,7 @@ describe('activity view messages', () => {
         )
       ).toEqual({ success: true, data: { status: 'not_available' } });
       expect(fetchMock).not.toHaveBeenCalled();
+      expect(meRequests).toBe(0);
     });
 
     it.each([
@@ -344,6 +376,7 @@ describe('activity view messages', () => {
         )
       ).toMatchObject({ success: false });
       expect(fetchMock).not.toHaveBeenCalled();
+      expect(meRequests).toBe(0);
     });
   });
 
@@ -641,6 +674,7 @@ describe('activity view messages', () => {
         )
       ).toMatchObject({ success: false });
       expect(fetchMock).not.toHaveBeenCalled();
+      expect(meRequests).toBe(0);
     });
 
     it('should report a failed read with no activity or athlete information', async () => {
@@ -896,6 +930,190 @@ describe('activity view messages', () => {
       expect(vi.mocked(captureTelemetry).mock.calls[0][0]).toMatchObject({
         operation: 'activity_comparison',
         httpStatus: 503,
+      });
+    });
+  });
+
+  describe("a person's own activity", () => {
+    beforeEach(() => {
+      sessionBody = {
+        coach: null,
+        athlete: { id: ATHLETE_ID, timeZone: 'UTC' },
+      };
+    });
+
+    it('should read the own review from the athlete route, with feedback not yet released', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          reviewBody({ feedback: null, feedbackStatus: 'none' })
+        )
+      );
+
+      const response = await handleMessage(REVIEW, panelSender);
+
+      expect(requestedPaths()).toEqual([
+        `/api/backend/athlete/me/activities/${ACTIVITY_ID}/review`,
+      ]);
+      expect(response).toMatchObject({ success: true });
+    });
+
+    it('should leave the coach-only compliance assessment out of an own review', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, reviewBody()));
+
+      const response = await handleMessage(REVIEW, panelSender);
+
+      expect(response).toMatchObject({
+        success: true,
+        data: { compliance: null },
+      });
+      expect(JSON.stringify(response)).not.toContain(
+        'Held the targets until the last repeat.'
+      );
+    });
+
+    it('should read the narrower athlete review and show its detected segments as sent', async () => {
+      const body = reviewBody() as {
+        feedback: Record<string, unknown>;
+        pythonAnalysis: Record<string, unknown>;
+      };
+      const {
+        overallCompliance: _score,
+        generatedBy: _by,
+        ...athleteFeedback
+      } = body.feedback;
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(200, {
+          ...body,
+          complianceSummary: null,
+          feedback: athleteFeedback,
+          pythonAnalysis: {
+            ...body.pythonAnalysis,
+            context: { athlete_ftp: 245 },
+          },
+        })
+      );
+
+      const response = await handleMessage(REVIEW, panelSender);
+
+      expect(response).toMatchObject({
+        success: true,
+        data: {
+          compliance: null,
+          feedback: { narrative: 'Steady ride.' },
+          profile: {
+            ftpWatts: 245,
+            detectedSegments: [{ id: 1, type: 'work' }],
+          },
+        },
+      });
+    });
+
+    it('should keep the compliance assessment on a coached review', async () => {
+      sessionBody = COACH_ONLY_SESSION;
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, reviewBody()));
+
+      expect(await handleMessage(REVIEW, panelSender)).toMatchObject({
+        success: true,
+        data: {
+          compliance: {
+            score: 7,
+            summary: 'Held the targets until the last repeat.',
+          },
+        },
+      });
+    });
+
+    it('should still refuse an own review that names another athlete', async () => {
+      const body = reviewBody({ feedback: null }) as {
+        activity: Record<string, unknown>;
+      };
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(200, {
+          ...body,
+          activity: { ...body.activity, athleteId: OTHER_ATHLETE_ID },
+        })
+      );
+
+      const response = await handleMessage(REVIEW, panelSender);
+
+      expect(response).toMatchObject({ success: false });
+      expect(JSON.stringify(response)).not.toContain('Sweet spot');
+    });
+
+    it('should read the own comparison before it is released', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(200, {
+          activityId: ACTIVITY_ID,
+          eligible: true,
+          comparison: null,
+          sessions: [],
+          droppedMatches: [],
+        })
+      );
+
+      expect(await handleMessage(COMPARISON, panelSender)).toMatchObject({
+        success: true,
+        data: { verdict: null, narrative: null },
+      });
+      expect(requestedPaths()).toEqual([
+        `/api/backend/athlete/me/activities/${ACTIVITY_ID}/comparison`,
+      ]);
+    });
+
+    const OWN_LOOKUP_PATH =
+      '/api/backend/athlete/me/activities/lookup/training-peaks/9000001';
+
+    it('should look up an own workout through the athlete route only', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(200, { activityId: ACTIVITY_ID })
+      );
+
+      expect(await handleMessage(RESOLVE, panelSender)).toEqual({
+        success: true,
+        data: { status: 'resolved', activityId: ACTIVITY_ID },
+      });
+      expect(requestedPaths()).toEqual([OWN_LOOKUP_PATH]);
+    });
+
+    it("should read PlanMyPeak's not_found answer as no activity", async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(404, { code: 'not_found', message: 'Activity not found.' })
+      );
+
+      expect(await handleMessage(RESOLVE, panelSender)).toEqual({
+        success: true,
+        data: { status: 'not_available' },
+      });
+      expect(captureTelemetry).not.toHaveBeenCalled();
+    });
+
+    it('should read a 404 from a route that is not served as not served yet, unreported', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(404, {
+          message: 'Route GET:/x not found',
+          error: 'Not Found',
+          statusCode: 404,
+        })
+      );
+
+      expect(await handleMessage(RESOLVE, panelSender)).toMatchObject({
+        success: false,
+        error: { code: 'NOT_SERVED' },
+      });
+      expect(captureTelemetry).not.toHaveBeenCalled();
+    });
+
+    it('should keep the meaning of a not_found answer to an own review', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(404, { code: 'not_found', message: 'Activity not found.' })
+      );
+
+      const response = await handleMessage(REVIEW, panelSender);
+
+      expect(response).toMatchObject({
+        success: false,
+        error: { status: 404, code: 'NOT_FOUND' },
       });
     });
   });

@@ -9,6 +9,8 @@
 
 import { z } from 'zod';
 
+import type { TrainingPeaksEnvironment } from '@/utils/constants';
+
 /**
  * A PlanMyPeak athlete id as it may appear in a URL path: letters, digits and
  * hyphens only. Anything else is refused before it can be put in a request.
@@ -60,6 +62,33 @@ export const PlanMyPeakTrainingLoadResponseSchema = z.discriminatedUnion(
     }),
   ]
 );
+
+/**
+ * A person's own daily fitness, which PlanMyPeak's athlete routes serve
+ * inside the weekly summary (`dailyFitness=true`) rather than as a training
+ * load route. Same day fields as the coach route; `available` is per week.
+ * Only `dailyFitness` is parsed; a week without it counts as unavailable.
+ */
+export const PlanMyPeakOwnDailyFitnessResponseSchema = z.object({
+  weeks: z.array(
+    z.object({
+      dailyFitness: z
+        .discriminatedUnion('available', [
+          z.object({
+            available: z.literal(true),
+            days: z.array(
+              TrainingLoadDaySchema.extend({
+                warmUp: z.boolean().optional().default(false),
+                projected: z.boolean().optional().default(false),
+              })
+            ),
+          }),
+          z.object({ available: z.literal(false) }),
+        ])
+        .optional(),
+    })
+  ),
+});
 
 export type PlanMyPeakTrainingLoadResponse = z.infer<
   typeof PlanMyPeakTrainingLoadResponseSchema
@@ -148,6 +177,86 @@ export type PlanMyPeakAthleteResolution =
     }
   | { status: 'not_linked' }
   | { status: 'unsupported' };
+
+/**
+ * The PlanMyPeak athlete id of the session's own athlete profile, read from
+ * `/me`, or null when the session has none.
+ *
+ * An athlete session, and a coach who is also an athlete, answer with an
+ * `athlete` profile; whether `coach` is also set does not matter here. Having
+ * an athlete profile is not what makes a calendar the user's own: that needs
+ * the lookup to name this same athlete (`confirmAthleteAccount`). Only the id
+ * is read: the profile's name, email and the athlete's own coach are never
+ * kept. A missing or malformed id is "no athlete profile", never a guess.
+ */
+export function readPlanMyPeakSessionAthleteId(body: unknown): string | null {
+  return readPlanMyPeakSessionAthlete(body)?.athleteId ?? null;
+}
+
+/** The session's own athlete profile: its id and time zone, nothing else. */
+export interface PlanMyPeakSessionAthlete {
+  athleteId: string;
+  /** Null when PlanMyPeak has none or it is blank. */
+  timeZone: string | null;
+}
+
+/**
+ * The session's own athlete profile from `/me`, or null when it has none.
+ * `/me` is also the only athlete read of the profile: PlanMyPeak serves no
+ * athlete version of the coach's athlete record, so the panel's time zone
+ * for a person's own data comes from here.
+ */
+export function readPlanMyPeakSessionAthlete(
+  body: unknown
+): PlanMyPeakSessionAthlete | null {
+  if (typeof body !== 'object' || body === null) {
+    return null;
+  }
+  const session = body as { athlete?: unknown };
+  const athlete = session.athlete as
+    | { id?: unknown; timeZone?: unknown }
+    | null
+    | undefined;
+  if (
+    typeof athlete !== 'object' ||
+    athlete === null ||
+    !isPlanMyPeakAthleteId(athlete.id)
+  ) {
+    return null;
+  }
+  return {
+    athleteId: athlete.id,
+    timeZone:
+      typeof athlete.timeZone === 'string' && athlete.timeZone.trim()
+        ? athlete.timeZone.trim()
+        : null,
+  };
+}
+
+export const PlanMyPeakSessionAthleteSchema = z
+  .unknown()
+  .transform(readPlanMyPeakSessionAthlete);
+
+/**
+ * Who the signed-in accounts are, for the athlete's own calendar.
+ *
+ * - `athlete`: PlanMyPeak's athlete session and the signed-in TrainingPeaks
+ *   user are the same person, confirmed by PlanMyPeak's self-lookup.
+ *   `tpAthleteId` is that TrainingPeaks user.
+ * - `not_athlete`: the PlanMyPeak session has no athlete profile.
+ * - `unconfirmed`: an athlete session whose TrainingPeaks user PlanMyPeak does
+ *   not name as that athlete, or that cannot be checked here.
+ */
+export type PlanMyPeakSelfAccount =
+  | {
+      kind: 'athlete';
+      tpAthleteId: string;
+      tpEnvironment: TrainingPeaksEnvironment;
+      athleteId: string;
+      displayName: string;
+    }
+  | { kind: 'not_athlete' }
+  | { kind: 'unconfirmed' };
 
 /** One completed (never projected) day of the fitness series, at full precision. */
 export interface PlanMyPeakAthleteLoadDay {

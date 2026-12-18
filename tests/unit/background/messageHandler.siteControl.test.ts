@@ -186,6 +186,7 @@ describe('messageHandler site-control routing', () => {
     it('should not route athlete side panel types from the page', async () => {
       for (const type of [
         'RESOLVE_PLANMYPEAK_ATHLETE',
+        'RESOLVE_PLANMYPEAK_SELF_ACCOUNT',
         'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD',
         'GET_PLANMYPEAK_ATHLETE_WEEK',
         'GET_PLANMYPEAK_ATHLETE_PROFILE',
@@ -421,6 +422,7 @@ describe('messageHandler site-control routing', () => {
       // Athlete resolution and athlete data are for extension pages only.
       for (const type of [
         'RESOLVE_PLANMYPEAK_ATHLETE',
+        'RESOLVE_PLANMYPEAK_SELF_ACCOUNT',
         'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD',
         'GET_PLANMYPEAK_ATHLETE_WEEK',
         'GET_PLANMYPEAK_ATHLETE_PROFILE',

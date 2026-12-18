@@ -327,15 +327,22 @@ export function plannedStepsOf(
 /**
  * Whether PlanMyPeak offers the detected segments: on a performance report
  * whenever it has any, on a compliance report once its score reaches 6.
+ * A person's own review carries no score: PlanMyPeak applies that rule
+ * before sending, so the list it sends is the list to show.
  */
 export function detectedSegmentsOffered(
   performanceReport: boolean,
   overallCompliance: number | null,
-  count: number
+  count: number,
+  ownReview = false
 ): boolean {
-  return performanceReport
-    ? count > 0
-    : overallCompliance !== null && overallCompliance >= 6;
+  if (performanceReport) {
+    return count > 0;
+  }
+  if (overallCompliance === null) {
+    return ownReview && count > 0;
+  }
+  return overallCompliance >= 6;
 }
 
 // ── The planned workout as prescribed ───────────────────────────────────────
@@ -499,6 +506,8 @@ export function buildActivityProfile(input: {
   detectedSegments: readonly DetectedSegment[];
   performanceReport: boolean;
   overallCompliance: number | null;
+  /** A person's own review, whose segments PlanMyPeak already chose. */
+  ownReview?: boolean;
 }): ActivityProfile | null {
   if (input.recording === null) {
     return null;
@@ -506,7 +515,8 @@ export function buildActivityProfile(input: {
   const offered = detectedSegmentsOffered(
     input.performanceReport,
     input.overallCompliance,
-    input.detectedSegments.length
+    input.detectedSegments.length,
+    input.ownReview === true
   );
   const workout = expandPlannedWorkout(
     input.plannedStructure,

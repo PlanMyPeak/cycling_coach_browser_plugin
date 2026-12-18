@@ -16,8 +16,12 @@ import {
   formatTokenAge,
   buildProviderStatusLabel,
   AUTH_STATUS_STRINGS,
+  isPlanMyPeakAthleteSession,
+  planMyPeakRowError,
+  planMyPeakSignInHint,
 } from '@/utils/uiStrings';
 import { AuthRow } from './shared/AuthRow';
+import { PlanMyPeakAthleteNotice } from './shared/PlanMyPeakAthleteNotice';
 
 export function AuthStatus(): ReactElement {
   const {
@@ -99,9 +103,14 @@ export function AuthStatus(): ReactElement {
     myPeakError
   );
 
-  const myPeakSubtitle = isMyPeakAuthenticated
+  // An athlete's sign-in is correct: the row is green, and a notice below it
+  // says that importing needs a coach account.
+  const isMyPeakAthlete = isPlanMyPeakAthleteSession(myPeakError);
+  const isMyPeakSignedIn = isMyPeakAuthenticated || isMyPeakAthlete;
+
+  const myPeakSubtitle = isMyPeakSignedIn
     ? `${AUTH_STATUS_STRINGS.TOKEN_AGE_PREFIX} ${formatTokenAge(myPeakTokenAge)} ${AUTH_STATUS_STRINGS.PLANMYPEAK.SUPABASE_SUFFIX}`
-    : AUTH_STATUS_STRINGS.PLANMYPEAK.openToSignIn(planMyPeakHostLabel);
+    : planMyPeakSignInHint(planMyPeakHostLabel, myPeakError);
 
   const myPeakTooltip = isMyPeakAuthenticated
     ? `PlanMyPeak (${planMyPeakHostLabel}) Supabase token obtained ${formatTokenAge(myPeakTokenAge)}`
@@ -143,12 +152,13 @@ export function AuthStatus(): ReactElement {
       <AuthRow
         label={myPeakLabel}
         isLoading={isMyPeakLoading}
-        isAuthenticated={isMyPeakAuthenticated}
-        error={myPeakError}
+        isAuthenticated={isMyPeakSignedIn}
+        error={planMyPeakRowError(myPeakError)}
         subtitle={myPeakSubtitle}
         title={myPeakTooltip}
         onRefresh={handleMyPeakRefresh}
       />
+      {isMyPeakAthlete && !isMyPeakLoading ? <PlanMyPeakAthleteNotice /> : null}
       {myPeakAuthRefresh.message ? (
         <p className="mt-1 text-xs text-gray-600" role="status">
           {myPeakAuthRefresh.message}
