@@ -40,6 +40,7 @@ import {
 } from './IntegrationHelpModal';
 import { DebugLogPanel } from './DebugLogPanel';
 import { TelemetrySettingCard } from './TelemetrySettingCard';
+import { AutoAuthRefreshSettingCard } from './AutoAuthRefreshSettingCard';
 import { AthletePanelChipSettingCard } from './AthletePanelChipSettingCard';
 import { AthletePanelSectionsCard } from './AthletePanelSectionsCard';
 
@@ -531,6 +532,8 @@ function SettingsPageContent({
           <IntervalsApiKeyBanner />
         </div>
       </OptionalConnectionCard>
+
+      <AutoAuthRefreshSettingCard />
 
       <AthletePanelChipSettingCard />
 

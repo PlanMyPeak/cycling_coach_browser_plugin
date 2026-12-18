@@ -27,10 +27,12 @@ describe('auth refresh wrappers', () => {
     expect(chrome.runtime.sendMessage).toHaveBeenNthCalledWith(1, {
       type: 'REFRESH_PROVIDER_AUTH',
       provider: 'trainingpeaks',
+      mode: 'manual',
     });
     expect(chrome.runtime.sendMessage).toHaveBeenNthCalledWith(2, {
       type: 'REFRESH_PROVIDER_AUTH',
       provider: 'planmypeak',
+      mode: 'manual',
     });
     expect(chrome.tabs.reload).not.toHaveBeenCalled();
   });
@@ -119,6 +121,44 @@ describe('useProviderAuthRefresh', () => {
       result.current.reset();
     });
     expect(result.current.status).toBe('idle');
+    expect(result.current.message).toBeNull();
+  });
+
+  it('sends auto mode and says to sign in without promising a tab', async () => {
+    vi.mocked(chrome.runtime.sendMessage).mockResolvedValue({
+      outcome: 'sign_in_required',
+    });
+
+    const { result } = renderHook(() =>
+      useProviderAuthRefresh('trainingpeaks')
+    );
+    await act(async () => {
+      await result.current.refresh('auto');
+    });
+
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+      type: 'REFRESH_PROVIDER_AUTH',
+      provider: 'trainingpeaks',
+      mode: 'auto',
+    });
+    expect(result.current.status).toBe('sign_in_required');
+    expect(result.current.message).toBe(
+      'Not signed in to TrainingPeaks. Sign in there, then press Refresh.'
+    );
+  });
+
+  it('stays idle when the background skipped an automatic attempt', async () => {
+    vi.mocked(chrome.runtime.sendMessage).mockResolvedValue({
+      outcome: 'skipped',
+    });
+
+    const { result } = renderHook(() => useProviderAuthRefresh('planmypeak'));
+    await act(async () => {
+      await result.current.refresh('auto');
+    });
+
+    expect(result.current.status).toBe('idle');
+    expect(result.current.isRefreshing).toBe(false);
     expect(result.current.message).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ import type {
   ClaimCapturedWorkoutsResult,
   CapturedWorkoutRecord,
   CapturedWorkoutStatus,
+  AuthRefreshMode,
   AuthRefreshProvider,
   BeginPlanMyPeakAuthRunResult,
   PlanMyPeakAuthRunScoped,
@@ -543,6 +544,7 @@ function handleEndPlanMyPeakAuthRun(authRunId: string): void {
  */
 async function handleRefreshProviderAuth(
   provider: AuthRefreshProvider,
+  mode: AuthRefreshMode | undefined,
   sender: chrome.runtime.MessageSender
 ): Promise<AuthRefreshResult> {
   const origin = sender.origin ?? originFromUrl(sender.tab?.url);
@@ -555,7 +557,9 @@ async function handleRefreshProviderAuth(
     return { outcome: 'error', error: 'Unknown provider' };
   }
 
-  return await refreshProviderAuth(provider);
+  return await refreshProviderAuth(provider, {
+    mode: mode === 'auto' ? 'auto' : 'manual',
+  });
 }
 
 /**
@@ -1742,7 +1746,11 @@ export async function handleMessage(
       return await handleValidateMyPeakToken();
 
     case 'REFRESH_PROVIDER_AUTH':
-      return await handleRefreshProviderAuth(message.provider, sender);
+      return await handleRefreshProviderAuth(
+        message.provider,
+        message.mode,
+        sender
+      );
 
     case 'BEGIN_PLANMYPEAK_AUTH_RUN':
       return handleBeginPlanMyPeakAuthRun(sender);

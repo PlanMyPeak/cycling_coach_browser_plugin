@@ -32,6 +32,7 @@ import type {
   CapturedWorkoutStatus,
 } from '@/schemas/capturedWorkout.schema';
 import type {
+  AuthRefreshMode,
   AuthRefreshProvider,
   AuthRefreshResult,
 } from '@/services/authRefreshService';
@@ -87,9 +88,11 @@ export interface MyPeakTokenValidationResult {
 export interface RefreshProviderAuthMessage {
   type: 'REFRESH_PROVIDER_AUTH';
   provider: AuthRefreshProvider;
+  /** Absent means `manual`. */
+  mode?: AuthRefreshMode;
 }
 
-export type { AuthRefreshProvider, AuthRefreshResult };
+export type { AuthRefreshMode, AuthRefreshProvider, AuthRefreshResult };
 
 /**
  * A PlanMyPeak request that may belong to an auth recovery run.

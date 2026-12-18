@@ -515,6 +515,8 @@ export const STORAGE_KEYS = {
    * ignored when the stored token belongs to another subject.
    */
   MYPEAK_ACCOUNT_KIND: 'mypeak_account_kind',
+  /** Whether the popup refreshes a signed-out provider on open. Default on. */
+  AUTH_AUTO_REFRESH: 'auth_auto_refresh',
   INTERVALS_API_KEY: 'intervals_api_key',
   CONNECTION_ENABLE_PLANMYPEAK: 'connection_enable_planmypeak',
   CONNECTION_ENABLE_INTERVALS: 'connection_enable_intervals',

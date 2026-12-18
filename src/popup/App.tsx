@@ -25,6 +25,7 @@ import { useLibraries } from '@/hooks/useLibraries';
 import { usePlanMyPeakEnvironment } from '@/hooks/usePlanMyPeakEnvironment';
 import { useCapturedWorkouts } from '@/hooks/useCapturedWorkouts';
 import { useProviderAuthRefresh } from '@/hooks/useProviderAuthRefresh';
+import { useAutoAuthRefresh } from '@/hooks/useAutoAuthRefresh';
 import { useDebugLogs } from '@/hooks/useDebugLogs';
 
 function App(): ReactElement {
@@ -45,6 +46,8 @@ function App(): ReactElement {
   const {
     isAuthenticated: isPlanMyPeakAuthenticated,
     isNotCoachAccount: isPlanMyPeakAthleteAccount,
+    refreshAuth: refreshPlanMyPeakAuth,
+    validateAuth: validatePlanMyPeakAuth,
   } = useMyPeakAuth();
   const { isAuthenticated: isIntervalsAuthenticated } =
     useIntervalsConnection();
@@ -59,6 +62,23 @@ function App(): ReactElement {
     usePlanMyPeakEnvironment();
   const { pendingCount: pendingCapturedCount } = useCapturedWorkouts();
   const tpAuthRefresh = useProviderAuthRefresh('trainingpeaks');
+  const myPeakAuthRefresh = useProviderAuthRefresh('planmypeak');
+  useAutoAuthRefresh(
+    {
+      trainingpeaks: tpAuthRefresh.refresh,
+      planmypeak: myPeakAuthRefresh.refresh,
+    },
+    (provider) => {
+      if (provider === 'trainingpeaks') {
+        void refreshTrainingPeaksAuth();
+      } else {
+        void (async () => {
+          await refreshPlanMyPeakAuth();
+          await validatePlanMyPeakAuth();
+        })();
+      }
+    }
+  );
   // An athlete account cannot import, so it gets the panel settings instead
   // of the import tabs and never loads TrainingPeaks libraries. Nothing is
   // drawn until the account kind is known, so an athlete never glimpses the

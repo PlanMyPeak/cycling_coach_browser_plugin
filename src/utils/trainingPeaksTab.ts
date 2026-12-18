@@ -3,7 +3,11 @@
  * error-classification helpers used by every error screen.
  */
 
-import type { AuthRefreshResult, RefreshProviderAuthMessage } from '@/types';
+import type {
+  AuthRefreshMode,
+  AuthRefreshResult,
+  RefreshProviderAuthMessage,
+} from '@/types';
 import { logger } from './logger';
 
 /**
@@ -15,12 +19,14 @@ import { logger } from './logger';
  * token arrives (the coach is signed out), the tab is left open and brought
  * forward so they can sign in, and the result says so.
  */
-export async function requestTrainingPeaksAuthRefresh(): Promise<AuthRefreshResult> {
+export async function requestTrainingPeaksAuthRefresh(
+  mode: AuthRefreshMode = 'manual'
+): Promise<AuthRefreshResult> {
   try {
     return await chrome.runtime.sendMessage<
       RefreshProviderAuthMessage,
       AuthRefreshResult
-    >({ type: 'REFRESH_PROVIDER_AUTH', provider: 'trainingpeaks' });
+    >({ type: 'REFRESH_PROVIDER_AUTH', provider: 'trainingpeaks', mode });
   } catch (error) {
     logger.error('Failed to request TrainingPeaks auth refresh:', error);
     return {

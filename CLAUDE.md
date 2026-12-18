@@ -1328,6 +1328,17 @@ storage, and close the tab. Rules:
   of guessing with a timer; the stores update live via `chrome.storage.onChanged`.
 - The message opens tabs, so it is accepted only from extension pages and the
   PlanMyPeak overlay's allowlisted origin.
+- **Automatic refresh** (`src/services/autoAuthRefreshService.ts`,
+  `useAutoAuthRefresh`): when the popup opens and a provider looks signed out
+  in storage, the popup sends the same message with `mode: 'auto'`. Auto mode
+  never brings the tab forward: on timeout the tab is closed and the row says
+  to sign in. After an auto attempt finds no session, further auto attempts
+  for that provider are skipped for `AUTO_AUTH_REFRESH_COOLDOWN_MS` (kept in
+  `chrome.storage.session`), so reopening the popup does not open a tab each
+  time; a manual Refresh ignores the cooldown and surfaces the tab, even when
+  it joins an auto run already in flight. PlanMyPeak is skipped with its
+  connection off or for a remembered athlete account. The Settings checkbox
+  (`auth_auto_refresh`, on unless set to `false`) turns it off.
 
 ---
 

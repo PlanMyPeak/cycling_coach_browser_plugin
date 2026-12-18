@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_REFRESH_TIMEOUT_MS,
+  AUTO_AUTH_REFRESH_COOLDOWN_MS,
   refreshProviderAuth,
 } from '@/services/authRefreshService';
 import { STORAGE_KEYS } from '@/utils/constants';
@@ -357,5 +358,134 @@ describe('refreshProviderAuth', () => {
 
     await expect(result).resolves.toEqual({ outcome: 'refreshed' });
     expect(chrome.tabs.remove).toHaveBeenCalledWith(tabId);
+  });
+
+  describe('auto mode', () => {
+    async function startAuto(): Promise<{
+      result: ReturnType<typeof refreshProviderAuth>;
+      tabId: number;
+    }> {
+      const result = refreshProviderAuth('trainingpeaks', { mode: 'auto' });
+      await flush();
+      const created = vi.mocked(chrome.tabs.create).mock.results.at(-1);
+      const tab = (await created?.value) as { id: number };
+      return { result, tabId: tab.id };
+    }
+
+    it('closes the tab without bringing it forward when no token arrives', async () => {
+      const { result, tabId } = await startAuto();
+
+      await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+
+      await expect(result).resolves.toEqual({ outcome: 'sign_in_required' });
+      expect(chrome.tabs.update).not.toHaveBeenCalled();
+      expect(chrome.tabs.remove).toHaveBeenCalledWith(tabId);
+    });
+
+    it('counts the token already stored as refreshed and starts no cooldown', async () => {
+      const { result, tabId } = await startAuto();
+
+      await deliverSameToken(
+        STORAGE_KEYS.AUTH_TOKEN,
+        STORAGE_KEYS.TOKEN_TIMESTAMP,
+        Date.now()
+      );
+
+      await expect(result).resolves.toEqual({ outcome: 'refreshed' });
+      expect(chrome.tabs.remove).toHaveBeenCalledWith(tabId);
+      expect(chrome.tabs.update).not.toHaveBeenCalled();
+
+      // A signed-in user must not be held back from the next automatic try.
+      vi.mocked(chrome.tabs.create).mockClear();
+      const again = refreshProviderAuth('trainingpeaks', { mode: 'auto' });
+      await flush();
+      expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+      deliverToken(
+        STORAGE_KEYS.AUTH_TOKEN,
+        STORAGE_KEYS.TOKEN_TIMESTAMP,
+        Date.now()
+      );
+      await expect(again).resolves.toEqual({ outcome: 'refreshed' });
+    });
+
+    it('skips further automatic attempts during the cooldown', async () => {
+      const { result } = await startAuto();
+      await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+      await result;
+      vi.mocked(chrome.tabs.create).mockClear();
+
+      await expect(
+        refreshProviderAuth('trainingpeaks', { mode: 'auto' })
+      ).resolves.toEqual({ outcome: 'skipped' });
+      expect(chrome.tabs.create).not.toHaveBeenCalled();
+    });
+
+    it('tries again once the cooldown has passed', async () => {
+      const { result } = await startAuto();
+      await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+      await result;
+      vi.mocked(chrome.tabs.create).mockClear();
+      await vi.advanceTimersByTimeAsync(AUTO_AUTH_REFRESH_COOLDOWN_MS);
+
+      const again = refreshProviderAuth('trainingpeaks', { mode: 'auto' });
+      await flush();
+      expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+      deliverToken(
+        STORAGE_KEYS.AUTH_TOKEN,
+        STORAGE_KEYS.TOKEN_TIMESTAMP,
+        Date.now()
+      );
+      await expect(again).resolves.toEqual({ outcome: 'refreshed' });
+    });
+
+    it('lets a manual refresh run during the cooldown', async () => {
+      const { result } = await startAuto();
+      await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+      await result;
+      vi.mocked(chrome.tabs.create).mockClear();
+
+      const manual = await startRefresh();
+      expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+      await expect(manual.result).resolves.toEqual({
+        outcome: 'sign_in_required',
+        tabId: manual.tabId,
+      });
+      expect(chrome.tabs.update).toHaveBeenCalledWith(manual.tabId, {
+        active: true,
+      });
+    });
+
+    it('does not cool down the other provider', async () => {
+      const { result } = await startAuto();
+      await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+      await result;
+      vi.mocked(chrome.tabs.create).mockClear();
+
+      const other = refreshProviderAuth('planmypeak', { mode: 'auto' });
+      await flush();
+      expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+      deliverToken(
+        STORAGE_KEYS.MYPEAK_AUTH_TOKEN,
+        STORAGE_KEYS.MYPEAK_TOKEN_TIMESTAMP,
+        Date.now()
+      );
+      await expect(other).resolves.toEqual({ outcome: 'refreshed' });
+    });
+
+    it('surfaces the tab when a manual refresh joins an automatic one', async () => {
+      const { result: auto, tabId } = await startAuto();
+      const manual = refreshProviderAuth('trainingpeaks');
+      await flush();
+      expect(chrome.tabs.create).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+
+      const expected = { outcome: 'sign_in_required', tabId };
+      await expect(manual).resolves.toEqual(expected);
+      await expect(auto).resolves.toEqual(expected);
+      expect(chrome.tabs.update).toHaveBeenCalledWith(tabId, { active: true });
+      expect(chrome.tabs.remove).not.toHaveBeenCalled();
+    });
   });
 });
