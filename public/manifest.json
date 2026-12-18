@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PlanMyPeak Extension",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "description": "Import TrainingPeaks libraries, plans and new calendar workouts into PlanMyPeak and see PlanMyPeak athlete data in a side panel.",
   "permissions": ["storage", "tabs", "sidePanel"],
   "minimum_chrome_version": "116",
