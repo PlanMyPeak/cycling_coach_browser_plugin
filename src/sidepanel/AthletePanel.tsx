@@ -79,9 +79,8 @@ function StateNotice({
           Turn it on in the extension's Settings to see athlete data here.
         </Notice>
       ) : (
-        <Notice title="Sign in to PlanMyPeak">
-          Open the extension and connect your PlanMyPeak account to see athlete
-          data here.
+        <Notice title={ATHLETE_PANEL_STRINGS.SIGN_IN_TITLE}>
+          {ATHLETE_PANEL_STRINGS.SIGN_IN_BODY}
         </Notice>
       );
     case 'mismatch':
@@ -94,9 +93,8 @@ function StateNotice({
       );
     case 'no_athlete':
       return (
-        <Notice title="Open an athlete's calendar">
-          The PlanMyPeak summary appears here while an athlete's calendar is
-          open in TrainingPeaks.
+        <Notice title={ATHLETE_PANEL_STRINGS.NO_ATHLETE_TITLE}>
+          {ATHLETE_PANEL_STRINGS.NO_ATHLETE_BODY}
         </Notice>
       );
     case 'not_linked':

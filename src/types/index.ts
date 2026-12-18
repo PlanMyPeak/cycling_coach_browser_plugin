@@ -672,6 +672,8 @@ export interface GetPlanMyPeakActivityEffortsMessage {
 export interface GetPlanMyPeakActivityComparisonMessage {
   type: 'GET_PLANMYPEAK_ACTIVITY_COMPARISON';
   activityId: string;
+  /** The resolved athlete; the background picks own or coach routes by it. */
+  athleteId: string;
 }
 
 export interface ReportUiErrorMessage {

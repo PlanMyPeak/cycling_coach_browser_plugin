@@ -27,6 +27,7 @@ import {
   type ProgressKey,
   type ProgressRow,
 } from '@/utils/athletePanelModel';
+import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 
 const ROW_LABEL: Record<ProgressKey, string> = {
   tss: 'TSS',
@@ -182,6 +183,16 @@ function LoadCheckBody({
       </div>
     );
   }
+  if (section.status === 'not_served') {
+    return (
+      <div>
+        <p className={MONO_LABEL_CLASS}>{LOAD_CHECK_LABEL}</p>
+        <p className={`mt-1 ${QUIET_CLASS}`}>
+          {ATHLETE_PANEL_STRINGS.NOT_SERVED}
+        </p>
+      </div>
+    );
+  }
   if (section.status === 'error') {
     return (
       <div>
@@ -280,6 +291,8 @@ export function ThisWeekCard({
       </div>
       {section.status === 'loading' ? (
         <p className={QUIET_CLASS}>Loading this week…</p>
+      ) : section.status === 'not_served' ? (
+        <p className={QUIET_CLASS}>{ATHLETE_PANEL_STRINGS.NOT_SERVED}</p>
       ) : section.status === 'error' ? (
         <div>
           <p role="alert" className={ERROR_CLASS}>

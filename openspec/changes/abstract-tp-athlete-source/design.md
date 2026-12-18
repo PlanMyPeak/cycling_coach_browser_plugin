@@ -189,13 +189,17 @@ everywhere (task 6.1).
    seam.
 2. **A coach's own calendar in TrainingPeaks.** Is it bare `#calendar` (the `self`
    path) or `#calendar/athletes/{id}` (the `route` path, resolved by the role-neutral
-   lookup)? If it is the route, is that id the coach's TrainingPeaks `userId`? And does
-   `/me` for a dual-role account carry both `coach` and `athlete`? Neither answer changes
-   decision 7, only which path a dual-role user takes.
+   lookup)? If it is the route, is that id the coach's TrainingPeaks `userId`? This does
+   not change decision 7, only which path a dual-role user takes.
 3. **Other athlete-own routes.** Only bare `#calendar` was observed. Dated or other views,
    such as `#calendar/{date}` and `#home`, stay "no athlete" until they are observed.
 
 ## Resolved
+
+- A dual-role `/me` answers `roles: ["athlete", "coach"]` with both `athlete` and `coach`
+  at the top level, and its `athlete.id` is the id the role-neutral lookup returns for the
+  user's own TrainingPeaks id (PlanMyPeak, covered by its tests). A TrainingPeaks id linked
+  to more than one athlete record answers `404`, which the extension reads as "unknown".
 
 - `/api/backend/me` for an athlete (observed on production; values invented):
   `{ "userId": "<uuid>", "roles": ["athlete"], "athlete": { "id": "<uuid>", "firstName", "lastName", "email", "timeZone", "coach": { "firstName", "lastName" }, … }, "coach": null }`.

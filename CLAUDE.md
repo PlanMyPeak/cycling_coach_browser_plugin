@@ -954,7 +954,8 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
 - **Each lookup path lives in one constant**
   (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`, the role-neutral lookup;
   `PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH`, its transitional coach-only fallback;
-  `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`). Do not spell them anywhere else.
+  `PLANMYPEAK_ACTIVITY_LOOKUP_PATH`; `PLANMYPEAK_OWN_ACTIVITY_LOOKUP_PATH`, the
+  athlete route's). Do not spell them anywhere else.
 - **An athlete's own calendar needs both sign-ins confirmed as one person.**
   `#calendar` carries no id. It resolves only when PlanMyPeak's session has an
   athlete profile (`/me` `athlete.id`; an athlete, or a coach who is also an
@@ -986,6 +987,32 @@ response shapes: `PLANMYPEAK_INTEGRATION.md` → "Athlete Side Panel Reads".
   sent it and is never worked out here. Charts are inline SVG in
   `src/sidepanel/PowerCharts.tsx`, placed by shares of the plot so they follow
   the panel's width.
+- **Own data through the athlete routes, decided by equality.** A read is
+  for the person's own data exactly when its athlete id equals `/me`
+  `athlete.id`; `src/background/athletePanel/sessionAthlete.ts` decides it
+  per read and the panel never names a scope. Own reads go to
+  `PLANMYPEAK_OWN_ATHLETE_PATH` only, never to a coach route (for a coach who
+  is also an athlete that route carries unreleased drafts); a `/me` failure
+  fails the read. The session athlete is kept in service-worker memory only,
+  keyed by token subject and environment, for `PANEL_STALE_MS`. An own read
+  with no athlete route, or an own `404` without PlanMyPeak's
+  `code: "not_found"`, answers `NOT_SERVED`: the section
+  shows a fixed notice with no retry and nothing is reported. An own review
+  never carries the compliance assessment (`overallCompliance`,
+  `complianceSummary`): it is the coach's, and the background drops it
+  whatever the athlete route sends.
+- **An athlete session is shown only beside its own calendar.** When
+  PlanMyPeak is signed in as an athlete (no coach profile), a
+  `#{view}/athletes/{id}` route resolves only after the same confirmation as
+  the bare `#calendar` (`RESOLVE_PLANMYPEAK_SELF_ACCOUNT`) and only for that
+  athlete's own TrainingPeaks id. The account-match gate compares coach
+  profiles, so it cannot catch this pairing; without the rule, a
+  TrainingPeaks coach's tab would show the PlanMyPeak athlete's data.
+- **The panel's sign-in gate is its own.** It accepts a coach session or an
+  athlete session (`isAuthenticated || isNotCoachAccount === true`);
+  `isAuthenticated` still means "a coach" to every import surface. An own
+  calendar's confirmation already names the PlanMyPeak athlete, so it is not
+  looked up again.
 - **Projections never reach the panel.** The background drops projected days
   from the training-load answer, so a forecast cannot be shown as a
   measurement.

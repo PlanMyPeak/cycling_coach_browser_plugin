@@ -28,7 +28,7 @@
 
 - [x] 5.1 `readPlanMyPeakSessionAthleteId` reads the athlete profile whatever `coach` says; tests for a dual-role session, a coach-only session and a coach with a null athlete
 - [x] 5.2 `RESOLVE_PLANMYPEAK_ATHLETE` asks the role-neutral lookup (`PLANMYPEAK_ATHLETE_LOOKUP_PATH`) and falls back to the coach-only one (`PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH`) on a `404` or refusal, not on a malformed answer; the own-calendar path uses `lookupPlanMyPeakAthleteRoleNeutral` with no fallback; tests for both, a dual-role confirmation, and a coached athlete rejected on the own-calendar path
-- [ ] 5.3 Record the answers to open question 2 (a coach's own calendar URL and a dual-role `/me`) in design.md
+- [ ] 5.3 Record the answer to open question 2 (a coach's own calendar URL in TrainingPeaks) in design.md; the dual-role `/me` shape is recorded
 
 ## 6. After PlanMyPeak serves the role-neutral lookup
 

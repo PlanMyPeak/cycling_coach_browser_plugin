@@ -13,6 +13,7 @@ vi.mock('@/services/authRefreshService', () => ({
 }));
 
 import { handleMessage } from '@/background/messageHandler';
+import { clearSessionAthleteCache } from '@/background/athletePanel/sessionAthlete';
 import { captureTelemetry } from '@/services/telemetryService';
 import { STORAGE_KEYS } from '@/utils/constants';
 import type { RuntimeMessage } from '@/types';
@@ -83,6 +84,31 @@ const FATIGUE_RESISTANCE: RuntimeMessage = {
 
 const fetchMock = vi.fn();
 
+/** A coach with no athlete profile: every read goes to the coach routes. */
+const COACH_ONLY_SESSION = { coach: { id: 'coach-1' }, athlete: null };
+let sessionBody: unknown = COACH_ONLY_SESSION;
+let meRequests = 0;
+
+/**
+ * The session's `/me` read, answered and counted outside `fetchMock` so the
+ * reads under test keep their own request lists.
+ */
+function fetchWithCoachSession(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  if (new URL(String(input)).pathname === '/api/backend/me') {
+    meRequests += 1;
+    return Promise.resolve(
+      new Response(JSON.stringify(sessionBody), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+  }
+  return fetchMock(input, init) as Promise<Response>;
+}
+
 function base64Url(value: string): string {
   return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -127,7 +153,10 @@ const WEEK_BODY = {
 describe('athlete side panel messages', () => {
   beforeEach(async () => {
     fetchMock.mockReset();
-    vi.stubGlobal('fetch', fetchMock);
+    clearSessionAthleteCache();
+    sessionBody = COACH_ONLY_SESSION;
+    meRequests = 0;
+    vi.stubGlobal('fetch', fetchWithCoachSession);
     await useEnvironment('production');
   });
 
@@ -155,6 +184,7 @@ describe('athlete side panel messages', () => {
           expect(response).toMatchObject({ success: false });
         }
         expect(fetchMock).not.toHaveBeenCalled();
+        expect(meRequests).toBe(0);
         expect(captureTelemetry).not.toHaveBeenCalled();
       }
     );
@@ -340,6 +370,7 @@ describe('athlete side panel messages', () => {
         data: { status: 'unsupported' },
       });
       expect(fetchMock).not.toHaveBeenCalled();
+      expect(meRequests).toBe(0);
       expect(captureTelemetry).not.toHaveBeenCalled();
     });
 
@@ -368,6 +399,7 @@ describe('athlete side panel messages', () => {
 
         expect(response).toMatchObject({ success: false });
         expect(fetchMock).not.toHaveBeenCalled();
+        expect(meRequests).toBe(0);
       }
     );
 
@@ -379,6 +411,7 @@ describe('athlete side panel messages', () => {
 
       expect(response).toMatchObject({ success: false });
       expect(fetchMock).not.toHaveBeenCalled();
+      expect(meRequests).toBe(0);
     });
   });
 
@@ -460,6 +493,8 @@ describe('athlete side panel messages', () => {
       }
 
       expect(fetchMock).not.toHaveBeenCalled();
+
+      expect(meRequests).toBe(0);
       expect(captureTelemetry).not.toHaveBeenCalled();
       expect(chrome.tabs.create).not.toHaveBeenCalled();
     });

@@ -588,9 +588,10 @@ overlay imports and popup imports produce equivalent PlanMyPeak content.
 
 The athlete side panel (an extension page shown beside TrainingPeaks) reads
 nine PlanMyPeak endpoints for the athlete named in the TrainingPeaks tab URL,
-and three more for an activity of that athlete.
+and three more for an activity of that athlete. For a person's own data it
+reads the athlete routes instead (see "A person's own data" below).
 All are `GET` requests sent by the background worker with the signed-in
-coach's stored session; the panel never writes. They are served to the
+coach's or athlete's stored session; the panel never writes. They are served to the
 extension's own pages only and are **not** site-control request types, so a
 PlanMyPeak page cannot call them.
 
@@ -817,6 +818,67 @@ GET {app}/api/backend/activities/{activityId}/comparison
 Only identity is validated strictly. Every other block is read on its own, so
 a block in an unexpected shape leaves its card empty and the rest intact. The
 view never writes: no regenerate, no choice between feedback versions.
+
+### A person's own data (athlete routes)
+
+A read is for the signed-in person's **own** data exactly when its
+`athleteId` equals `/me` `athlete.id`: an athlete on their own calendar, or a
+coach who is also an athlete looking at themselves. The background decides
+this for every read; the panel never names a scope. Own reads use
+PlanMyPeak's athlete routes, which take no id, answer for the session's own
+athlete and withhold coaching content the coach has not released. They never
+fall back to the coach routes, because for a coach who is also an athlete the
+coach route of their own id carries unreleased drafts.
+
+```
+GET /api/backend/athlete/me/weekly-summary?weeks=5
+GET /api/backend/athlete/me/weekly-summary?weeks=8&endWeek=YYYY-Www&dailyFitness=true
+GET /api/backend/athlete/me/weeks/{isoWeek}/absorption
+GET /api/backend/athlete/me/daily-wellness?from=YYYY-MM-DD&to=YYYY-MM-DD
+GET /api/backend/athlete/me/activities/lookup/training-peaks/{tpWorkoutId}
+GET /api/backend/athlete/me/activities/{activityId}/review
+GET /api/backend/athlete/me/activities/{activityId}/efforts
+GET /api/backend/athlete/me/activities/{activityId}/comparison
+```
+
+- The base lives in one constant, `PLANMYPEAK_OWN_ATHLETE_PATH`. Bodies are
+  the coach routes' bodies, parsed by the same schemas; `compliance` of a
+  week, the review's `feedback` and the comparison's `comparison` are `null`
+  until the coach releases them, and the panel shows their empty states.
+- **The compliance assessment never reaches an own review.** The review's
+  `feedback.overallCompliance` and `complianceSummary` are the coach's
+  assessment, which PlanMyPeak's athlete report does not show. The
+  background drops them from every own review, whatever the athlete route
+  sends, so the panel has no compliance card on a person's own ride. The
+  score still decides which detected segments the activity profile offers,
+  as on the athlete's report; it is not shown.
+- The **time zone** of the own profile comes from `/me` `athlete.timeZone`;
+  there is no athlete read of the record. Only `athlete.id` and
+  `athlete.timeZone` are kept, in service-worker memory, for at most a
+  minute, keyed by the token's subject and the PlanMyPeak environment. They
+  are never written to storage.
+- The **activity lookup** (`PLANMYPEAK_OWN_ACTIVITY_LOOKUP_PATH`) answers
+  `200 { "activityId" }` for the session's own activity synced from that
+  workout, and `404 { "code": "not_found" }` for every miss, which the panel
+  shows as "no activity synced from this workout".
+- **Own training load** has no route of its own: PlanMyPeak serves it inside
+  the athlete weekly summary with `dailyFitness=true`. Each `weeks[]` entry
+  carries `dailyFitness` as `{ available: true, days: [{ date, ctl, atl, tsb,
+tss, projected, warmUp }] }` or `{ available: false, reason }`. The panel
+  reads 8 weeks ending with tomorrow's ISO week, flattens the available
+  weeks' days, drops projected days and keeps the coach read's range (45
+  days ago through tomorrow, UTC), so the fitness cards follow the same rules
+  for both.
+- **Own power reads** use the same performance app paths with the
+  session's own athlete id (the id the read is for, which equals `/me`
+  `athlete.id`). Until the performance app serves athletes it refuses them;
+  a `401`, `403` or `404` from it for an own read, or a `502` with
+  `code: "upstream_error"` (it is deployed before the main API serves the
+  athlete view it reads), shows "Not available for your own calendar yet", is
+  not reported, and never signs anyone out.
+- A `404` from an own route **without** `code: "not_found"` (the framework's
+  answer for a route that does not exist) also shows that notice, unreported.
+- If `/me` cannot be read, the read fails; nothing is sent to either route.
 
 ## Real API Integration (Future)
 

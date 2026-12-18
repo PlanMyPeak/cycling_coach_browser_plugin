@@ -13,7 +13,11 @@
  *
  * Fail closed: a coach or an unknown account on `#calendar`, an athlete on
  * another athlete's route, and a tab of another TrainingPeaks environment
- * than the account's all have no athlete. The wrong athlete is the failure to
+ * than the account's all have no athlete. With `athleteSession` (PlanMyPeak
+ * is signed in as an athlete, with no coach profile) a route also needs the
+ * confirmed account: the PlanMyPeak session can only show its own data, so
+ * it is shown only beside its own TrainingPeaks calendar, never beside
+ * another TrainingPeaks user's tab. The wrong athlete is the failure to
  * avoid; a missing one costs a "no athlete" screen.
  */
 
@@ -31,14 +35,29 @@ export const TRAININGPEAKS_SELF_CALENDAR_FRAGMENT = /^calendar$/;
 
 export type TabAthleteSource = 'route' | 'self';
 
-export interface TabAthlete extends TrainingPeaksAthleteRoute {
-  source: TabAthleteSource;
+/** The PlanMyPeak athlete a confirmed account was matched to. */
+export interface ConfirmedPlanMyPeakAthlete {
+  athleteId: string;
+  displayName: string;
 }
+
+/**
+ * A `route` athlete still has to be looked up in PlanMyPeak. A `self` athlete
+ * carries the PlanMyPeak athlete its confirmation already named, so it is not
+ * looked up again.
+ */
+export type TabAthlete =
+  | (TrainingPeaksAthleteRoute & { source: 'route' })
+  | (TrainingPeaksAthleteRoute & {
+      source: 'self';
+      planMyPeakAthlete: ConfirmedPlanMyPeakAthlete;
+    });
 
 /** A confirmed athlete account; anything else is passed as null. */
 export interface ConfirmedAthleteAccount {
   ownAthleteId: string;
   tpEnvironment: TrainingPeaksEnvironment;
+  planMyPeakAthlete: ConfirmedPlanMyPeakAthlete;
 }
 
 /**
@@ -69,10 +88,14 @@ export function parseTrainingPeaksSelfCalendar(
 
 export function resolveTabAthlete(
   url: string | null | undefined,
-  account: ConfirmedAthleteAccount | null
+  account: ConfirmedAthleteAccount | null,
+  options: { athleteSession?: boolean } = {}
 ): TabAthlete | null {
   const route = parseTrainingPeaksAthleteRoute(url);
   if (route) {
+    if (options.athleteSession && account === null) {
+      return null;
+    }
     // An athlete sees only their own calendar.
     if (
       account &&
@@ -96,5 +119,6 @@ export function resolveTabAthlete(
     tpAthleteId: account.ownAthleteId,
     tpEnvironment: selfEnvironment,
     source: 'self',
+    planMyPeakAthlete: account.planMyPeakAthlete,
   };
 }

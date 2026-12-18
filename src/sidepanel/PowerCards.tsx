@@ -47,6 +47,7 @@ import {
   type PeakSeries,
   type RangePeakTile,
 } from '@/utils/athletePowerModel';
+import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 
 const ITEM_CLASS = 'rounded-xl bg-white p-3';
 const NOTE_CLASS = 'text-[13px] leading-5 text-[#4b5563]';
@@ -94,6 +95,8 @@ function PowerCard<T>({
       </div>
       {section.status === 'loading' ? (
         <p className={QUIET_CLASS}>Loading…</p>
+      ) : section.status === 'not_served' ? (
+        <p className={QUIET_CLASS}>{ATHLETE_PANEL_STRINGS.NOT_SERVED}</p>
       ) : section.status === 'error' ? (
         <div>
           <p role="alert" className={ERROR_CLASS}>

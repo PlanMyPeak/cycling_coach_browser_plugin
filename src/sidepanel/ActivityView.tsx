@@ -21,6 +21,7 @@ import {
   formatDuration,
 } from '@/sidepanel/format';
 import type { AthletePanelSectionVisibility } from '@/utils/athletePanelSections';
+import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 
 // ── Compliance assessment ───────────────────────────────────────────────────
 
@@ -229,6 +230,11 @@ export function ActivityView({
       {activity.kind === 'not_available' && (
         <p className="mt-3 text-xs text-gray-600">
           PlanMyPeak has no activity synced from this workout.
+        </p>
+      )}
+      {activity.kind === 'not_served' && (
+        <p className="mt-3 text-xs text-gray-600">
+          {ATHLETE_PANEL_STRINGS.ACTIVITY_NOT_SERVED}
         </p>
       )}
       {activity.kind === 'unavailable' && (

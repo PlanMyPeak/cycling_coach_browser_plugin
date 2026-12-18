@@ -12,6 +12,10 @@ import {
   PLANMYPEAK_ACTIVITY_LOOKUP_PATH,
   PLANMYPEAK_ATHLETE_LOOKUP_PATH,
   PLANMYPEAK_COACH_ATHLETE_LOOKUP_PATH,
+  PLANMYPEAK_NOT_FOUND_CODE,
+  PLANMYPEAK_UPSTREAM_ERROR_CODE,
+  PLANMYPEAK_OWN_ACTIVITY_LOOKUP_PATH,
+  PLANMYPEAK_OWN_ATHLETE_PATH,
   PLANMYPEAK_PERFORMANCE_API_PATH,
 } from '@/utils/constants';
 import {
@@ -88,6 +92,7 @@ import {
   PlanMyPeakAthleteDetailResponseSchema,
   PlanMyPeakAthleteLookupResponseSchema,
   PlanMyPeakDailyWellnessResponseSchema,
+  PlanMyPeakOwnDailyFitnessResponseSchema,
   PlanMyPeakTrainingLoadResponseSchema,
   PlanMyPeakWeeklyAbsorptionResponseSchema,
   PlanMyPeakWeeklySummaryResponseSchema,
@@ -102,6 +107,7 @@ import {
   PlanMyPeakPeakPowerResponseSchema,
   PlanMyPeakPowerModelResponseSchema,
   PlanMyPeakSessionAthleteSchema,
+  type PlanMyPeakSessionAthlete,
   isDateKey,
   type PlanMyPeakAthleteProfile,
   type PlanMyPeakAthleteTrainingLoad,
@@ -487,7 +493,7 @@ export function credentialFailure(
 async function responseFailure(
   response: Response
 ): Promise<{ success: false; error: ApiError }> {
-  const message = await parseErrorMessage(response);
+  const { message, code } = await parseErrorBody(response);
   return {
     success: false,
     error:
@@ -497,23 +503,34 @@ async function responseFailure(
             status: 401,
             code: 'UNAUTHORIZED',
           }
-        : { message, status: response.status },
+        : response.status === 404 && code === 'not_found'
+          ? { message, status: 404, code: PLANMYPEAK_NOT_FOUND_CODE }
+          : response.status === 502 && code === 'upstream_error'
+            ? { message, status: 502, code: PLANMYPEAK_UPSTREAM_ERROR_CODE }
+            : { message, status: response.status },
   };
 }
 
-async function parseErrorMessage(response: Response): Promise<string> {
+/** A failed answer's readable message and its body `code`, when it has one. */
+async function parseErrorBody(
+  response: Response
+): Promise<{ message: string; code: string | null }> {
   try {
     const json = (await response.json()) as {
       error?: string;
       message?: string;
+      code?: unknown;
     };
-    return json.error || json.message || `HTTP ${response.status}`;
+    return {
+      message: json.error || json.message || `HTTP ${response.status}`,
+      code: typeof json.code === 'string' ? json.code : null,
+    };
   } catch {
     try {
       const text = await response.text();
-      return text || `HTTP ${response.status}`;
+      return { message: text || `HTTP ${response.status}`, code: null };
     } catch {
-      return `HTTP ${response.status}`;
+      return { message: `HTTP ${response.status}`, code: null };
     }
   }
 }
@@ -1277,11 +1294,33 @@ async function lookupAthleteByTrainingPeaksId(
 }
 
 /**
- * The PlanMyPeak athlete id of the stored session when it is an athlete's,
- * else null. Passive like the lookups: no auth run.
+ * Whose data a panel read is for. `own` reads PlanMyPeak's athlete routes,
+ * which answer only for the session's own athlete and withhold coaching
+ * content the coach has not released; `coach` reads the coach routes for the
+ * given athlete id. Chosen in the background only, never by a caller page.
  */
-export async function fetchPlanMyPeakSessionAthleteId(): Promise<
-  ApiResponse<string | null>
+export type AthleteReadScope = 'own' | 'coach';
+
+/** The base of an athlete read for the scope. */
+function athleteReadBase(scope: AthleteReadScope, athleteId: string): string {
+  return scope === 'own'
+    ? PLANMYPEAK_OWN_ATHLETE_PATH
+    : `${ATHLETES_ENDPOINT}/${athleteId}`;
+}
+
+/** The base of an activity read for the scope. */
+function activityReadBase(scope: AthleteReadScope): string {
+  return scope === 'own'
+    ? `${PLANMYPEAK_OWN_ATHLETE_PATH}/activities`
+    : ACTIVITIES_ENDPOINT;
+}
+
+/**
+ * The stored session's own athlete profile (id and time zone), or null when
+ * it has none. Passive like the lookups: no auth run.
+ */
+export async function fetchPlanMyPeakSessionAthlete(): Promise<
+  ApiResponse<PlanMyPeakSessionAthlete | null>
 > {
   return apiRequest(
     COACH_ME_ENDPOINT,
@@ -1327,6 +1366,37 @@ export async function lookupPlanMyPeakActivity(
     return { success: true, data: { status: 'not_available' } };
   }
 
+  return result;
+}
+
+/**
+ * Find the session's own activity synced from one TrainingPeaks workout,
+ * through the athlete route, which answers for the session's own athlete
+ * only. PlanMyPeak's `not_found` answer is "no such activity"; any other
+ * failure, including a `404` from a route that is not served, is returned.
+ */
+export async function lookupPlanMyPeakOwnActivity(
+  tpWorkoutId: string
+): Promise<ApiResponse<PlanMyPeakActivityResolution>> {
+  if (!/^\d{1,20}$/.test(tpWorkoutId)) {
+    return invalidRequest('Invalid activity lookup');
+  }
+
+  const result = await apiRequest(
+    PLANMYPEAK_OWN_ACTIVITY_LOOKUP_PATH(tpWorkoutId),
+    PlanMyPeakActivityLookupResponseSchema,
+    'Looking up own PlanMyPeak activity'
+  );
+
+  if (result.success) {
+    return {
+      success: true,
+      data: { status: 'resolved', activityId: result.data.activityId },
+    };
+  }
+  if (result.error.code === PLANMYPEAK_NOT_FOUND_CODE) {
+    return { success: true, data: { status: 'not_available' } };
+  }
   return result;
 }
 
@@ -1387,19 +1457,75 @@ export async function fetchPlanMyPeakAthleteTrainingLoad(
   return { success: true, data: { available: true, days } };
 }
 
+/** The ISO week (`YYYY-Www`) of a UTC calendar date. */
+function utcIsoWeek(date: Date): string {
+  const day = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  );
+  // The Thursday of the same week decides the ISO year.
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+/** Weeks of own daily fitness read: enough to cover the training load range. */
+const OWN_FITNESS_WEEKS = 8;
+
+/**
+ * The session's own recent days of training load, as the coach read returns
+ * them. PlanMyPeak serves a person's own daily fitness inside the athlete
+ * weekly summary, so this reads that, flattens its days and keeps the same
+ * range and rules: projected days dropped, oldest first.
+ */
+export async function fetchPlanMyPeakOwnTrainingLoad(
+  now: Date = new Date()
+): Promise<ApiResponse<PlanMyPeakAthleteTrainingLoad>> {
+  const query = buildQuery({
+    weeks: OWN_FITNESS_WEEKS,
+    endWeek: utcIsoWeek(new Date(now.getTime() + 86_400_000)),
+    dailyFitness: 'true',
+  });
+  const result = await apiRequest(
+    `${PLANMYPEAK_OWN_ATHLETE_PATH}/weekly-summary${query}`,
+    PlanMyPeakOwnDailyFitnessResponseSchema,
+    'Fetching own PlanMyPeak training load'
+  );
+  if (!result.success) {
+    return result;
+  }
+
+  const from = utcCalendarDate(now, -TRAINING_LOAD_HISTORY_DAYS);
+  const to = utcCalendarDate(now, 1);
+  const days = result.data.weeks
+    .flatMap((week) =>
+      week.dailyFitness?.available === true ? week.dailyFitness.days : []
+    )
+    .filter(
+      (entry) => !entry.projected && entry.date >= from && entry.date <= to
+    )
+    .map(({ date, ctl, atl, tsb, warmUp }) => ({ date, ctl, atl, tsb, warmUp }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (days.length === 0) {
+    return { success: true, data: { available: false } };
+  }
+  return { success: true, data: { available: true, days } };
+}
+
 /**
  * The athlete's current week and the four completed weeks before it, as
  * PlanMyPeak buckets them, oldest first.
  */
 export async function fetchPlanMyPeakAthleteWeek(
-  athleteId: string
+  athleteId: string,
+  scope: AthleteReadScope = 'coach'
 ): Promise<ApiResponse<PlanMyPeakAthleteWeeks>> {
   if (!isPlanMyPeakAthleteId(athleteId)) {
     return invalidRequest('Invalid PlanMyPeak athlete id');
   }
 
   const result = await apiRequest(
-    `${ATHLETES_ENDPOINT}/${athleteId}/weekly-summary${buildQuery({ weeks: WEEKLY_SUMMARY_WEEKS })}`,
+    `${athleteReadBase(scope, athleteId)}/weekly-summary${buildQuery({ weeks: WEEKLY_SUMMARY_WEEKS })}`,
     PlanMyPeakWeeklySummaryResponseSchema,
     'Fetching PlanMyPeak athlete week'
   );
@@ -1461,7 +1587,8 @@ export async function fetchPlanMyPeakAthleteProfile(
  */
 export async function fetchPlanMyPeakAthleteLoadCheck(
   athleteId: string,
-  isoWeek: string
+  isoWeek: string,
+  scope: AthleteReadScope = 'coach'
 ): Promise<ApiResponse<PlanMyPeakAthleteLoadCheck>> {
   if (!isPlanMyPeakAthleteId(athleteId)) {
     return invalidRequest('Invalid PlanMyPeak athlete id');
@@ -1471,7 +1598,7 @@ export async function fetchPlanMyPeakAthleteLoadCheck(
   }
 
   const result = await apiRequest(
-    `${ATHLETES_ENDPOINT}/${athleteId}/weeks/${isoWeek}/absorption`,
+    `${athleteReadBase(scope, athleteId)}/weeks/${isoWeek}/absorption`,
     PlanMyPeakWeeklyAbsorptionResponseSchema,
     'Fetching PlanMyPeak athlete load check'
   );
@@ -1509,7 +1636,8 @@ export async function fetchPlanMyPeakAthleteLoadCheck(
 /** The athlete's recent resting heart rate and sleep, oldest first. */
 export async function fetchPlanMyPeakAthleteWellness(
   athleteId: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  scope: AthleteReadScope = 'coach'
 ): Promise<ApiResponse<PlanMyPeakAthleteWellness>> {
   if (!isPlanMyPeakAthleteId(athleteId)) {
     return invalidRequest('Invalid PlanMyPeak athlete id');
@@ -1520,7 +1648,7 @@ export async function fetchPlanMyPeakAthleteWellness(
     to: utcCalendarDate(now, 1),
   });
   const result = await apiRequest(
-    `${ATHLETES_ENDPOINT}/${athleteId}/daily-wellness${query}`,
+    `${athleteReadBase(scope, athleteId)}/daily-wellness${query}`,
     PlanMyPeakDailyWellnessResponseSchema,
     'Fetching PlanMyPeak athlete wellness'
   );
@@ -2475,7 +2603,8 @@ function notThisAthlete(): { success: false; error: ApiError } {
  */
 export async function fetchPlanMyPeakActivityReview(
   activityId: string,
-  athleteId: string
+  athleteId: string,
+  scope: AthleteReadScope = 'coach'
 ): Promise<ApiResponse<PlanMyPeakActivityReview>> {
   if (!isPlanMyPeakActivityId(activityId)) {
     return invalidRequest('Invalid PlanMyPeak activity id');
@@ -2485,7 +2614,7 @@ export async function fetchPlanMyPeakActivityReview(
   }
 
   const result = await apiRequest(
-    `${ACTIVITIES_ENDPOINT}/${activityId}/review`,
+    `${activityReadBase(scope)}/${activityId}/review`,
     PlanMyPeakActivityReviewResponseSchema,
     'Fetching PlanMyPeak activity review'
   );
@@ -2504,6 +2633,18 @@ export async function fetchPlanMyPeakActivityReview(
   const decoupling = derivedMetrics?.metrics?.aerobicDecoupling ?? null;
   const complianceScore = complianceScoreOf(feedback?.overallCompliance);
   const complianceSummary = result.data.complianceSummary?.trim() || null;
+  // The compliance assessment is the coach's: PlanMyPeak's own report keeps
+  // it from the athlete, so a person's own review never carries it, whatever
+  // the athlete route sends. The score still decides which detected segments
+  // the profile offers, as it does on the athlete's report.
+  const coachOnlyCompliance =
+    scope === 'own' || (complianceScore === null && complianceSummary === null)
+      ? null
+      : {
+          score: complianceScore,
+          summary: complianceSummary,
+          environment: rideEnvironment(activity.activitySubtype),
+        };
   return {
     success: true,
     data: {
@@ -2556,14 +2697,7 @@ export async function fetchPlanMyPeakActivityReview(
               },
       suppressEmptyMetrics: result.data.suppressEmptyMetrics,
       hasComparableSessions: result.data.hasComparableSessions,
-      compliance:
-        complianceScore === null && complianceSummary === null
-          ? null
-          : {
-              score: complianceScore,
-              summary: complianceSummary,
-              environment: rideEnvironment(activity.activitySubtype),
-            },
+      compliance: coachOnlyCompliance,
       analyzedAt: feedback?.generatedAt?.trim() || null,
       profile: activityProfileOf(result.data, complianceScore),
     },
@@ -2650,7 +2784,8 @@ function activityProfileOf(
  */
 export async function fetchPlanMyPeakActivityEfforts(
   activityId: string,
-  athleteId: string
+  athleteId: string,
+  scope: AthleteReadScope = 'coach'
 ): Promise<ApiResponse<PlanMyPeakActivityEfforts>> {
   if (!isPlanMyPeakActivityId(activityId)) {
     return invalidRequest('Invalid PlanMyPeak activity id');
@@ -2660,7 +2795,7 @@ export async function fetchPlanMyPeakActivityEfforts(
   }
 
   const result = await apiRequest(
-    `${ACTIVITIES_ENDPOINT}/${activityId}/efforts`,
+    `${activityReadBase(scope)}/${activityId}/efforts`,
     PlanMyPeakActivityEffortsResponseSchema,
     'Fetching PlanMyPeak activity efforts'
   );
@@ -2705,14 +2840,15 @@ export async function fetchPlanMyPeakActivityEfforts(
  * it only after the review of the same activity passed the athlete check.
  */
 export async function fetchPlanMyPeakActivityComparison(
-  activityId: string
+  activityId: string,
+  scope: AthleteReadScope = 'coach'
 ): Promise<ApiResponse<PlanMyPeakActivityComparison>> {
   if (!isPlanMyPeakActivityId(activityId)) {
     return invalidRequest('Invalid PlanMyPeak activity id');
   }
 
   const result = await apiRequest(
-    `${ACTIVITIES_ENDPOINT}/${activityId}/comparison`,
+    `${activityReadBase(scope)}/${activityId}/comparison`,
     PlanMyPeakActivityComparisonResponseSchema,
     'Fetching PlanMyPeak activity comparison'
   );

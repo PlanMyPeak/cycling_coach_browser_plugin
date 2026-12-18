@@ -11,6 +11,10 @@ const SANDBOX = 'https://app.sandbox.trainingpeaks.com/';
 const ATHLETE: ConfirmedAthleteAccount = {
   ownAthleteId: '4100001',
   tpEnvironment: 'production',
+  planMyPeakAthlete: {
+    athleteId: '00000000-0000-4000-8000-00000000000a',
+    displayName: 'Example Athlete',
+  },
 };
 
 describe('resolveTabAthlete', () => {
@@ -30,6 +34,19 @@ describe('resolveTabAthlete', () => {
         resolveTabAthlete(`${PROD}#calendar/athletes/4100001/2026-12-14`, null)
           ?.tpAthleteId
       ).toBe('4100001');
+    });
+
+    it('should resolve no route for an athlete session without a confirmed account', () => {
+      expect(
+        resolveTabAthlete(`${PROD}#calendar/athletes/4100001`, null, {
+          athleteSession: true,
+        })
+      ).toBeNull();
+      expect(
+        resolveTabAthlete(`${PROD}#calendar/athletes/4100001`, ATHLETE, {
+          athleteSession: true,
+        })
+      ).toMatchObject({ tpAthleteId: '4100001', source: 'route' });
     });
 
     it('should resolve the athlete route of an athlete account only for its own id', () => {
@@ -57,6 +74,7 @@ describe('resolveTabAthlete', () => {
         tpAthleteId: '4100001',
         tpEnvironment: 'production',
         source: 'self',
+        planMyPeakAthlete: ATHLETE.planMyPeakAthlete,
       });
     });
 

@@ -59,7 +59,7 @@ export const AUTH_STATUS_STRINGS = {
   CONNECTED: 'Connected',
   NOT_CONNECTED: 'Not Connected',
   VALIDATION_NEEDED: 'Validation Needed',
-  COACH_ACCOUNT_NEEDED: 'Coach Account Needed',
+  ATHLETE_ACCOUNT: 'Signed in as an athlete',
   ERROR: 'Error',
   TOKEN_AGE_PREFIX: 'Token',
   API_KEY_CONFIGURED: 'API key configured',
@@ -93,6 +93,27 @@ export const PLANMYPEAK_AUTH_ERRORS = {
 } as const;
 
 /**
+ * True when PlanMyPeak validated the session and it has no coach profile: a
+ * correct sign-in (the status row is green) that cannot import.
+ */
+export function isPlanMyPeakAthleteSession(error: string | null): boolean {
+  return error === PLANMYPEAK_AUTH_ERRORS.NOT_COACH;
+}
+
+/**
+ * The error line of the PlanMyPeak status row. An athlete account is not an
+ * error: the row shows it signed in, and a separate notice says what it
+ * cannot do.
+ */
+export function planMyPeakRowError(error: string | null): string | null {
+  return isPlanMyPeakAthleteSession(error) ? null : error;
+}
+
+/** The notice under the status row of an athlete account. */
+export const PLANMYPEAK_ATHLETE_IMPORT_NOTICE =
+  'The athlete panel works with this account. Importing workouts needs a coach account.';
+
+/**
  * Subtitle for the PlanMyPeak status row when it is not authenticated.
  */
 export function planMyPeakSignInHint(
@@ -100,7 +121,7 @@ export function planMyPeakSignInHint(
   error: string | null
 ): string {
   if (error === PLANMYPEAK_AUTH_ERRORS.NOT_COACH) {
-    return `This is an athlete account. Sign in to ${hostLabel} with your coach account`;
+    return 'The athlete panel works with this account. Importing workouts needs a coach account';
   }
   return AUTH_STATUS_STRINGS.PLANMYPEAK.openToSignIn(hostLabel);
 }
@@ -165,7 +186,7 @@ export function buildProviderStatusLabel(
       provider === 'PlanMyPeak' &&
       error === PLANMYPEAK_AUTH_ERRORS.NOT_COACH
     ) {
-      return `${provider}: ${AUTH_STATUS_STRINGS.COACH_ACCOUNT_NEEDED}`;
+      return `${provider}: ${AUTH_STATUS_STRINGS.ATHLETE_ACCOUNT}`;
     }
     return provider === 'PlanMyPeak'
       ? `${provider}: ${AUTH_STATUS_STRINGS.VALIDATION_NEEDED}`
@@ -250,4 +271,15 @@ export const ATHLETE_PANEL_STRINGS = {
   CHIP_SETTING_TITLE: 'PlanMyPeak button on TrainingPeaks',
   CHIP_SETTING_DESCRIPTION:
     "Opens the athlete panel from an athlete's calendar. Shows no athlete data.",
+  /** A section PlanMyPeak does not share for a person's own data yet. */
+  NOT_SERVED: 'Not available for your own calendar yet.',
+  /** The activity view on a person's own calendar, for the same reason. */
+  ACTIVITY_NOT_SERVED:
+    'Activity details are not available for your own calendar yet.',
+  SIGN_IN_TITLE: 'Sign in to PlanMyPeak',
+  SIGN_IN_BODY:
+    'Open the extension and connect your PlanMyPeak account to see training data here.',
+  NO_ATHLETE_TITLE: 'Open a calendar',
+  NO_ATHLETE_BODY:
+    "The PlanMyPeak summary appears here while an athlete's calendar, or your own, is open in TrainingPeaks.",
 } as const;

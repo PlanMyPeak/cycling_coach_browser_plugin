@@ -138,6 +138,16 @@ describe('RESOLVE_PLANMYPEAK_SELF_ACCOUNT', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('should answer without any request while TrainingPeaks is not signed in', async () => {
+    await chrome.storage.local.remove(STORAGE_KEYS.AUTH_TOKEN);
+
+    expect(await handleMessage(MESSAGE, panelSender)).toMatchObject({
+      success: false,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(captureTelemetry).not.toHaveBeenCalled();
+  });
+
   it('should confirm the athlete when the self-lookup names the session athlete', async () => {
     route({
       me: jsonResponse(200, ATHLETE_SESSION),

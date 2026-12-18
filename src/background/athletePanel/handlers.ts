@@ -14,8 +14,13 @@
  *   session never opens a sign-in tab from the panel.
  * - **Nothing is stored.** Results go back to the panel and are kept nowhere.
  * - **Health events carry no athlete information.** Only which read failed,
- *   an allowlisted failure code and the HTTP status. A lookup 404 and a
- *   missing session are normal answers and are not reported.
+ *   an allowlisted failure code and the HTTP status. A lookup 404, a missing
+ *   session and an own read PlanMyPeak does not serve yet are normal answers
+ *   and are not reported.
+ * - **Own data through the athlete routes.** Each read asks
+ *   `athleteReadScope` whether its athlete is the session's own and sends it
+ *   to the athlete route when it is (see `sessionAthlete.ts`). An own read
+ *   with no athlete route answers `NOT_SERVED`.
  */
 
 import {
@@ -27,11 +32,19 @@ import {
   fetchPlanMyPeakAthleteTrainingLoad,
   fetchPlanMyPeakAthleteWeek,
   fetchPlanMyPeakAthleteWellness,
-  fetchPlanMyPeakSessionAthleteId,
+  fetchPlanMyPeakOwnTrainingLoad,
   lookupPlanMyPeakAthlete,
   lookupPlanMyPeakAthleteRoleNeutral,
+  type AthleteReadScope,
 } from '@/background/api/planMyPeak';
 import { fetchUser } from '@/background/api/trainingPeaks';
+import {
+  athleteReadScope,
+  getSessionAthlete,
+  NOT_SERVED_CODE,
+  ownNotFoundAsNotServed,
+  ownPowerRefusalAsNotServed,
+} from '@/background/athletePanel/sessionAthlete';
 import type {
   PlanMyPeakAthleteResolution,
   PlanMyPeakAthleteFatigueResistance,
@@ -54,7 +67,7 @@ import { captureTelemetry } from '@/services/telemetryService';
 import type { ApiResponse } from '@/types/api.types';
 import type { AthletePanelReadOperation } from '@/types/telemetry.types';
 import { confirmAthleteAccount } from '@/utils/accountMatch';
-import { isTrainingPeaksEnvironment } from '@/utils/constants';
+import { isTrainingPeaksEnvironment, STORAGE_KEYS } from '@/utils/constants';
 import { classifyErrorMessage } from '@/utils/errorReport';
 import { isPlanMyPeakAuthErrorCode } from '@/utils/planMyPeakAuthErrors';
 import { logger } from '@/utils/logger';
@@ -91,6 +104,9 @@ export function reportReadFailure<T>(
   if (isPlanMyPeakAuthErrorCode(code) && status === undefined) {
     return;
   }
+  if (code === NOT_SERVED_CODE) {
+    return;
+  }
 
   captureTelemetry({
     name: 'extension_athlete_panel_read_failed',
@@ -103,6 +119,19 @@ export function reportReadFailure<T>(
           ),
     ...(status === undefined ? {} : { httpStatus: status }),
   });
+}
+
+/**
+ * Own or coach routes for a read, reporting a failure to read the session as
+ * that read's failure: a `/me` outage blanks every section, and must show.
+ */
+export async function readScopeFor(
+  athleteId: string,
+  operation: AthletePanelReadOperation
+): Promise<ApiResponse<AthleteReadScope>> {
+  const scope = await athleteReadScope(athleteId);
+  reportReadFailure(operation, scope);
+  return scope;
 }
 
 export async function handleResolvePlanMyPeakAthlete(
@@ -157,7 +186,15 @@ export async function handleResolvePlanMyPeakSelfAccount(
     return refused('Accounts can only be resolved from the extension');
   }
 
-  const session = await fetchPlanMyPeakSessionAthleteId();
+  // Without a TrainingPeaks sign-in there is nothing to confirm. Answered
+  // here, so an open panel does not log a failed user read on every check.
+  const stored = await chrome.storage.local.get(STORAGE_KEYS.AUTH_TOKEN);
+  if (!stored[STORAGE_KEYS.AUTH_TOKEN]) {
+    return refused('TrainingPeaks is not signed in');
+  }
+
+  // Read afresh: this is the check that ties the two sign-ins together.
+  const session = await getSessionAthlete({ fresh: true });
   if (!session.success) {
     return session;
   }
@@ -185,7 +222,7 @@ export async function handleResolvePlanMyPeakSelfAccount(
   }
 
   const athlete = confirmAthleteAccount({
-    sessionAthleteId: session.data,
+    sessionAthleteId: session.data.athleteId,
     lookup: lookup.data,
   });
   return {
@@ -207,7 +244,14 @@ export async function handleGetPlanMyPeakAthleteTrainingLoad(
     return refused('Invalid athlete');
   }
 
-  const result = await fetchPlanMyPeakAthleteTrainingLoad(message.athleteId);
+  const scope = await readScopeFor(message.athleteId, 'training_load');
+  if (!scope.success) {
+    return scope;
+  }
+  const result =
+    scope.data === 'own'
+      ? ownNotFoundAsNotServed('own', await fetchPlanMyPeakOwnTrainingLoad())
+      : await fetchPlanMyPeakAthleteTrainingLoad(message.athleteId);
   reportReadFailure('training_load', result);
   return result;
 }
@@ -223,7 +267,15 @@ export async function handleGetPlanMyPeakAthleteWeek(
     return refused('Invalid athlete');
   }
 
-  const result = await fetchPlanMyPeakAthleteWeek(message.athleteId);
+  const scope = await readScopeFor(message.athleteId, 'week');
+  if (!scope.success) {
+    return scope;
+  }
+
+  const result = ownNotFoundAsNotServed(
+    scope.data,
+    await fetchPlanMyPeakAthleteWeek(message.athleteId, scope.data)
+  );
   reportReadFailure('week', result);
   return result;
 }
@@ -237,6 +289,16 @@ export async function handleGetPlanMyPeakAthleteProfile(
   }
   if (!isPlanMyPeakAthleteId(message.athleteId)) {
     return refused('Invalid athlete');
+  }
+
+  // The own profile is the `/me` athlete: no athlete route reads it.
+  const session = await getSessionAthlete();
+  if (!session.success) {
+    reportReadFailure('profile', session);
+    return session;
+  }
+  if (session.data?.athleteId === message.athleteId) {
+    return { success: true, data: { timeZone: session.data.timeZone } };
   }
 
   const result = await fetchPlanMyPeakAthleteProfile(message.athleteId);
@@ -255,7 +317,19 @@ export async function handleGetPlanMyPeakAthleteWellness(
     return refused('Invalid athlete');
   }
 
-  const result = await fetchPlanMyPeakAthleteWellness(message.athleteId);
+  const scope = await readScopeFor(message.athleteId, 'wellness');
+  if (!scope.success) {
+    return scope;
+  }
+
+  const result = ownNotFoundAsNotServed(
+    scope.data,
+    await fetchPlanMyPeakAthleteWellness(
+      message.athleteId,
+      new Date(),
+      scope.data
+    )
+  );
   reportReadFailure('wellness', result);
   return result;
 }
@@ -277,9 +351,18 @@ export async function handleGetPlanMyPeakAthleteLoadCheck(
     return refused('Invalid week');
   }
 
-  const result = await fetchPlanMyPeakAthleteLoadCheck(
-    message.athleteId,
-    message.isoWeek
+  const scope = await readScopeFor(message.athleteId, 'load_check');
+  if (!scope.success) {
+    return scope;
+  }
+
+  const result = ownNotFoundAsNotServed(
+    scope.data,
+    await fetchPlanMyPeakAthleteLoadCheck(
+      message.athleteId,
+      message.isoWeek,
+      scope.data
+    )
   );
   reportReadFailure('load_check', result);
   return result;
@@ -311,11 +394,17 @@ export async function handleGetPlanMyPeakAthletePeakPower(
     return refused('Invalid dates');
   }
 
-  const result = await fetchPlanMyPeakAthletePeakPower(
+  const scope = await readScopeFor(message.athleteId, 'peak_power');
+  if (!scope.success) {
+    return scope;
+  }
+  // The performance app serves a person's own id by the same paths.
+  const read = await fetchPlanMyPeakAthletePeakPower(
     message.athleteId,
     range,
     message.today
   );
+  const result = scope.data === 'own' ? ownPowerRefusalAsNotServed(read) : read;
   reportReadFailure('peak_power', result);
   return result;
 }
@@ -335,10 +424,13 @@ export async function handleGetPlanMyPeakAthletePowerModel(
     return refused('Invalid dates');
   }
 
-  const result = await fetchPlanMyPeakAthletePowerModel(
-    message.athleteId,
-    range
-  );
+  const scope = await readScopeFor(message.athleteId, 'power_model');
+  if (!scope.success) {
+    return scope;
+  }
+  // The performance app serves a person's own id by the same paths.
+  const read = await fetchPlanMyPeakAthletePowerModel(message.athleteId, range);
+  const result = scope.data === 'own' ? ownPowerRefusalAsNotServed(read) : read;
   reportReadFailure('power_model', result);
   return result;
 }
@@ -358,10 +450,16 @@ export async function handleGetPlanMyPeakAthleteFatigueResistance(
     return refused('Invalid dates');
   }
 
-  const result = await fetchPlanMyPeakAthleteFatigueResistance(
+  const scope = await readScopeFor(message.athleteId, 'fatigue_resistance');
+  if (!scope.success) {
+    return scope;
+  }
+  // The performance app serves a person's own id by the same paths.
+  const read = await fetchPlanMyPeakAthleteFatigueResistance(
     message.athleteId,
     range
   );
+  const result = scope.data === 'own' ? ownPowerRefusalAsNotServed(read) : read;
   reportReadFailure('fatigue_resistance', result);
   return result;
 }

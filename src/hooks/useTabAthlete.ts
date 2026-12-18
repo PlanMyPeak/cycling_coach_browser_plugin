@@ -22,6 +22,7 @@ import {
 import type { PlanMyPeakSelfAccount } from '@/schemas/planMyPeakAthlete.schema';
 import type { ResolvePlanMyPeakSelfAccountMessage } from '@/types';
 import type { ApiResponse } from '@/types/api.types';
+import { parseTrainingPeaksAthleteRoute } from '@/utils/trainingPeaksAthleteRoute';
 import {
   parseTrainingPeaksSelfCalendar,
   resolveTabAthlete,
@@ -46,6 +47,10 @@ async function readSelfAccount(): Promise<ConfirmedAthleteAccount | null> {
   return {
     ownAthleteId: response.data.tpAthleteId,
     tpEnvironment: response.data.tpEnvironment,
+    planMyPeakAthlete: {
+      athleteId: response.data.athleteId,
+      displayName: response.data.displayName,
+    },
   };
 }
 
@@ -62,15 +67,27 @@ interface TabAthleteState {
   url: string | null;
 }
 
-export function useTabAthlete(tabId: number | null): UseTabAthleteResult {
+/**
+ * @param options.athleteSession PlanMyPeak is signed in as an athlete (no
+ *   coach profile): the account is then confirmed on every TrainingPeaks
+ *   calendar, and a route needs it (see `resolveTabAthlete`).
+ */
+export function useTabAthlete(
+  tabId: number | null,
+  options: { athleteSession?: boolean } = {}
+): UseTabAthleteResult {
+  const athleteSession = options.athleteSession === true;
   const [state, setState] = useState<TabAthleteState | null>(null);
 
   const url = state !== null && state.tabId === tabId ? state.url : null;
   const atSelfCalendar = parseTrainingPeaksSelfCalendar(url) !== null;
+  const atAthleteRoute = parseTrainingPeaksAthleteRoute(url) !== null;
+  // Where the confirmed account decides the answer.
+  const needsAccount = atSelfCalendar || (athleteSession && atAthleteRoute);
   const account = useQuery<ConfirmedAthleteAccount | null, Error>({
     queryKey: SELF_ACCOUNT_QUERY_KEY,
     queryFn: readSelfAccount,
-    enabled: tabId !== null && atSelfCalendar,
+    enabled: tabId !== null && needsAccount,
     staleTime: PANEL_STALE_MS,
     retry: false,
   });
@@ -122,12 +139,14 @@ export function useTabAthlete(tabId: number | null): UseTabAthleteResult {
   }
 
   // The account is waited for only where it decides the answer.
-  if (atSelfCalendar && account.isPending && account.fetchStatus !== 'idle') {
+  if (needsAccount && account.isPending && account.fetchStatus !== 'idle') {
     return { athlete: null, isLoading: true };
   }
 
   return {
-    athlete: resolveTabAthlete(state.url, account.data ?? null),
+    athlete: resolveTabAthlete(state.url, account.data ?? null, {
+      athleteSession,
+    }),
     isLoading: false,
   };
 }

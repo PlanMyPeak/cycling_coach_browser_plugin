@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   buildProviderStatusLabel,
+  planMyPeakRowError,
   planMyPeakSignInHint,
   PLANMYPEAK_AUTH_ERRORS,
 } from '@/utils/uiStrings';
@@ -97,7 +98,7 @@ describe('PlanMyPeak athlete (non-coach) sign-in', () => {
   });
 
   describe('status row strings', () => {
-    it('should say a coach account is needed', () => {
+    it('should say the account is an athlete account, not an error', () => {
       expect(
         buildProviderStatusLabel(
           'PlanMyPeak',
@@ -105,14 +106,18 @@ describe('PlanMyPeak athlete (non-coach) sign-in', () => {
           false,
           PLANMYPEAK_AUTH_ERRORS.NOT_COACH
         )
-      ).toBe('PlanMyPeak: Coach Account Needed');
+      ).toBe('PlanMyPeak: Signed in as an athlete');
       expect(
         planMyPeakSignInHint(
           'portal.example.com',
           PLANMYPEAK_AUTH_ERRORS.NOT_COACH
         )
       ).toBe(
-        'This is an athlete account. Sign in to portal.example.com with your coach account'
+        'The athlete panel works with this account. Importing workouts needs a coach account'
+      );
+      expect(planMyPeakRowError(PLANMYPEAK_AUTH_ERRORS.NOT_COACH)).toBeNull();
+      expect(planMyPeakRowError(PLANMYPEAK_AUTH_ERRORS.VALIDATION_FAILED)).toBe(
+        PLANMYPEAK_AUTH_ERRORS.VALIDATION_FAILED
       );
     });
 

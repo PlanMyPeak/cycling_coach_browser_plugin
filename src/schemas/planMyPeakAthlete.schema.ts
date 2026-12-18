@@ -63,6 +63,33 @@ export const PlanMyPeakTrainingLoadResponseSchema = z.discriminatedUnion(
   ]
 );
 
+/**
+ * A person's own daily fitness, which PlanMyPeak's athlete routes serve
+ * inside the weekly summary (`dailyFitness=true`) rather than as a training
+ * load route. Same day fields as the coach route; `available` is per week.
+ * Only `dailyFitness` is parsed; a week without it counts as unavailable.
+ */
+export const PlanMyPeakOwnDailyFitnessResponseSchema = z.object({
+  weeks: z.array(
+    z.object({
+      dailyFitness: z
+        .discriminatedUnion('available', [
+          z.object({
+            available: z.literal(true),
+            days: z.array(
+              TrainingLoadDaySchema.extend({
+                warmUp: z.boolean().optional().default(false),
+                projected: z.boolean().optional().default(false),
+              })
+            ),
+          }),
+          z.object({ available: z.literal(false) }),
+        ])
+        .optional(),
+    })
+  ),
+});
+
 export type PlanMyPeakTrainingLoadResponse = z.infer<
   typeof PlanMyPeakTrainingLoadResponseSchema
 >;
@@ -163,21 +190,52 @@ export type PlanMyPeakAthleteResolution =
  * kept. A missing or malformed id is "no athlete profile", never a guess.
  */
 export function readPlanMyPeakSessionAthleteId(body: unknown): string | null {
+  return readPlanMyPeakSessionAthlete(body)?.athleteId ?? null;
+}
+
+/** The session's own athlete profile: its id and time zone, nothing else. */
+export interface PlanMyPeakSessionAthlete {
+  athleteId: string;
+  /** Null when PlanMyPeak has none or it is blank. */
+  timeZone: string | null;
+}
+
+/**
+ * The session's own athlete profile from `/me`, or null when it has none.
+ * `/me` is also the only athlete read of the profile: PlanMyPeak serves no
+ * athlete version of the coach's athlete record, so the panel's time zone
+ * for a person's own data comes from here.
+ */
+export function readPlanMyPeakSessionAthlete(
+  body: unknown
+): PlanMyPeakSessionAthlete | null {
   if (typeof body !== 'object' || body === null) {
     return null;
   }
   const session = body as { athlete?: unknown };
-  const athlete = session.athlete as { id?: unknown } | null | undefined;
-  return typeof athlete === 'object' &&
-    athlete !== null &&
-    isPlanMyPeakAthleteId(athlete.id)
-    ? athlete.id
-    : null;
+  const athlete = session.athlete as
+    | { id?: unknown; timeZone?: unknown }
+    | null
+    | undefined;
+  if (
+    typeof athlete !== 'object' ||
+    athlete === null ||
+    !isPlanMyPeakAthleteId(athlete.id)
+  ) {
+    return null;
+  }
+  return {
+    athleteId: athlete.id,
+    timeZone:
+      typeof athlete.timeZone === 'string' && athlete.timeZone.trim()
+        ? athlete.timeZone.trim()
+        : null,
+  };
 }
 
 export const PlanMyPeakSessionAthleteSchema = z
   .unknown()
-  .transform(readPlanMyPeakSessionAthleteId);
+  .transform(readPlanMyPeakSessionAthlete);
 
 /**
  * Who the signed-in accounts are, for the athlete's own calendar.

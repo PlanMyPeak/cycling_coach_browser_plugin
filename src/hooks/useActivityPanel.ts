@@ -28,6 +28,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ATHLETE_PANEL_QUERY_KEY,
   PANEL_STALE_MS,
+  isNotServedError,
   panelRead,
   section,
   type AthletePanelSection,
@@ -74,6 +75,8 @@ export type ActivityPanelState =
   | { kind: 'idle' }
   | { kind: 'resolving' }
   | { kind: 'not_available' }
+  /** PlanMyPeak does not serve activities for a person's own data yet. */
+  | { kind: 'not_served' }
   | { kind: 'unavailable'; retry: () => void }
   | {
       kind: 'activity';
@@ -170,6 +173,7 @@ export function useActivityPanel(
       >({
         type: 'GET_PLANMYPEAK_ACTIVITY_COMPARISON',
         activityId: activityId as string,
+        athleteId: athleteId as string,
       }),
     enabled: comparable && reads.comparison,
     retry: false,
@@ -181,7 +185,9 @@ export function useActivityPanel(
     return { kind: 'idle' };
   }
   if (resolution.isError) {
-    return { kind: 'unavailable', retry: () => void resolution.refetch() };
+    return isNotServedError(resolution.error)
+      ? { kind: 'not_served' }
+      : { kind: 'unavailable', retry: () => void resolution.refetch() };
   }
   if (resolution.data === undefined) {
     return { kind: 'resolving' };
@@ -190,7 +196,9 @@ export function useActivityPanel(
     return { kind: 'not_available' };
   }
   if (review.isError) {
-    return { kind: 'unavailable', retry: () => void review.refetch() };
+    return isNotServedError(review.error)
+      ? { kind: 'not_served' }
+      : { kind: 'unavailable', retry: () => void review.refetch() };
   }
   if (reviewed === null) {
     return { kind: 'resolving' };

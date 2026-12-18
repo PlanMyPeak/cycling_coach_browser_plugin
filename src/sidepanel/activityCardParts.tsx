@@ -8,6 +8,7 @@ import {
   QUIET_CLASS,
   RETRY_BUTTON_CLASS,
 } from '@/sidepanel/cardStyles';
+import { ATHLETE_PANEL_STRINGS } from '@/utils/uiStrings';
 
 /** The look of a card's heading on PlanMyPeak's activity review. */
 export const CARD_HEADING_CLASS = 'text-base font-semibold text-[#1b2540]';
@@ -57,6 +58,9 @@ export function SectionBody<T>({
 }): ReactElement {
   if (section.status === 'loading') {
     return <p className={QUIET_CLASS}>Loading…</p>;
+  }
+  if (section.status === 'not_served') {
+    return <p className={QUIET_CLASS}>{ATHLETE_PANEL_STRINGS.NOT_SERVED}</p>;
   }
   if (section.status === 'error') {
     return (

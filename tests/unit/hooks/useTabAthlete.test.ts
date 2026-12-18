@@ -190,6 +190,10 @@ describe('useTabAthlete', () => {
           tpAthleteId: '4100001',
           tpEnvironment: 'production',
           source: 'self',
+          planMyPeakAthlete: {
+            athleteId: CONFIRMED.data.athleteId,
+            displayName: CONFIRMED.data.displayName,
+          },
         },
         isLoading: false,
       });
@@ -239,6 +243,54 @@ describe('useTabAthlete', () => {
       );
 
       expect(result.current.athlete).toBeNull();
+    });
+  });
+
+  describe('a PlanMyPeak athlete session on a coach route', () => {
+    const OPTIONS = { athleteSession: true };
+
+    it("should show nothing beside another TrainingPeaks user's athlete route", async () => {
+      tabAt(`${BASE}#calendar/athletes/4100002`);
+      selfAccountAnswer({ success: true, data: { kind: 'unconfirmed' } });
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID, OPTIONS));
+
+      await waitFor(() => expect(selfAccountRequests()).toBe(1));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.athlete).toBeNull();
+    });
+
+    it('should not resolve the route when the account cannot be confirmed', async () => {
+      tabAt(`${BASE}#calendar/athletes/4100001`);
+      selfAccountAnswer({ success: false, error: { message: 'Forbidden' } });
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID, OPTIONS));
+
+      await waitFor(() => expect(selfAccountRequests()).toBe(1));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.athlete).toBeNull();
+    });
+
+    it("should resolve the route of the athlete's own TrainingPeaks id", async () => {
+      tabAt(`${BASE}#calendar/athletes/4100001`);
+      selfAccountAnswer(CONFIRMED);
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID, OPTIONS));
+
+      await waitFor(() => expect(result.current.athlete).not.toBeNull());
+      expect(result.current.athlete).toMatchObject({
+        tpAthleteId: '4100001',
+        source: 'route',
+      });
+    });
+
+    it('should not ask for the account on a route for a coach session', async () => {
+      tabAt(`${BASE}#calendar/athletes/4100002`);
+
+      const { result } = renderHook(() => useTabAthlete(TAB_ID));
+
+      await waitFor(() => expect(result.current.athlete).not.toBeNull());
+      expect(selfAccountRequests()).toBe(0);
     });
   });
 });

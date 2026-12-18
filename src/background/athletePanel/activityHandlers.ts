@@ -10,6 +10,9 @@
  *   is "not available". Nothing is matched by day, title or duration.
  * - **The activity must belong to the resolved athlete.** The review and the
  *   efforts are refused when PlanMyPeak says they are someone else's.
+ * - **Own activities through the athlete routes**, chosen by the athlete id
+ *   the panel resolved (`readScopeFor`). Where PlanMyPeak does not serve an
+ *   athlete route yet, the own read answers `NOT_SERVED`.
  */
 
 import {
@@ -17,12 +20,15 @@ import {
   fetchPlanMyPeakActivityEfforts,
   fetchPlanMyPeakActivityReview,
   lookupPlanMyPeakActivity,
+  lookupPlanMyPeakOwnActivity,
 } from '@/background/api/planMyPeak';
 import {
   fromTab,
+  readScopeFor,
   refused,
   reportReadFailure,
 } from '@/background/athletePanel/handlers';
+import { ownNotFoundAsNotServed } from '@/background/athletePanel/sessionAthlete';
 import {
   isPlanMyPeakActivityId,
   type PlanMyPeakActivityComparison,
@@ -74,7 +80,17 @@ export async function handleResolvePlanMyPeakActivity(
     return { success: true, data: { status: 'not_available' } };
   }
 
-  const result = await lookupPlanMyPeakActivity(athleteId, tpWorkoutId);
+  const scope = await readScopeFor(athleteId, 'activity_lookup');
+  if (!scope.success) {
+    return scope;
+  }
+  const result =
+    scope.data === 'own'
+      ? ownNotFoundAsNotServed(
+          'own',
+          await lookupPlanMyPeakOwnActivity(tpWorkoutId)
+        )
+      : await lookupPlanMyPeakActivity(athleteId, tpWorkoutId);
   reportReadFailure('activity_lookup', result);
   return result;
 }
@@ -92,9 +108,17 @@ export async function handleGetPlanMyPeakActivityReview(
   ) {
     return refused('Invalid activity');
   }
-  const result = await fetchPlanMyPeakActivityReview(
-    message.activityId,
-    message.athleteId
+  const scope = await readScopeFor(message.athleteId, 'activity_review');
+  if (!scope.success) {
+    return scope;
+  }
+  const result = ownNotFoundAsNotServed(
+    scope.data,
+    await fetchPlanMyPeakActivityReview(
+      message.activityId,
+      message.athleteId,
+      scope.data
+    )
   );
   reportReadFailure('activity_review', result);
   return result;
@@ -113,25 +137,43 @@ export async function handleGetPlanMyPeakActivityEfforts(
   ) {
     return refused('Invalid activity');
   }
-  const result = await fetchPlanMyPeakActivityEfforts(
-    message.activityId,
-    message.athleteId
+  const scope = await readScopeFor(message.athleteId, 'activity_efforts');
+  if (!scope.success) {
+    return scope;
+  }
+  const result = ownNotFoundAsNotServed(
+    scope.data,
+    await fetchPlanMyPeakActivityEfforts(
+      message.activityId,
+      message.athleteId,
+      scope.data
+    )
   );
   reportReadFailure('activity_efforts', result);
   return result;
 }
 
 export async function handleGetPlanMyPeakActivityComparison(
-  message: { activityId: unknown },
+  message: { activityId: unknown; athleteId: unknown },
   sender: chrome.runtime.MessageSender
 ): Promise<ApiResponse<PlanMyPeakActivityComparison>> {
   if (fromTab(sender, 'GET_PLANMYPEAK_ACTIVITY_COMPARISON')) {
     return refused(EXTENSION_ONLY);
   }
-  if (!isPlanMyPeakActivityId(message.activityId)) {
+  if (
+    !isPlanMyPeakActivityId(message.activityId) ||
+    !isPlanMyPeakAthleteId(message.athleteId)
+  ) {
     return refused('Invalid activity');
   }
-  const result = await fetchPlanMyPeakActivityComparison(message.activityId);
+  const scope = await readScopeFor(message.athleteId, 'activity_comparison');
+  if (!scope.success) {
+    return scope;
+  }
+  const result = ownNotFoundAsNotServed(
+    scope.data,
+    await fetchPlanMyPeakActivityComparison(message.activityId, scope.data)
+  );
   reportReadFailure('activity_comparison', result);
   return result;
 }

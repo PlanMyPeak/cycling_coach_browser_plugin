@@ -172,6 +172,18 @@ describe('ActivityView', () => {
     expect(screen.queryByTestId('card-coach-feedback')).not.toBeInTheDocument();
   });
 
+  it('should show a notice and no retry when activities are not served for this calendar', () => {
+    draw({ kind: 'not_served' });
+
+    expect(screen.getByTestId('activity-view')).toHaveTextContent(
+      'Activity details are not available for your own calendar yet.'
+    );
+    expect(screen.queryByTestId('card-coach-feedback')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument();
+  });
+
   it('should show no data and a retry when the activity could not be read', () => {
     const retry = vi.fn();
     draw({ kind: 'unavailable', retry });

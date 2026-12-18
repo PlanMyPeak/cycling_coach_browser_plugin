@@ -24,7 +24,7 @@ vi.mock('@/hooks/usePlanMyPeakEnvironment', () => ({
   usePlanMyPeakEnvironment: (): unknown => environmentMock(),
 }));
 vi.mock('@/hooks/useTabAthlete', () => ({
-  useTabAthlete: (): unknown => tabAthleteMock(),
+  useTabAthlete: (...args: unknown[]): unknown => tabAthleteMock(...args),
 }));
 
 const ID_ONE = '00000000-0000-4000-8000-000000000001';
@@ -651,5 +651,118 @@ describe('useAthletePanel', () => {
         athlete: { displayName: 'Athlete One' },
       })
     );
+  });
+
+  describe("an athlete's own data", () => {
+    it('should let an athlete session through the gate', async () => {
+      authMock.mockReturnValue({
+        isAuthenticated: false,
+        isNotCoachAccount: true,
+        isLoading: false,
+      });
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      await waitFor(() => expect(result.current.state.kind).toBe('athlete'));
+    });
+
+    it('should ask the tab for an athlete session only beside its own calendar', () => {
+      authMock.mockReturnValue({
+        isAuthenticated: false,
+        isNotCoachAccount: true,
+        isLoading: false,
+      });
+      renderHook(() => useAthletePanel(7), { wrapper });
+      expect(tabAthleteMock).toHaveBeenLastCalledWith(7, {
+        athleteSession: true,
+      });
+
+      authMock.mockReturnValue({ isAuthenticated: true, isLoading: false });
+      renderHook(() => useAthletePanel(7), { wrapper });
+      expect(tabAthleteMock).toHaveBeenLastCalledWith(7, {
+        athleteSession: false,
+      });
+    });
+
+    it('should stay loading and send nothing while the account kind is unknown', () => {
+      authMock.mockReturnValue({
+        isAuthenticated: false,
+        isNotCoachAccount: null,
+        isLoading: false,
+      });
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      expect(result.current.state).toEqual({ kind: 'loading' });
+      expect(sentTypes()).toEqual([]);
+    });
+
+    it('should still ask to sign in when there is no session at all', () => {
+      authMock.mockReturnValue({
+        isAuthenticated: false,
+        isNotCoachAccount: false,
+        isLoading: false,
+      });
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      expect(result.current.state).toEqual({
+        kind: 'sign_in',
+        reason: 'signed_out',
+      });
+      expect(sentTypes()).toEqual([]);
+    });
+
+    it('should resolve the own calendar from its confirmation without a lookup', async () => {
+      tabAthleteMock.mockReturnValue({
+        athlete: {
+          tpAthleteId: '4100001',
+          tpEnvironment: 'production',
+          source: 'self',
+          planMyPeakAthlete: { athleteId: ID_TWO, displayName: 'Own Name' },
+        },
+        isLoading: false,
+      });
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({
+          kind: 'athlete',
+          athlete: { athleteId: ID_TWO, displayName: 'Own Name' },
+          week: { status: 'ready' },
+        })
+      );
+      expect(sentTypes()).not.toContain('RESOLVE_PLANMYPEAK_ATHLETE');
+      const weekRead = vi
+        .mocked(chrome.runtime.sendMessage)
+        .mock.calls.map((call) => call[0] as Message)
+        .find((message) => message.type === 'GET_PLANMYPEAK_ATHLETE_WEEK');
+      expect(weekRead?.athleteId).toBe(ID_TWO);
+    });
+
+    it('should show a section PlanMyPeak does not serve yet as not served, with no retry', async () => {
+      respondWith((message) =>
+        message.type === 'GET_PLANMYPEAK_ATHLETE_TRAINING_LOAD'
+          ? {
+              success: false,
+              error: { message: 'Not served', code: 'NOT_SERVED' },
+            }
+          : linkedAthlete(message)
+      );
+
+      const { result } = renderHook(() => useAthletePanel(7), { wrapper });
+
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({
+          kind: 'athlete',
+          trainingLoad: { status: 'not_served' },
+          week: { status: 'ready' },
+        })
+      );
+      const { state } = result.current;
+      if (state.kind !== 'athlete') throw new Error('expected athlete');
+      expect(state.trainingLoad).toEqual({ status: 'not_served' });
+    });
   });
 });
