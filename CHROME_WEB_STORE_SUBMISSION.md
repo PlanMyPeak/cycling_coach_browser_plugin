@@ -180,7 +180,7 @@ Stores the user's TrainingPeaks and PlanMyPeak sign-in tokens captured from thei
 `tabs`:
 
 ```text
-Opens a temporary background tab on TrainingPeaks or PlanMyPeak when the user asks to refresh sign-in, and closes it once the site has signed in; the user's own tabs are never reloaded or focused. Reloads the PlanMyPeak tab only when the user asks to see newly imported data. Reads the URL of a TrainingPeaks tab so the athlete side panel knows which athlete's calendar is open, and enables the panel on TrainingPeaks tabs only. Lets the open side panel ask its own TrainingPeaks tab which workout is open; the answer is two TrainingPeaks ids, goes to the side panel only and is not stored or sent anywhere.
+Opens a temporary background tab on TrainingPeaks or PlanMyPeak to refresh sign-in, when the user asks for it or, unless turned off in Settings, when the popup opens while a site looks signed out, and closes it once the site has signed in; the user's own tabs are never reloaded or focused. Reloads the PlanMyPeak tab only when the user asks to see newly imported data. Reads the URL of a TrainingPeaks tab so the athlete side panel knows which athlete's calendar is open, and enables the panel on TrainingPeaks tabs only. Lets the open side panel ask its own TrainingPeaks tab which workout is open; the answer is two TrainingPeaks ids, goes to the side panel only and is not stored or sent anywhere.
 ```
 
 `sidePanel`:

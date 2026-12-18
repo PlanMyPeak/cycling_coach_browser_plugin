@@ -40,6 +40,9 @@ export const SETTINGS_STRINGS = {
     'Enable if you want to export directly to PlanMyPeak.',
   INTERVALS_OPTIONAL: 'Intervals.icu (Optional)',
   INTERVALS_DESCRIPTION: 'Enable if you want Intervals.icu export options.',
+  AUTO_AUTH_REFRESH_TITLE: 'Refresh sign-in automatically',
+  AUTO_AUTH_REFRESH_DESCRIPTION:
+    'When the popup opens and TrainingPeaks or PlanMyPeak is signed out, look for your session in a background tab. Nothing is brought to the front.',
   TELEMETRY_TITLE: 'Anonymous health reports',
   TELEMETRY_DESCRIPTION:
     'Tells us when sign-in, loading or uploads stop working, so breakages get fixed quickly. Sends outcome codes and counts only: never workouts, names, ids or account details.',
@@ -217,6 +220,8 @@ export const AUTH_REFRESH_MESSAGES = {
       'Sign in to TrainingPeaks in the tab we opened, then try again.',
     cancelled: 'The TrainingPeaks tab was closed before sign-in was captured.',
     error: 'Could not refresh TrainingPeaks sign-in',
+    auto_sign_in_required:
+      'Not signed in to TrainingPeaks. Sign in there, then press Refresh.',
   },
   planmypeak: {
     refreshing: 'Refreshing PlanMyPeak sign-in in a background tab…',
@@ -225,6 +230,8 @@ export const AUTH_REFRESH_MESSAGES = {
       'Sign in to PlanMyPeak in the tab we opened, then try again.',
     cancelled: 'The PlanMyPeak tab was closed before sign-in was captured.',
     error: 'Could not refresh PlanMyPeak sign-in',
+    auto_sign_in_required:
+      'Not signed in to PlanMyPeak. Sign in there, then press Refresh.',
   },
 } as const;
 

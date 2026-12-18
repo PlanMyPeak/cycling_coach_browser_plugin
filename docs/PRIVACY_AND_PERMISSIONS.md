@@ -35,11 +35,16 @@ Used to store:
 
 Used to:
 
-- Open a temporary **background** tab on TrainingPeaks or PlanMyPeak when the
-  user asks the extension to refresh sign-in, and close it again as soon as the
-  site's own page load has produced an authenticated request. The user's open
-  tabs are never reloaded or focused; the only time the temporary tab is
-  brought forward is when no sign-in was found, so the user can sign in there.
+- Open a temporary **background** tab on TrainingPeaks or PlanMyPeak to
+  refresh sign-in, and close it again as soon as the site's own page load has
+  produced an authenticated request. This happens when the user asks the
+  extension to refresh sign-in and, unless turned off in Settings
+  (**Refresh sign-in automatically**), when the popup opens while a site looks
+  signed out; after an automatic attempt finds no sign-in, the next automatic
+  one for that site waits 15 minutes. The user's open tabs are never reloaded
+  or focused. An automatic refresh that finds no sign-in closes its tab; only
+  a refresh the user asked for brings the tab forward when no sign-in was
+  found, so the user can sign in there.
 - Find and reload the PlanMyPeak tab only when the user explicitly asks to see
   freshly imported data in PlanMyPeak
 - Read the URL of a TrainingPeaks tab so the athlete side panel knows which

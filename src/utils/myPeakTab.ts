@@ -11,7 +11,11 @@
  *   coach's tab, and is only ever run when they explicitly ask for it.
  */
 
-import type { AuthRefreshResult, RefreshProviderAuthMessage } from '@/types';
+import type {
+  AuthRefreshMode,
+  AuthRefreshResult,
+  RefreshProviderAuthMessage,
+} from '@/types';
 import { getPlanMyPeakAppUrl } from '@/services/planMyPeakConfigService';
 import { logger } from './logger';
 
@@ -19,12 +23,14 @@ import { logger } from './logger';
  * Ask the background to refresh the PlanMyPeak token in a temporary
  * background tab. See `requestTrainingPeaksAuthRefresh` for the contract.
  */
-export async function requestPlanMyPeakAuthRefresh(): Promise<AuthRefreshResult> {
+export async function requestPlanMyPeakAuthRefresh(
+  mode: AuthRefreshMode = 'manual'
+): Promise<AuthRefreshResult> {
   try {
     return await chrome.runtime.sendMessage<
       RefreshProviderAuthMessage,
       AuthRefreshResult
-    >({ type: 'REFRESH_PROVIDER_AUTH', provider: 'planmypeak' });
+    >({ type: 'REFRESH_PROVIDER_AUTH', provider: 'planmypeak', mode });
   } catch (error) {
     logger.error('Failed to request PlanMyPeak auth refresh:', error);
     return {

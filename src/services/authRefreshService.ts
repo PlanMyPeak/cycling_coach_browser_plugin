@@ -28,7 +28,18 @@ export type AuthRefreshOutcome =
   | 'refreshed'
   | 'sign_in_required'
   | 'cancelled'
-  | 'error';
+  | 'error'
+  /** An automatic refresh that was not run: one recently found no session. */
+  | 'skipped';
+
+/**
+ * `manual`: the user pressed Refresh. On a timeout the tab is left open and
+ * brought forward so they can sign in. `auto`: the popup found the provider
+ * signed out when it opened. Nothing is ever brought forward: on a timeout
+ * the tab is closed, and further automatic attempts for that provider wait
+ * out {@link AUTO_AUTH_REFRESH_COOLDOWN_MS}.
+ */
+export type AuthRefreshMode = 'manual' | 'auto';
 
 export interface AuthRefreshResult {
   outcome: AuthRefreshOutcome;
@@ -42,6 +53,16 @@ export interface AuthRefreshResult {
  * before we assume the coach is signed out and surface the tab.
  */
 export const AUTH_REFRESH_TIMEOUT_MS = 20_000;
+
+/**
+ * After an automatic refresh finds no session, how long before another
+ * automatic one is tried for that provider. Keeps a signed-out user from
+ * getting a background tab on every popup open. Manual refreshes ignore it.
+ */
+export const AUTO_AUTH_REFRESH_COOLDOWN_MS = 15 * 60 * 1000;
+
+/** Session storage: cleared when the browser closes, kept across worker restarts. */
+const AUTO_COOLDOWN_KEY = 'auth_auto_refresh_cooldown_until';
 
 interface ProviderSpec {
   appUrl: () => Promise<string>;
@@ -62,8 +83,57 @@ const PROVIDERS: Record<AuthRefreshProvider, ProviderSpec> = {
   },
 };
 
+interface InFlightRefresh {
+  promise: Promise<AuthRefreshResult>;
+  /** Whether a timeout surfaces the tab; a manual request joining sets it. */
+  surface: { value: boolean };
+}
+
 /** One refresh per provider at a time; a second request joins the first. */
-const inFlight = new Map<AuthRefreshProvider, Promise<AuthRefreshResult>>();
+const inFlight = new Map<AuthRefreshProvider, InFlightRefresh>();
+
+type CooldownMap = Partial<Record<AuthRefreshProvider, number>>;
+
+function sessionArea(): chrome.storage.StorageArea | null {
+  return (
+    (globalThis.chrome?.storage as { session?: chrome.storage.StorageArea })
+      ?.session ?? null
+  );
+}
+
+async function readCooldowns(): Promise<CooldownMap> {
+  const area = sessionArea();
+  if (!area) return {};
+  try {
+    const data = await area.get([AUTO_COOLDOWN_KEY]);
+    const value = data[AUTO_COOLDOWN_KEY];
+    return typeof value === 'object' && value !== null
+      ? (value as CooldownMap)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeCooldown(
+  provider: AuthRefreshProvider,
+  until: number | null
+): Promise<void> {
+  const area = sessionArea();
+  if (!area) return;
+  try {
+    const current = await readCooldowns();
+    const next: CooldownMap = { ...current };
+    if (until === null) {
+      delete next[provider];
+    } else {
+      next[provider] = until;
+    }
+    await area.set({ [AUTO_COOLDOWN_KEY]: next });
+  } catch (error) {
+    logger.debug('Could not record the auto refresh cooldown', error);
+  }
+}
 
 async function removeTabQuietly(tabId: number): Promise<void> {
   try {
@@ -156,7 +226,8 @@ function waitForCapture(
 
 async function runRefresh(
   provider: AuthRefreshProvider,
-  timeoutMs: number
+  timeoutMs: number,
+  surface: { value: boolean }
 ): Promise<AuthRefreshResult> {
   const spec = PROVIDERS[provider];
   let tabId: number | undefined;
@@ -187,7 +258,14 @@ async function runRefresh(
     }
 
     // No authenticated request arrived: the coach is most likely signed out.
-    // Leave the tab open and bring it forward so they can sign in there.
+    if (!surface.value) {
+      // Automatic: never put a tab in front of the user. Close it.
+      logger.info(`${provider} auto auth refresh found no session`);
+      await removeTabQuietly(tabId);
+      return { outcome: 'sign_in_required' };
+    }
+
+    // Manual: leave the tab open and bring it forward so they can sign in.
     logger.warn(`${provider} auth refresh timed out; surfacing the tab`);
     try {
       await chrome.tabs.update(tabId, { active: true });
@@ -210,23 +288,56 @@ async function runRefresh(
 /**
  * Refresh a provider's token in a temporary background tab.
  *
- * Concurrent calls for the same provider share one tab and one result.
+ * Concurrent calls for the same provider share one tab and one result. An
+ * automatic call is skipped while that provider is cooling down after an
+ * automatic one found no session; a manual call joining an automatic one
+ * makes its timeout surface the tab.
  */
-export function refreshProviderAuth(
+export async function refreshProviderAuth(
   provider: AuthRefreshProvider,
-  options: { timeoutMs?: number } = {}
+  options: { timeoutMs?: number; mode?: AuthRefreshMode } = {}
 ): Promise<AuthRefreshResult> {
+  const mode = options.mode ?? 'manual';
   const existing = inFlight.get(provider);
   if (existing) {
-    return existing;
+    if (mode === 'manual') {
+      existing.surface.value = true;
+    }
+    return existing.promise;
   }
 
-  const run = runRefresh(
+  if (mode === 'auto') {
+    const until = (await readCooldowns())[provider];
+    if (typeof until === 'number' && Date.now() < until) {
+      return { outcome: 'skipped' };
+    }
+    // Another call may have started while the cooldown was read.
+    const joined = inFlight.get(provider);
+    if (joined) {
+      return joined.promise;
+    }
+  }
+
+  const surface = { value: mode === 'manual' };
+  const promise = runRefresh(
     provider,
-    options.timeoutMs ?? AUTH_REFRESH_TIMEOUT_MS
-  ).finally(() => {
-    inFlight.delete(provider);
-  });
-  inFlight.set(provider, run);
-  return run;
+    options.timeoutMs ?? AUTH_REFRESH_TIMEOUT_MS,
+    surface
+  )
+    .then(async (result) => {
+      if (result.outcome === 'refreshed') {
+        await writeCooldown(provider, null);
+      } else if (result.outcome === 'sign_in_required' && !surface.value) {
+        await writeCooldown(
+          provider,
+          Date.now() + AUTO_AUTH_REFRESH_COOLDOWN_MS
+        );
+      }
+      return result;
+    })
+    .finally(() => {
+      inFlight.delete(provider);
+    });
+  inFlight.set(provider, { promise, surface });
+  return promise;
 }

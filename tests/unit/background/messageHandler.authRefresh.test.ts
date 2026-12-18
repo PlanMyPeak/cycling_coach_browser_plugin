@@ -38,7 +38,8 @@ describe('messageHandler REFRESH_PROVIDER_AUTH', () => {
 
     expect(result).toEqual({ outcome: 'refreshed' });
     expect(authRefreshService.refreshProviderAuth).toHaveBeenCalledWith(
-      'trainingpeaks'
+      'trainingpeaks',
+      { mode: 'manual' }
     );
   });
 
@@ -50,7 +51,8 @@ describe('messageHandler REFRESH_PROVIDER_AUTH', () => {
 
     expect(result).toEqual({ outcome: 'refreshed' });
     expect(authRefreshService.refreshProviderAuth).toHaveBeenCalledWith(
-      'planmypeak'
+      'planmypeak',
+      { mode: 'manual' }
     );
   });
 
@@ -69,5 +71,27 @@ describe('messageHandler REFRESH_PROVIDER_AUTH', () => {
 
     expect(result).toMatchObject({ outcome: 'error' });
     expect(authRefreshService.refreshProviderAuth).not.toHaveBeenCalled();
+  });
+
+  it('passes auto mode through and treats anything else as manual', async () => {
+    await handleMessage(
+      { ...message, mode: 'auto' },
+      { id: 'test-extension-id' }
+    );
+    await handleMessage(
+      { ...message, mode: 'sneaky' as never },
+      { id: 'test-extension-id' }
+    );
+
+    expect(authRefreshService.refreshProviderAuth).toHaveBeenNthCalledWith(
+      1,
+      'trainingpeaks',
+      { mode: 'auto' }
+    );
+    expect(authRefreshService.refreshProviderAuth).toHaveBeenNthCalledWith(
+      2,
+      'trainingpeaks',
+      { mode: 'manual' }
+    );
   });
 });
