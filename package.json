@@ -1,6 +1,6 @@
 {
   "name": "planmypeak-importer",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "description": "PlanMyPeak Extension - Workout Library Access in the Browser",
   "type": "module",
   "scripts": {
