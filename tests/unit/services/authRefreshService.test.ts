@@ -60,6 +60,22 @@ function deliverToken(
   );
 }
 
+/**
+ * The page presented the token already stored. Chrome reports only the keys
+ * whose value changed, so the event carries the timestamp alone.
+ */
+async function deliverSameToken(
+  tokenKey: string,
+  timestampKey: string,
+  writtenAt: number
+): Promise<void> {
+  await chrome.storage.local.set({
+    [tokenKey]: 'gAAAA-unchanged',
+    [timestampKey]: writtenAt,
+  });
+  latestStorageListener()({ [timestampKey]: { newValue: writtenAt } }, 'local');
+}
+
 describe('refreshProviderAuth', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -128,6 +144,92 @@ describe('refreshProviderAuth', () => {
     );
     await expect(result).resolves.toEqual({ outcome: 'refreshed' });
     expect(chrome.tabs.remove).toHaveBeenCalledWith(tabId);
+  });
+
+  it('reports refreshed and closes the tab when the page presents the token already stored', async () => {
+    await chrome.storage.local.set({
+      [STORAGE_KEYS.AUTH_TOKEN]: 'gAAAA-unchanged',
+      [STORAGE_KEYS.TOKEN_TIMESTAMP]: Date.now() - 60_000,
+    });
+    const { result, tabId } = await startRefresh();
+
+    await deliverSameToken(
+      STORAGE_KEYS.AUTH_TOKEN,
+      STORAGE_KEYS.TOKEN_TIMESTAMP,
+      Date.now()
+    );
+
+    await expect(result).resolves.toEqual({ outcome: 'refreshed' });
+    expect(chrome.tabs.remove).toHaveBeenCalledWith(tabId);
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+  });
+
+  it('treats an unchanged PlanMyPeak token as a capture too', async () => {
+    const { result, tabId } = await startRefresh('planmypeak');
+
+    await deliverSameToken(
+      STORAGE_KEYS.MYPEAK_AUTH_TOKEN,
+      STORAGE_KEYS.MYPEAK_TOKEN_TIMESTAMP,
+      Date.now()
+    );
+
+    await expect(result).resolves.toEqual({ outcome: 'refreshed' });
+    expect(chrome.tabs.remove).toHaveBeenCalledWith(tabId);
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+  });
+
+  it('ignores a timestamp-only write from before the tab was opened', async () => {
+    const { result, tabId } = await startRefresh();
+
+    await deliverSameToken(
+      STORAGE_KEYS.AUTH_TOKEN,
+      STORAGE_KEYS.TOKEN_TIMESTAMP,
+      Date.now() - 60_000
+    );
+    await flush();
+    expect(chrome.tabs.remove).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+    await expect(result).resolves.toEqual({
+      outcome: 'sign_in_required',
+      tabId,
+    });
+  });
+
+  it('does not count a timestamp-only write when no token is stored', async () => {
+    const { result, tabId } = await startRefresh();
+
+    latestStorageListener()(
+      { [STORAGE_KEYS.TOKEN_TIMESTAMP]: { newValue: Date.now() } },
+      'local'
+    );
+    await flush();
+    expect(chrome.tabs.remove).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+    await expect(result).resolves.toEqual({
+      outcome: 'sign_in_required',
+      tabId,
+    });
+  });
+
+  it('does not count a cleared token as a capture', async () => {
+    const { result } = await startRefresh();
+
+    latestStorageListener()(
+      {
+        [STORAGE_KEYS.AUTH_TOKEN]: { oldValue: 'gAAAA-old' },
+        [STORAGE_KEYS.TOKEN_TIMESTAMP]: { oldValue: Date.now() - 60_000 },
+      },
+      'local'
+    );
+    await flush();
+    expect(chrome.tabs.remove).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(AUTH_REFRESH_TIMEOUT_MS);
+    await expect(result).resolves.toMatchObject({
+      outcome: 'sign_in_required',
+    });
   });
 
   it("ignores the other provider's token and other storage areas", async () => {
