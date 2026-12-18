@@ -2635,8 +2635,10 @@ export async function fetchPlanMyPeakActivityReview(
   const complianceSummary = result.data.complianceSummary?.trim() || null;
   // The compliance assessment is the coach's: PlanMyPeak's own report keeps
   // it from the athlete, so a person's own review never carries it, whatever
-  // the athlete route sends. The score still decides which detected segments
-  // the profile offers, as it does on the athlete's report.
+  // the athlete route sends. Where a score still arrives it decides which
+  // detected segments the profile offers, as on the athlete's report; once
+  // PlanMyPeak applies that rule itself the own review has no score and its
+  // list is shown as sent.
   const coachOnlyCompliance =
     scope === 'own' || (complianceScore === null && complianceSummary === null)
       ? null
@@ -2699,7 +2701,7 @@ export async function fetchPlanMyPeakActivityReview(
       hasComparableSessions: result.data.hasComparableSessions,
       compliance: coachOnlyCompliance,
       analyzedAt: feedback?.generatedAt?.trim() || null,
-      profile: activityProfileOf(result.data, complianceScore),
+      profile: activityProfileOf(result.data, complianceScore, scope),
     },
   };
 }
@@ -2711,7 +2713,8 @@ export async function fetchPlanMyPeakActivityReview(
  */
 function activityProfileOf(
   review: PlanMyPeakActivityReviewResponse,
-  overallCompliance: number | null
+  overallCompliance: number | null,
+  scope: AthleteReadScope
 ): PlanMyPeakActivityReview['profile'] {
   const details = review.activity.details;
   if (!details || details.availability !== 'available') {
@@ -2775,6 +2778,7 @@ function activityProfileOf(
     detectedSegments: detected,
     performanceReport: review.analysisKind === 'performance',
     overallCompliance,
+    ownReview: scope === 'own',
   });
 }
 

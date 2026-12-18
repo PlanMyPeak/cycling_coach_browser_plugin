@@ -849,9 +849,17 @@ GET /api/backend/athlete/me/activities/{activityId}/comparison
   `feedback.overallCompliance` and `complianceSummary` are the coach's
   assessment, which PlanMyPeak's athlete report does not show. The
   background drops them from every own review, whatever the athlete route
-  sends, so the panel has no compliance card on a person's own ride. The
-  score still decides which detected segments the activity profile offers,
-  as on the athlete's report; it is not shown.
+  sends, so the panel has no compliance card on a person's own ride.
+- **Detected segments on an own review.** The athlete review route is
+  narrower than the coach's: no compliance score, no analysis scores, grades
+  or metadata, and of the analysis context only `athlete_ftp`. PlanMyPeak
+  sends `feedback.detectedSegments` there only where its athlete report
+  shows them (a performance report, or a compliance report scored 6 or
+  more) and `[]` otherwise, so the panel shows the list as sent. While an
+  older deployment still sends a score, the score decides, as on a coach
+  review. The athlete comparison carries only `sessions`, `droppedMatches`,
+  `verdict` and `feedback` (`narrative`, `strengths`, `actionItems`), which
+  is all the panel reads.
 - The **time zone** of the own profile comes from `/me` `athlete.timeZone`;
   there is no athlete read of the record. Only `athlete.id` and
   `athlete.timeZone` are kept, in service-worker memory, for at most a

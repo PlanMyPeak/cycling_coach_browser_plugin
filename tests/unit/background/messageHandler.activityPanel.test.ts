@@ -972,6 +972,43 @@ describe('activity view messages', () => {
       );
     });
 
+    it('should read the narrower athlete review and show its detected segments as sent', async () => {
+      const body = reviewBody() as {
+        feedback: Record<string, unknown>;
+        pythonAnalysis: Record<string, unknown>;
+      };
+      const {
+        overallCompliance: _score,
+        generatedBy: _by,
+        ...athleteFeedback
+      } = body.feedback;
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(200, {
+          ...body,
+          complianceSummary: null,
+          feedback: athleteFeedback,
+          pythonAnalysis: {
+            ...body.pythonAnalysis,
+            context: { athlete_ftp: 245 },
+          },
+        })
+      );
+
+      const response = await handleMessage(REVIEW, panelSender);
+
+      expect(response).toMatchObject({
+        success: true,
+        data: {
+          compliance: null,
+          feedback: { narrative: 'Steady ride.' },
+          profile: {
+            ftpWatts: 245,
+            detectedSegments: [{ id: 1, type: 'work' }],
+          },
+        },
+      });
+    });
+
     it('should keep the compliance assessment on a coached review', async () => {
       sessionBody = COACH_ONLY_SESSION;
       fetchMock.mockResolvedValueOnce(jsonResponse(200, reviewBody()));

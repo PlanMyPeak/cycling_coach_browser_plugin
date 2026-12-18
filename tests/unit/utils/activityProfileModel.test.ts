@@ -250,6 +250,12 @@ describe('activityProfileModel', () => {
       expect(detectedSegmentsOffered(false, null, 3)).toBe(false);
     });
 
+    it('should show an own review list as PlanMyPeak sent it when no score comes with it', () => {
+      expect(detectedSegmentsOffered(false, null, 3, true)).toBe(true);
+      expect(detectedSegmentsOffered(false, null, 0, true)).toBe(false);
+      expect(detectedSegmentsOffered(false, 5, 3, true)).toBe(false);
+    });
+
     it('should drop unusable times and planned ids on a performance report', () => {
       const input = {
         recording: RECORDING,
