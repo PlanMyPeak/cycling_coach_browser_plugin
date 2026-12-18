@@ -62,7 +62,7 @@ PlanMyPeak Extension
 ### Short Description (Max 132 characters)
 
 ```
-Access your TrainingPeaks workout libraries directly from your browser. View, search, and explore your training plans.
+Import TrainingPeaks libraries, plans and new calendar workouts into PlanMyPeak and see PlanMyPeak athlete data in a side panel.
 ```
 
 ### Detailed Description (Max 16,000 characters)
