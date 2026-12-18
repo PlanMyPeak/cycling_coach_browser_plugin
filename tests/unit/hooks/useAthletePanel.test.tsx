@@ -519,7 +519,9 @@ describe('useAthletePanel', () => {
       ).length;
     const before = loadReads();
 
-    act(() => result.current.refresh());
+    await act(async () => {
+      await result.current.refresh();
+    });
 
     await waitFor(() => expect(loadReads()).toBeGreaterThan(before));
     expect(sentTypes()).not.toContain('GET_PLANMYPEAK_ATHLETE_WEEK');

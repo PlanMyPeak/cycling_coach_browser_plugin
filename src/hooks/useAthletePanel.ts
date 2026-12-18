@@ -124,8 +124,8 @@ export interface UseAthletePanelResult {
   tabAthlete: TabAthlete | null;
   environment: PlanMyPeakEnvironment;
   hostLabel: string;
-  /** Re-read everything shown for the current athlete. */
-  refresh: () => void;
+  /** Re-read everything shown for the current athlete; settles once done. */
+  refresh: () => Promise<void>;
 }
 
 export class PanelReadError extends Error {
@@ -435,9 +435,13 @@ export function useAthletePanel(
     fatigueResistance: section(fatigueResistance),
   };
 
-  const refresh = useCallback((): void => {
+  const refresh = useCallback(async (): Promise<void> => {
     setNow(new Date());
-    void queryClient.invalidateQueries({ queryKey: [ATHLETE_PANEL_QUERY_KEY] });
+    // Resolves once every shown query has been read again, failed or not:
+    // a failed section says so itself.
+    await queryClient.invalidateQueries({
+      queryKey: [ATHLETE_PANEL_QUERY_KEY],
+    });
   }, [queryClient]);
 
   const refetchLookup = lookup.refetch;

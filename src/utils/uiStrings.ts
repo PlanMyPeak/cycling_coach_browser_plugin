@@ -253,6 +253,9 @@ export const PLANMYPEAK_AUTH_MESSAGES = {
 } as const;
 
 export const ATHLETE_PANEL_STRINGS = {
+  REFRESH: 'Refresh',
+  REFRESHING: 'Refreshing…',
+  REFRESHED: 'Updated',
   OPEN: 'Open athlete panel',
   OPEN_DESCRIPTION:
     "Show this athlete's PlanMyPeak summary beside TrainingPeaks.",
